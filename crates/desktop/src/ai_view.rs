@@ -46,6 +46,13 @@ pub struct AiView {
     selected_history: Option<i64>,
 }
 impl AiView {
+    fn approval_matches(&mut self, key: &str) -> bool {
+        if self.approved.as_deref() != Some(key) {
+            self.approved = None;
+            return false;
+        }
+        true
+    }
     pub fn open(
         &mut self,
         workspace: &Workspace,
@@ -195,6 +202,7 @@ impl AiView {
         if self.job.is_some() {
             return;
         }
+        self.approved = None;
         let (sender, receiver) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
@@ -271,10 +279,10 @@ impl AiView {
                 let fingerprint=request.fingerprint().unwrap_or_default();let account_id=self.state.as_ref().and_then(|s|s.active.as_deref()).unwrap_or_default();let approval=complyph_ai::hash(format!("{account_id}:{fingerprint}").as_bytes());
                 egui::CollapsingHeader::new("Exact outgoing JSON body").default_open(true).show(ui,|ui|{let text=serde_json::to_string_pretty(request).unwrap_or_default();egui::ScrollArea::vertical().id_salt("ai-wire").max_height(200.0).show(ui,|ui|{ui.add(egui::Label::new(RichText::new(text).monospace()).wrap().selectable(true));});});
                 widgets::muted(ui,"The account token is sent as an authorization header. Filenames, paths, original files and private reviewer notes are excluded from this body. Any sensitive text remaining in these editable fields will be sent.");
-                let mut confirmed=self.approved.as_deref()==Some(&approval);if ui.checkbox(&mut confirmed,"I reviewed the preview, references, selected account and model. Send this text to OpenAI.").changed(){self.approved=confirmed.then_some(approval.clone());}
+                let mut confirmed=self.approval_matches(&approval);if ui.checkbox(&mut confirmed,"I reviewed the preview, references, selected account and model. Send this text to OpenAI.").changed(){self.approved=confirmed.then_some(approval.clone());}
                 let ready=confirmed && self.job.is_none() && self.state.as_ref().and_then(|s|s.active()).is_some_and(|a|a.credentials.as_ref().is_some_and(|c|c.plan_enabled()) && a.models.iter().any(|m|m.slug==self.model));
                 if widgets::primary(ui,"Send to OpenAI",ready).clicked(){self.send(ctx,workspace,paths,request.clone());}
-            },Err(e)=>{widgets::muted(ui,e);}}
+            },Err(e)=>{self.approved=None;widgets::muted(ui,e);}}
             ui.separator();ui.label(RichText::new("AI review history · stored locally").strong());
             widgets::muted(ui,"AI suggestions require human review. Matched text establishes quotation identity, not correct legal interpretation. They do not change offline rule findings or issue statuses.");
             for saved in &self.history{let status=saved.terminal.as_ref().map(|t|t.status.as_str()).unwrap_or("interrupted or in progress");if ui.selectable_label(self.selected_history==Some(saved.id),format!("AI review #{} · {status} · {}",saved.id,saved.captured.request.model)).clicked(){self.selected_history=Some(saved.id);}}
@@ -521,6 +529,33 @@ impl AiView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn editing_and_restoring_a_preview_does_not_restore_old_approval() {
+        let mut view = AiView::default();
+        let mut draft = Draft::new("Fictional original passage.".into(), vec![]);
+        let original = draft
+            .request("synthetic-model")
+            .unwrap()
+            .fingerprint()
+            .unwrap();
+        view.approved = Some(original.clone());
+        assert!(view.approval_matches(&original));
+        draft.document_text = "Fictional edited passage.".into();
+        let edited = draft
+            .request("synthetic-model")
+            .unwrap()
+            .fingerprint()
+            .unwrap();
+        assert!(!view.approval_matches(&edited));
+        draft.document_text = "Fictional original passage.".into();
+        let restored = draft
+            .request("synthetic-model")
+            .unwrap()
+            .fingerprint()
+            .unwrap();
+        assert_eq!(restored, original);
+        assert!(!view.approval_matches(&restored) && view.approved.is_none());
+    }
     #[test]
     fn changed_reading_of_identical_file_bytes_refreshes_ai_draft_without_sending() {
         let temp = tempfile::tempdir().unwrap();
