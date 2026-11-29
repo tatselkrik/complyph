@@ -65,7 +65,8 @@ fn confined_ai_worker_cannot_open_private_documents_catalog_or_connections() {
                 "{message}"
             );
         }
-        _ => panic!("AI isolation probe failed"),
+        Reply::Failed { message } => panic!("AI isolation probe failed: {message}"),
+        _ => panic!("AI isolation probe returned an unexpected reply"),
     }
     for file in &files {
         assert_eq!(

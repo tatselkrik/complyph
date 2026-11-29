@@ -54,6 +54,7 @@ fn signed_identity_binds_issuer_account_audience_nonce_lifetime_and_signature() 
     for (key, value) in [
         ("iss", json!("https://evil.invalid")),
         ("aud", json!("oaiapp_other")),
+        ("azp", json!("oaiapp_other")),
         ("nonce", json!("wrong")),
         ("sub", json!("another-subject")),
         ("exp", json!(999)),

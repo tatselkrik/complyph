@@ -265,8 +265,30 @@ impl Launcher {
             .take()
             .ok_or("The downloader input pipe is missing.")?;
         if input.write_all(&bytes).is_err() {
-            let _ = child.kill();
+            // A protection failure can exit before stdin is read. Preserve its
+            // bounded explanation instead of replacing it with a pipe race.
+            drop(input);
+            let start = Instant::now();
+            loop {
+                if child.try_wait().ok().flatten().is_some() {
+                    break;
+                }
+                if start.elapsed() > Duration::from_secs(1) {
+                    let _ = child.kill();
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
             let _ = child.wait();
+            let mut output = Vec::new();
+            if let Some(stdout) = child.stdout.take() {
+                let _ = stdout
+                    .take(protocol::MAX_WIRE_BYTES as u64 + 1)
+                    .read_to_end(&mut output);
+            }
+            if let Ok((Reply::Failed { message }, _)) = protocol::decode(&output) {
+                return Err(message);
+            }
             return Err("The downloader did not accept its public request.".into());
         }
         drop(input);

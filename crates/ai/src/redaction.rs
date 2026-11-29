@@ -40,7 +40,11 @@ pub fn redact(text: &str, manual: &str) -> Result<Redacted, String> {
         ("PHONE", r"(?:\+63[ -]?9|\b09)\d{2}[ -]?\d{3}[ -]?\d{4}\b"),
         (
             "IDENTIFIER",
-            r"(?im)\b(?:TIN|SSS|PhilHealth|Pag-IBIG|UMID|passport|employee\s*(?:ID|number))\s*(?:no\.?|number)?\s*[:#=-]\s*[A-Z0-9][A-Z0-9 -]{3,30}\b",
+            r"(?im)\b(?:TIN|SSS|PhilHealth|Pag-IBIG)\s*(?:no\.?|number|ID)?\s*[:#=-]\s*\d(?:[ -]*\d){6,14}\b",
+        ),
+        (
+            "IDENTIFIER",
+            r"(?im)\b(?:UMID|passport|employee\s*(?:ID|number))\s*(?:no\.?|number)?\s*[:#=-]\s*[A-Z0-9][A-Z0-9-]{3,30}\b",
         ),
         (
             "NAME",
@@ -74,6 +78,22 @@ mod tests {
         assert!(result.text.contains("8 hours; overtime is 25 percent"));
         assert!(result.replacements >= 4);
         assert!(redact("text", "a").is_err());
+    }
+    #[test]
+    fn contribution_rates_are_not_mistaken_for_account_identifiers() {
+        let facts = "SSS: 15 percent; PhilHealth: 5 percent; Pag-IBIG: 2 percent";
+        assert_eq!(redact(facts, "").unwrap().text, facts);
+        let text = redact(
+            "SSS: 12-3456789-0\nEmployee ID: EMP0042\nPassport: P1234567",
+            "",
+        )
+        .unwrap();
+        assert_eq!(text.replacements, 3);
+        assert!(
+            !text.text.contains("3456789")
+                && !text.text.contains("EMP0042")
+                && !text.text.contains("P1234567")
+        );
     }
     #[test]
     fn unlabelled_names_are_not_promised_as_automatically_redacted() {

@@ -318,7 +318,12 @@ pub fn connect(
                 .map_err(|_| "The callback could not be bounded.")?;
             let mut header = vec![];
             let mut b = [0_u8];
-            while header.len() < 20000 && !header.ends_with(b"\r\n\r\n") {
+            let header_start = Instant::now();
+            while header.len() < 20000
+                && !header.ends_with(b"\r\n\r\n")
+                && header_start.elapsed() < Duration::from_secs(2)
+                && !cancel.load(Ordering::Relaxed)
+            {
                 if socket.read(&mut b).unwrap_or(0) != 1 {
                     break;
                 }
@@ -327,7 +332,10 @@ pub fn connect(
             let request = std::str::from_utf8(&header)
                 .ok()
                 .and_then(|s| callback_target(s, port));
-            let exchange = request.and_then(|target| pending.callback(target).ok());
+            let parsed = request.map(|target| pending.callback(target));
+            let declined =
+                matches!(&parsed,Some(Err(message)) if message==complyph_ai::auth::DECLINED);
+            let exchange = parsed.and_then(Result::ok);
             let (status, message) = if exchange.is_some() {
                 (
                     "200 OK",
@@ -344,6 +352,9 @@ pub fn connect(
                 message.len()
             );
             let _ = socket.write_all(response.as_bytes());
+            if declined {
+                return Err(complyph_ai::auth::DECLINED.into());
+            }
             if let Some(exchange) = exchange {
                 break exchange;
             }

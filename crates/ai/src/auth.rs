@@ -66,6 +66,7 @@ pub struct Pending {
     pub id_token_hint: Option<String>,
     pub request_plan_consent: bool,
 }
+pub const DECLINED: &str = "ChatGPT sign-in was declined or did not finish. No document was sent.";
 fn token_valid(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 32768
@@ -175,9 +176,7 @@ impl Pending {
             );
         }
         if values.contains_key("error") {
-            return Err(
-                "ChatGPT sign-in was declined or did not finish. No document was sent.".into(),
-            );
+            return Err(DECLINED.into());
         }
         let id = match (&self.client_id, values.get("client_id")) {
             (Some(saved), Some(returned)) if saved != returned => {
@@ -303,6 +302,10 @@ pub fn verify_id_token(
     };
     if claims.iss != "https://auth.openai.com"
         || !audience_ok
+        || claims
+            .azp
+            .as_deref()
+            .is_some_and(|party| party != client_id)
         || claims.exp <= now
         || claims.iat.is_some_and(|t| t > now + 60)
         || claims.nbf.is_some_and(|t| t > now + 30)
