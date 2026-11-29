@@ -70,10 +70,19 @@ impl AiView {
         store: Option<Store>,
     ) {
         self.open = true;
+        let reading_hash = match complyph_core::document_history::reading_sha256(&reading.report) {
+            Ok(hash) => hash,
+            Err(e) => {
+                self.notice = Some(e.to_string());
+                return;
+            }
+        };
         if self
             .document
             .as_ref()
-            .is_some_and(|(id, _, hash, _)| *id == document.id && hash == &reading.sha256)
+            .is_some_and(|(id, _, hash, retained)| {
+                *id == document.id && hash == &reading.sha256 && retained == &reading_hash
+            })
         {
             self.reload(workspace);
             return;
@@ -82,13 +91,7 @@ impl AiView {
             document.id,
             document.name.clone(),
             reading.sha256.clone(),
-            match complyph_core::document_history::reading_sha256(&reading.report) {
-                Ok(h) => h,
-                Err(e) => {
-                    self.notice = Some(e.to_string());
-                    return;
-                }
-            },
+            reading_hash,
         ));
         self.units = reading
             .report
@@ -512,5 +515,57 @@ impl AiView {
                 .map_err(|e| e.to_string())?;
             Ok(message)
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn changed_reading_of_identical_file_bytes_refreshes_ai_draft_without_sending() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = WorkspacePaths::under(temp.path().join("workspace"));
+        let workspace = Workspace::open(&paths).unwrap();
+        let original = temp.path().join("Fictional.docx");
+        let bytes = include_bytes!("../../../examples/Synthetic labour issues.docx");
+        std::fs::write(&original, bytes).unwrap();
+        let document = workspace.register_document(&original).unwrap();
+        let snapshot = complyph_core::document_snapshot(&original).unwrap();
+        let report = complyph_extract::extract(complyph_extract::Format::Docx, bytes);
+        let first = workspace
+            .save_extraction(&document, &snapshot, report.clone())
+            .unwrap();
+        let store = Store::under(temp.path().join("synthetic-connections"));
+        let mut view = AiView::default();
+        view.open_with_store(&workspace, None, &document, &first, Some(store.clone()));
+        view.draft.as_mut().unwrap().document_text = "Unsent draft for the first reading".into();
+        view.open_with_store(&workspace, None, &document, &first, Some(store.clone()));
+        assert_eq!(
+            view.draft.as_ref().unwrap().document_text,
+            "Unsent draft for the first reading"
+        );
+        let mut changed = report;
+        changed.units[0].text = "A corrected synthetic extraction of the same file bytes".into();
+        let second = workspace
+            .save_extraction(&document, &snapshot, changed)
+            .unwrap();
+        assert_eq!(first.sha256, second.sha256);
+        view.open_with_store(&workspace, None, &document, &second, Some(store));
+        assert_eq!(
+            view.units[0].1,
+            "A corrected synthetic extraction of the same file bytes"
+        );
+        assert!(
+            view.draft.as_ref().unwrap().document_text.is_empty()
+                && view.approved.is_none()
+                && view.job.is_none()
+        );
+        assert_eq!(
+            view.document.as_ref().unwrap().3,
+            complyph_core::document_history::reading_sha256(&second.report).unwrap()
+        );
+        assert!(workspace.ai_reviews(document.id).unwrap().is_empty());
+        assert_eq!(std::fs::read(&original).unwrap(), bytes);
+        assert!(!paths.library_dir.exists());
     }
 }
