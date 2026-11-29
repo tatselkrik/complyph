@@ -27,14 +27,17 @@ fn direct_worker_and_desktop_without_handshake_refuse_requests() {
 #[test]
 fn confined_ai_worker_cannot_open_private_documents_catalog_or_connections() {
     let temp = tempfile::tempdir().unwrap();
-    complyph_paths::secure_directory(temp.path()).unwrap();
+    // Windows CI's temporary root can be owned by Administrators. As with the
+    // real workspace, create a fresh child with the explicit current-user owner.
+    let protected = temp.path().join("protected");
+    complyph_paths::secure_directory(&protected).unwrap();
     let files = [
         "workspace.sqlite3",
         "catalog.sqlite3",
         "Fictional.docx",
         "connections.bin",
     ]
-    .map(|n| temp.path().join(n));
+    .map(|n| protected.join(n));
     let mut command = Command::new(env!("CARGO_BIN_EXE_complyph-ai-network"));
     command.arg("--self-test-isolation");
     for file in &files {
