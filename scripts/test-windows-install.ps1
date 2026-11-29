@@ -53,7 +53,7 @@ $privateDatabase = Join-Path $legacyData 'private/workspace.sqlite3'
 $privateHash = (Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash
 $sentinel = Join-Path $legacyData 'private/preserve.fixture'
 'Synthetic preservation fixture.' | Set-Content -LiteralPath $sentinel
-$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.15.0.exe'
+$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.16.0.exe'
 $process = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "ComplyPH upgrade exit code: $($process.ExitCode)" }
 $application = Join-Path $installDirectory 'ComplyPH.exe'
@@ -113,6 +113,22 @@ if (!$isolationProcess.WaitForExit(45000)) { $isolationProcess.Kill($true); thro
 if ($isolationProcess.ExitCode -ne 0) { throw 'The installed AppContainer downloader failed its private-file denial test.' }
 $isolation = $isolationTask.Result | ConvertFrom-Json
 if (!$isolation.app_container -or !$isolation.all_files_denied -or $isolation.files_tested -ne 3) { throw 'The network worker could open a protected synthetic fixture.' }
+$installedAi = Join-Path $installDirectory 'complyph-ai-network.exe'
+if (!(Test-Path -LiteralPath $installedAi) -or !(Test-Path -LiteralPath (Join-Path $installDirectory 'AI-review.md'))) { throw 'The AI transport or its privacy guide is missing.' }
+$aiCanary = Join-Path $fixtureRoot 'Synthetic connections.bin'
+'Fictional token store; contains no credentials.' | Set-Content -LiteralPath $aiCanary
+$info = [Diagnostics.ProcessStartInfo]::new(); $info.FileName = $installedAi; $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; Set-SourceWorkerEnvironment $info
+foreach ($argument in @('--self-test-isolation','--probe-file',$privateDatabase,'--probe-file',$catalog,'--probe-file',$original,'--probe-file',$aiCanary)) { $info.ArgumentList.Add($argument) }
+$aiProcess = [Diagnostics.Process]::Start($info)
+$aiBytes = [IO.MemoryStream]::new(); $aiOutputTask = $aiProcess.StandardOutput.BaseStream.CopyToAsync($aiBytes)
+if (!$aiProcess.WaitForExit(45000)) { $aiProcess.Kill($true); throw 'AI isolation verification timed out.' }
+$aiOutputTask.GetAwaiter().GetResult()
+$aiWire = $aiBytes.ToArray(); $aiBytes.Dispose()
+if ($aiProcess.ExitCode -ne 0 -or $aiWire.Length -lt 4) { throw 'The installed AI helper did not establish confinement.' }
+$aiHeaderLength = [BitConverter]::ToInt32($aiWire,0)
+if ($aiHeaderLength -lt 2 -or $aiHeaderLength -gt 8192 -or $aiWire.Length -ne ($aiHeaderLength + 4)) { throw 'Invalid AI probe result framing.' }
+$aiIsolation = [Text.Encoding]::UTF8.GetString($aiWire,4,$aiHeaderLength) | ConvertFrom-Json
+if ($aiIsolation.type -ne 'probe' -or $aiIsolation.app_container -ne $true -or $aiIsolation.all_files_denied -ne $true -or $aiIsolation.files_tested -ne 4) { throw 'AI confinement did not deny every synthetic/private canary.' }
 $info = [Diagnostics.ProcessStartInfo]::new(); $info.FileName = $installedUpdater; $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; Set-SourceWorkerEnvironment $info
 foreach ($argument in @('--check','--library-dir',(Join-Path $machineData 'library'))) { $info.ArgumentList.Add($argument) }
 $emptyBatch = [Diagnostics.Process]::Start($info)
@@ -178,7 +194,7 @@ foreach ($name in $expected.Keys | Sort-Object) {
 import json, os, pathlib, sqlite3
 root = pathlib.Path(os.environ['COMPLYPH_SMOKE_ACTIVE'])
 with sqlite3.connect(root / 'private/workspace.sqlite3') as db:
-    assert db.execute('PRAGMA user_version').fetchone()[0] == 6
+    assert db.execute('PRAGMA user_version').fetchone()[0] == 7
     original = db.execute('SELECT id,path,added_at FROM documents WHERE id=1').fetchone()
     assert original == (1, os.environ['COMPLYPH_SMOKE_ORIGINAL'], 1)
     prefs = json.loads(db.execute('SELECT value FROM preferences WHERE id=1').fetchone()[0])
@@ -312,7 +328,7 @@ if ($intake.scan.added.Count -ne 1 -or $intake.scan.duplicates -ne 1 -or $intake
 @'
 import os,pathlib,sqlite3
 with sqlite3.connect(pathlib.Path(os.environ['COMPLYPH_SMOKE_ACTIVE'])/'private/workspace.sqlite3') as db:
- assert db.execute('PRAGMA user_version').fetchone()[0]==6
+ assert db.execute('PRAGMA user_version').fetchone()[0]==7
  assert db.execute('SELECT COUNT(*) FROM review_runs').fetchone()[0]==5
  assert db.execute('SELECT COUNT(*) FROM folder_intake').fetchone()[0]==2
  assert db.execute('SELECT COUNT(*) FROM review_actions').fetchone()[0]==3
@@ -447,7 +463,7 @@ $revisionsOutput = Join-Path $fixtureRoot 'document-revisions.json'
 & python (Join-Path $root 'scripts/test-document-revisions.py') '--app' $application '--samples' (Join-Path $installDirectory 'Samples') '--work' (Join-Path $fixtureRoot 'document-revisions') '--output' $revisionsOutput
 if ($LASTEXITCODE -ne 0) { throw 'Installed document revision workflows failed.' }
 $revisions = Get-Content -LiteralPath $revisionsOutput -Raw | ConvertFrom-Json
-if ($revisions.private_schema -ne 6 -or $revisions.public_schema -ne 5 -or $revisions.workflow_cases.Count -ne 6) { throw 'Incomplete document revision evidence.' }
+if ($revisions.private_schema -ne 7 -or $revisions.public_schema -ne 5 -or $revisions.workflow_cases.Count -ne 6) { throw 'Incomplete document revision evidence.' }
 foreach ($case in $revisions.workflow_cases) { if ($case.passed -ne $true) { throw "Failed revision workflow: $($case.name)" } }
 foreach ($check in $revisions.checks.PSObject.Properties) { if ($check.Value -ne $true) { throw "Failed revision check: $($check.Name)" } }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $privateHash) { throw 'Revision tests changed the default private workspace.' }
@@ -455,7 +471,7 @@ $qualityOutput = Join-Path $fixtureRoot 'reading-quality.json'
 & python (Join-Path $root 'scripts/test-reading-quality.py') '--app' $application '--samples' (Join-Path $installDirectory 'Samples') '--work' (Join-Path $fixtureRoot 'reading-quality') '--output' $qualityOutput
 if ($LASTEXITCODE -ne 0) { throw 'Installed reading-quality workflows failed.' }
 $quality = Get-Content -LiteralPath $qualityOutput -Raw | ConvertFrom-Json
-if ($quality.private_schema -ne 6 -or $quality.public_schema -ne 5 -or $quality.workflow_cases.Count -ne 6 -or $quality.reader_results.Count -ne 8 -or $quality.ocr_results.Count -ne 6) { throw 'Incomplete reading-quality evidence.' }
+if ($quality.private_schema -ne 7 -or $quality.public_schema -ne 5 -or $quality.workflow_cases.Count -ne 6 -or $quality.reader_results.Count -ne 8 -or $quality.ocr_results.Count -ne 6) { throw 'Incomplete reading-quality evidence.' }
 foreach ($case in $quality.workflow_cases) { if ($case.passed -ne $true) { throw "Failed quality workflow: $($case.name)" } }
 foreach ($check in $quality.checks.PSObject.Properties) { if ($check.Value -ne $true) { throw "Failed reading-quality check: $($check.Name)" } }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $privateHash) { throw 'Reading-quality tests changed the default private workspace.' }
@@ -471,10 +487,11 @@ $desktopErrors = $desktopProcess.StandardError.ReadToEndAsync()
 if (!$desktopProcess.WaitForExit(300000)) { $desktopProcess.Kill($true); throw 'Installed desktop-quality diagnostic timed out.' }
 if ($desktopProcess.ExitCode -ne 0) { throw ('Installed desktop-quality workflows failed: ' + $desktopErrors.GetAwaiter().GetResult()) }
 $desktopQuality = Get-Content -LiteralPath $desktopOutput -Raw | ConvertFrom-Json
-if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.15.0' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
+if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.16.0' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
 foreach ($case in $desktopQuality.layout_cases) { if ($case.passed -ne $true -or $case.scenarios -ne 14) { throw 'A desktop layout scenario failed.' } }
 foreach ($case in @($desktopQuality.keyboard_cases) + @($desktopQuality.recovery_cases)) { if ($case.passed -ne $true) { throw "Failed desktop workflow: $($case.name)" } }
 if ($desktopQuality.interactive_windows_display_tested -ne $false -or $desktopQuality.qualified_legal_review -ne $false) { throw 'Desktop evidence misrepresents its verification scope.' }
+if ($desktopQuality.ai_preview_layout_cases -ne 12 -or $desktopQuality.ai_local_redaction_passed -ne $true -or $desktopQuality.ai_preview_edit_invalidation_passed -ne $true -or $desktopQuality.ai_no_automatic_submission_passed -ne $true -or $desktopQuality.ai_live_account_tested -ne $false) { throw 'Incomplete AI preview evidence.' }
 if (!(Test-Path -LiteralPath (Join-Path $installDirectory 'Desktop-quality.md'))) { throw 'Desktop controls guide is missing.' }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $privateHash) { throw 'Desktop-quality tests changed the default private workspace.' }
 $catalogHash = (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash
@@ -550,7 +567,7 @@ Invoke-UpgradeDiagnostic @('--review-state',"$($released.id)",'--output',(Join-P
 import os,pathlib,sqlite3,json
 before=json.loads(pathlib.Path(os.environ['COMPLYPH_RELEASED_BEFORE']).read_text(encoding='utf-8'))
 with sqlite3.connect(pathlib.Path(os.environ['COMPLYPH_RELEASED_DATA'])/'private/workspace.sqlite3') as db:
- assert db.execute('PRAGMA user_version').fetchone()[0]==6
+ assert db.execute('PRAGMA user_version').fetchone()[0]==7
  for table,expected in before.items(): assert [list(r) for r in db.execute('SELECT * FROM '+table+' ORDER BY 1')]==expected,table
  assert db.execute('SELECT COUNT(*) FROM document_readings').fetchone()[0]==1
  assert db.execute('SELECT COUNT(*) FROM review_version_links WHERE reading_id IS NOT NULL').fetchone()[0]==0
@@ -579,7 +596,8 @@ $result = [ordered]@{
     catalog_status_passed = $true; starter_source_count = $status.source_count; starter_domain_count = $status.domains.Count
     uninstalled = $true; private_fixture_preserved = $true; catalog_preserved = $true; original_preserved = $true
     installed_reader_passed = $true; private_schema_upgrade_passed = $true; current_version_upgrade_passed = $true
-    private_schema = 6; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
+    private_schema = 7; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
+    installed_ai_isolation_passed = $true; installed_ai_preview_passed = $true; ai_isolation = $aiIsolation; ai_live_account_tested = $false
     installed_document_revisions_passed = $true; released_v012_history_upgrade_passed = $true; document_revisions = $revisions
     installed_reading_quality_passed = $true; reading_quality = $quality; released_v013_reading_upgrade_passed = $true; reading_upgrade = $readingUpgrade
     installed_desktop_quality_passed = $true; desktop_quality = $desktopQuality

@@ -1,8 +1,8 @@
-# Verification — ComplyPH 0.15.0
+# Verification — ComplyPH 0.16.0
 
 ## Automated Rust checks
 
-The native Linux tests pass 141 cases covering the reader, rules, storage, source updates and isolation. Windows runs the corresponding suite and an additional AppContainer file-denial test. One deliberately ignored stalled-child fixture is invoked and terminated by the supervisor test; it is not an untested feature. Formatting and workspace Clippy are checked with warnings denied. Builds use the lockfile and pinned Rust toolchain.
+The native Linux suite covers the reader, rules, storage and network boundaries. The earlier 0.15.0 baseline passed 141 cases. Windows runs the corresponding suite and an additional AppContainer file-denial test. One deliberately ignored stalled-child fixture is invoked and terminated by the supervisor test; it is not an untested feature. Formatting and workspace Clippy are checked with warnings denied. Builds use the lockfile and pinned Rust toolchain.
 
 - Nine rule-validation tests cover independently transcribed Article 83/87/86/85/91 boundaries (including 0.01 either side), favourable terms, unknown/excluded scope, meal/rest exceptions, incomplete reading, unsupported/all-in/conditional/quoted/conflicting wording, pinned source quotes and tampering, the original PDF/DOCX fixtures plus an unconfirmed sixth SIL finding, and earlier three-rule context/report compatibility.
 - Seven SIL rule tests independently cover five paid days, exact decimal boundaries and written values; separate eligibility facts and required basis; exemptions, special regimes and unknown service; unsupported/unpaid/pooled/conditional/quoted/conflicting wording; a condition in the next paragraph; OCR provenance/confirmation; and earlier five-rule context/report retention. Five real PDF/Word fixtures are reviewed through the actual executable, preserving originals and confirming saved eligibility/citations in PDF export.
@@ -95,7 +95,7 @@ GitHub Actions repeats formatting, all Rust tests and Clippy on Windows/MSVC, bu
 The isolated Windows test refuses pre-existing installations/data roots. It requires:
 
 1. Upgrade from hash-pinned earlier 0.1.0 desktop, registered installation/shortcut replacement and executable startup.
-2. Desktop migration of the legacy SQLite workspace to `%ProgramData%\ComplyPH`, retained source database bytes, migration marker, protected owner/SYSTEM/Administrators ACL, retained document references/preferences and private schema 6.
+2. Desktop migration of the legacy SQLite workspace to `%ProgramData%\ComplyPH`, retained source database bytes, migration marker, protected owner/SYSTEM/Administrators ACL, retained document references/preferences and private schema 7.
 3. Public catalog status of 19 sources in seven domains, with 14 agency downloads, 3 identity-checked uploads and 2 provisional copies; no successful runtime update is claimed.
 4. All seven installed reader cases through the real child worker, expected text/states/locations and preserved originals.
 5. All three installed checking cases, source pin/context audit data, expected findings and persisted private reports/caches.
@@ -103,7 +103,7 @@ The isolated Windows test refuses pre-existing installations/data roots. It requ
 7. Installed public-source intake and duplicate handling, public schema 5, pending verification, unchanged private data and preserved source originals.
 8. Reinstall location retention, fresh install, upgrade from hash-pinned ComplyPH 0.12.0, and private/public/original preservation through uninstall.
 9. Installed OCR on three fixtures using packaged libraries, exact model/renderer identifiers, unchanged originals, and the separate human confirmation gate.
-10. Installed local watched-folder intake, partial-file waiting, duplicate suppression and absence of automatic reviews, followed by preservation of the complete schema-6 workspace.
+10. Installed local watched-folder intake, partial-file waiting, duplicate suppression and absence of automatic reviews, followed by preservation of the complete schema-7 workspace.
 11. Installed SIL fixtures and each unknown-fact/empty-basis gate, unchanged originals, saved eligibility/citation data and re-reading the SIL PDF through the installed parser.
 12. Five installed cross-domain cases, all new scope/period gates, exact citation/locator and pack-hash persistence, original preservation and re-reading the mixed-domain PDF.
 13. Six installed library-maintenance workflows covering metadata/identity history, version comparison/adoption/restoration, unchanged-profile revalidation, stale/changed-support refusal, durable legal-change holds, official-listing parsing/discovery, private/report preservation and PDF citations.
@@ -130,3 +130,11 @@ The updater's actual executable is tested for direct-worker isolation refusal an
 The v0.5.0 offline source-import observations above describe those earlier runs. The desktop/reader/rules remain without an HTTP client; approved update checks deliberately make public-source requests in a separate confined Windows or supported Linux process. Unsupported platforms or unavailable confinement fail closed. Crate boundaries alone are not relied on for network-worker file access.
 
 The installed Windows check also observes a certificate-validated response from an explicitly selected public agency URL using an isolated public-only probe catalog. An HTTP rejection establishes transport only; it is recorded as a failed source check, not source verification. Source availability and legal effect are not inferred from this smoke check.
+
+## Optional AI review (0.16.0)
+
+New tests use a clearly labelled public synthetic RSA key to verify positive signed OpenID identities and refusal of changed signatures, issuer, audience/authorized party, nonce, subject and lifetime. Scope tests keep identity-only accounts unable to infer, and check refresh rotation/identity binding. Local tests cover redaction, edited-payload fingerprints, exclusion of hidden file/history fields, server-ordered model lists, owner-only/DPAPI credential persistence, atomic rotation locks, strict typed framing and sanitized diagnostics. Synthetic SSE cases require completion and refuse partial/disconnected/duplicate/late-failed responses.
+
+AI audit migration from private schema 6 to 7 preserves existing cache/report bytes, binds exact reading hashes, rejects changed/duplicate completions, survives reopening and cascades on document removal while preserving originals. Source-updater and AI-helper canaries test separate OS confinement; CI requires real Linux isolation and installed Windows AppContainer denial for documents, catalogs and synthetic credentials. The existing desktop-quality executable also renders the local AI preview at its twelve display combinations, applies synthetic local redaction, verifies edit fingerprint invalidation and confirms preparation created no submission.
+
+No real account tokens or private documents are used by these tests. Live eligible ChatGPT plan sign-in/model/inference access, physical Windows interaction and independent legal/AI accuracy evaluation remain unverified. See [AI review limits](AI_REVIEW.md).

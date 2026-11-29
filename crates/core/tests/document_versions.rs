@@ -580,7 +580,7 @@ fn schema_five_upgrade_keeps_original_review_and_cache_bytes_without_inventing_o
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        6
+        7
     );
     assert_eq!(
         db.query_row(

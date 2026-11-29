@@ -211,7 +211,7 @@ impl Launcher {
     pub fn run(&self, request: &Request) -> Result<(Reply, Vec<u8>), String> {
         let bytes =
             serde_json::to_vec(request).map_err(|_| "The public request could not be encoded.")?;
-        if bytes.len() > 8192 {
+        if bytes.len() > protocol::MAX_REQUEST_BYTES {
             return Err("The public request exceeded its size limit.".into());
         }
         let mut command = Command::new(
@@ -290,7 +290,7 @@ impl Launcher {
             {
                 break;
             }
-            if start.elapsed() > Duration::from_secs(30) {
+            if start.elapsed() > Duration::from_secs(protocol::WORKER_SECONDS) {
                 let _ = child.kill();
                 let _ = child.wait();
                 let _ = reader.join();

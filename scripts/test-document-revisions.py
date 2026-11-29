@@ -239,7 +239,7 @@ def main():
     legacy = legacy_root / "private/workspace.sqlite3"
     assert legacy.is_file(), "The app did not initialize the isolated private workspace"
     with sqlite3.connect(legacy) as empty:
-        assert empty.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert empty.execute("PRAGMA user_version").fetchone()[0] == 7
         assert empty.execute("SELECT COUNT(*) FROM review_runs").fetchone()[0] == 0
     with sqlite3.connect(root / "private/workspace.sqlite3") as source:
         with sqlite3.connect(legacy) as target:
@@ -254,7 +254,7 @@ def main():
         old_caches = db.execute("SELECT * FROM document_extractions ORDER BY document_id").fetchall()
     action({"action": "history", "document_id": before["document_id"]}, legacy_root)
     with sqlite3.connect(legacy) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 7
         assert db.execute("SELECT * FROM review_runs ORDER BY id").fetchall() == old_reviews
         assert db.execute("SELECT * FROM review_actions ORDER BY id").fetchall() == old_actions
         assert db.execute("SELECT * FROM document_extractions ORDER BY document_id").fetchall() == old_caches
@@ -263,7 +263,7 @@ def main():
         assert sha(args.samples / name) == digest
     assert public_snapshot_hash(public) == public_before
     with sqlite3.connect(root / "private/workspace.sqlite3") as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 7
     with sqlite3.connect(public) as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 5
     checks = {name: True for name in [
@@ -274,7 +274,7 @@ def main():
         "installed_revision_guards_passed", "installed_revision_migration_passed",
         "revision_originals_preserved", "revision_public_catalog_preserved",
     ]}
-    output = {"private_schema": 6, "public_schema": 5, "synthetic_revision_fixture_count": 5,
+    output = {"private_schema": 7, "public_schema": 5, "synthetic_revision_fixture_count": 5,
               "workflow_cases": [{"name": name, "passed": True} for name in [
                   "revision_link_and_text_diff", "finding_comparison_and_history",
                   "same_path_version_retention", "missing_statement_and_basis_guards",

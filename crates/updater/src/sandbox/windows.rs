@@ -148,7 +148,7 @@ impl Drop for Launcher {
 }
 impl Launcher {
     pub fn new() -> Result<Self, String> {
-        let profile = wide("ComplyPH.SourceUpdates");
+        let profile = wide(protocol::PROFILE_NAME);
         let mut sid = std::ptr::null_mut();
         let result = unsafe {
             CreateAppContainerProfile(
@@ -196,12 +196,13 @@ impl Launcher {
             .unwrap_or_default()
             .as_nanos();
         let directory = std::env::temp_dir().join(format!(
-            "ComplyPH-downloader-{}-{unique}",
+            "{}-{}-{unique}",
+            protocol::DIRECTORY_PREFIX,
             std::process::id()
         ));
         complyph_paths::secure_directory(&directory)
             .map_err(|_| "The downloader directory could not be protected.".to_string())?;
-        let executable = directory.join("ComplyPH-downloader.exe");
+        let executable = directory.join(protocol::EXECUTABLE_NAME);
         let result = (|| {
             grant_runtime(&directory, container.0)?;
             let original_path = std::env::current_exe()
@@ -260,7 +261,7 @@ impl Launcher {
     pub fn run(&self, request: &Request) -> Result<(Reply, Vec<u8>), String> {
         let input = serde_json::to_vec(request)
             .map_err(|_| "The public URL request could not be encoded.")?;
-        if input.len() > 8192 {
+        if input.len() > protocol::MAX_REQUEST_BYTES {
             return Err("The public URL request exceeded its size limit.".into());
         }
         let (read_in, write_in) = pipe()?;
@@ -428,7 +429,7 @@ impl Launcher {
             if unsafe { WaitForSingleObject(child.as_raw_handle(), 100) } == WAIT_OBJECT_0 {
                 break false;
             }
-            if start.elapsed() > Duration::from_secs(30) {
+            if start.elapsed() > Duration::from_secs(protocol::WORKER_SECONDS) {
                 unsafe {
                     TerminateJobObject(job.as_raw_handle(), 1);
                     TerminateProcess(child.as_raw_handle(), 1);

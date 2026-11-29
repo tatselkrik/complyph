@@ -105,12 +105,24 @@ jobs:
           compiled = hashlib.sha256(b''.join(Path(path).read_bytes() for path in ('crates/checks/src/lib.rs','crates/checks/src/initial.rs','crates/checks/src/initial_rules.json'))).hexdigest()
           assert manifest['compiled_rule_profile_sha256'] == compiled
           assert check['manual_source_count'] == check['awaiting_verification_count'] == 1
-          assert manifest['private_schema'] == check['private_schema'] == 6
+          assert manifest['private_schema'] == check['private_schema'] == 7
+          for name in ('optional_ai_review','ai_offline_default','ai_explicit_preview_send','ai_local_redaction','ai_local_audit_history'):
+              assert manifest[name] is True, name
+          assert manifest['ai_review_profile'] == 'complyph-ai-review-1'
+          assert manifest['ai_plan_auth'] == 'Sign in with ChatGPT OAuth PKCE'
+          assert manifest['ai_api_key_fallback'] is False
+          assert manifest['ai_live_account_tested'] is check['ai_live_account_tested'] is False
+          assert manifest['ai_network_isolation'] == 'Windows AppContainer ComplyPH.AIReview'
+          assert check['installed_ai_isolation_passed'] is check['installed_ai_preview_passed'] is True
+          assert check['ai_isolation']['all_files_denied'] is True and check['ai_isolation']['files_tested'] == 4
           assert manifest['reader_engine'] == 'complyph-text-2'
           assert manifest['desktop_quality'] is True and check['installed_desktop_quality_passed'] is True
           desktop = check['desktop_quality']
           assert desktop['profile'] == manifest['desktop_quality_profile'] == 'initial-desktop-quality-v1'
           assert desktop['version'] == version
+          assert desktop['ai_preview_layout_cases'] == 12 and desktop['ai_live_account_tested'] is False
+          for flag in ('ai_local_redaction_passed','ai_preview_edit_invalidation_passed','ai_no_automatic_submission_passed'):
+              assert desktop[flag] is True, flag
           assert manifest['desktop_layout_cases'] == len(desktop['layout_cases']) == 12
           assert {(c['physical_width'],c['physical_height'],c['scale']) for c in desktop['layout_cases']} == {(w,h,s) for w,h in [(1280,960),(1920,1080),(2560,1440)] for s in [1.0,1.25,1.5,2.0]}
           assert manifest['desktop_scenarios_per_layout'] == 14
@@ -132,7 +144,7 @@ jobs:
           assert manifest['ocr_processing_profile'] == 'complyph-raster-1'
           quality = check['reading_quality']
           assert quality['profile'] == manifest['quality_profile']
-          assert quality['private_schema'] == 6 and quality['public_schema'] == 5
+          assert quality['private_schema'] == 7 and quality['public_schema'] == 5
           assert manifest['quality_workflow_cases'] == len(quality['workflow_cases']) == 6
           assert {case['name'] for case in quality['workflow_cases']} == {'spatial_pdf_and_fonts','word_text_boxes_and_omissions','local_ocr_processing','numeric_review_quality_gates','reading_history_and_local_exports','offline_originals_and_source_boundary'}
           assert all(case['passed'] is True for case in quality['workflow_cases'])
@@ -151,7 +163,7 @@ jobs:
                   if key == 'ocr_cases':
                       assert case['options'] == expected_case['options'] and case['pages'] == expected_case['pages']
           upgrade = check['reading_upgrade']
-          assert upgrade['passed'] is True and upgrade['private_schema'] == 6 and upgrade['public_schema'] == 5
+          assert upgrade['passed'] is True and upgrade['private_schema'] == 7 and upgrade['public_schema'] == 5
           assert upgrade['old_engine'] == 'complyph-ocr-1' and upgrade['new_engine'] == 'complyph-ocr-2' and upgrade['retained_readings'] == 2
           for name in ('old_reports_preserved','old_warning_context_preserved','old_cached_reading_reused','source_catalog_preserved','originals_preserved'):
               assert upgrade[name] is True, name
@@ -161,7 +173,7 @@ jobs:
               assert manifest[name] is True, name
           assert manifest['comparison_engine'] == 'complyph-document-comparison-1'
           revisions = check['document_revisions']
-          assert revisions['private_schema'] == 6 and revisions['public_schema'] == 5
+          assert revisions['private_schema'] == 7 and revisions['public_schema'] == 5
           assert manifest['revision_workflow_cases'] == len(revisions['workflow_cases']) == 6
           assert {case['name'] for case in revisions['workflow_cases']} == {'revision_link_and_text_diff','finding_comparison_and_history','same_path_version_retention','missing_statement_and_basis_guards','comparison_exports','migration_and_private_boundary'}
           assert all(case['passed'] is True for case in revisions['workflow_cases'])
@@ -234,7 +246,7 @@ jobs:
               sys.path.insert(0, 'scripts')
               from verify_ocr_runtime import verify
               verify({item['name']: package.read(prefix + item['name']) for item in runtime['files']})
-              for basename, source in (('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
+              for basename, source in (('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
                   matches = [name for name in package.namelist() if name.endswith('/' + basename)]
                   assert len(matches) == 1 and package.read(matches[0]) == Path(source).read_bytes()
               for sample in [path.name for path in Path('examples').iterdir() if path.is_file()]:
@@ -243,6 +255,8 @@ jobs:
                   assert package.read(matches[0]) == (Path('examples') / sample).read_bytes()
               helper = [name for name in package.namelist() if name.endswith('/complyph-updater.exe')]
               assert len(helper) == 1
+              ai_helper = [name for name in package.namelist() if name.endswith('/complyph-ai-network.exe')]
+              assert len(ai_helper) == 1 and package.read(ai_helper[0])[:2] == b'MZ'
           report = root / 'windows-install-check.json'
           with (root / 'SHA256SUMS.txt').open('a', encoding='ascii') as output:
               output.write(hashlib.sha256(report.read_bytes()).hexdigest() + '  ' + report.name + '\n')

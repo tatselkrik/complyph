@@ -81,10 +81,12 @@ PDF export supports up to 200 pages and 8 MiB of report text. Unsupported script
 
 ## Storage and removal
 
-Windows data remains in **C:\ProgramData\ComplyPH**, restricted to the owning account, SYSTEM and Administrators. Private schema 6 contains retained readings/revision links alongside reviews and notes; the public legal library remains separate at schema 5. Private comparison does not open or modify that public catalog.
+Windows data remains in **C:\ProgramData\ComplyPH**, restricted to the owning account, SYSTEM and Administrators. Private schema 7 contains retained readings/revision links alongside reviews and notes; the public legal library remains separate at schema 5. Private comparison does not open or modify that public catalog.
 
 Updates and uninstall preserve workspace data and originals. **Remove entry** removes that file's cached/retained readings, saved reviews and follow-up history; other linked files keep their own histories. Previously exported files and backups remain where saved. SQLite deletion/journals are not secure erasure, encryption or a tamper-proof audit against someone controlling the computer.
 
 ## Reading-quality provenance
 
 New exports include reading warnings/details from the exact retained reading and recorded OCR rotation/layout/enhancement/per-page processing where available. Earlier absent settings stay unknown. A later improved OCR cache never rewrites an earlier review's quality context. Rerunning identical bytes with changed settings is labelled as a reading-method change during comparison. See [supported layouts and quality gates](READING_QUALITY.md).
+
+Optional AI submissions and suggestions are stored separately in private schema 7 and inspected from the document’s **AI review…** window. They do not modify numeric findings, follow-up statuses or existing PDF/JSON report formats.

@@ -83,3 +83,12 @@ pub fn read_request() -> Result<Request, String> {
     }
     serde_json::from_slice(&bytes).map_err(|_| "The downloader input was invalid.".into())
 }
+
+pub const MAX_REQUEST_BYTES: usize = 8192;
+pub const WORKER_SECONDS: u64 = 30;
+#[cfg(windows)]
+pub const PROFILE_NAME: &str = "ComplyPH.SourceUpdates";
+#[cfg(windows)]
+pub const DIRECTORY_PREFIX: &str = "ComplyPH-downloader";
+#[cfg(windows)]
+pub const EXECUTABLE_NAME: &str = "ComplyPH-downloader.exe";

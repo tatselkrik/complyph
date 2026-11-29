@@ -1,5 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod ai_transport;
+mod ai_view;
 mod app;
 mod check_view;
 mod document_cli;

@@ -1,4 +1,4 @@
-ComplyPH 0.15.0 - Desktop quality improvements
+ComplyPH 0.16.0 - Optional AI review
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -158,3 +158,6 @@ every original page and number, then confirm OCR accuracy separately. Detected
 tables, unread content and other quality warnings require manual review. Word
 text boxes have their own locations; floating page placement is not inferred.
 See Reading-quality.md for supported layouts, retained method history and limits.
+
+OPTIONAL AI REVIEW
+Open AI review on a read document. Continue with ChatGPT, select an available model, choose relevant passages/legal excerpts, redact and edit locally, then approve the full preview and Send to OpenAI. Offline use remains the default. Eligible Plus/other supported plans depend on current availability and shared limits; this is not API credit. Any sensitive text remaining in the preview is sent. OpenAI policies apply; store:false does not guarantee zero retention. AI suggestions and local audit history are separate from numeric checks. See AI-review.md. Real-account access and physical Windows sign-in remain unverified by synthetic acceptance tests.

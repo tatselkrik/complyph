@@ -733,6 +733,22 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
             scenarios += 1;
             h.click(&mut app, "Close window")
                 .map_err(|e| format!("Provision close at scale {scale}: {e}"))?;
+            app.ai_view = crate::ai_view::AiView::default();
+            app.ai_view.open_with_store(
+                app.workspace.as_ref().unwrap(),
+                app.catalog.as_ref(),
+                &doc,
+                &saved,
+                Some(complyph_ai::credentials::Store::under(
+                    root.join("synthetic-ai-connections"),
+                )),
+            );
+            app.ai_view.quality_prepare()?;
+            let output = h.settle(&mut app);
+            window_present(&output, "AI review · optional sharing")?;
+            h.inspect(&output, "AI preview", true)?;
+            h.click(&mut app, "Close window")
+                .map_err(|e| format!("AI preview close at scale {scale}: {e}"))?;
             app.page = Page::Library;
             app.selected = None;
             h.settle(&mut app);
@@ -783,7 +799,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         "The original synthetic bytes were not restored.",
     )?;
     Ok(
-        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
+        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
     )
 }
 

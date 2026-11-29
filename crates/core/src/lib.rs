@@ -1,5 +1,6 @@
 //! Private, local workspace data. This crate has no networking dependencies.
 
+pub mod ai_review;
 pub mod document_comparison;
 pub mod document_history;
 pub mod folder_watch;
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
-const SCHEMA_VERSION: i32 = 6;
+const SCHEMA_VERSION: i32 = 7;
 
 #[derive(Debug, Error)]
 pub enum WorkspaceError {
@@ -252,6 +253,9 @@ impl Workspace {
         }
         if version < 6 {
             document_history::migrate(&transaction)?;
+        }
+        if version < 7 {
+            ai_review::migrate(&transaction)?;
         }
         transaction.commit()?;
         connection.pragma_update(None, "journal_mode", "WAL")?;

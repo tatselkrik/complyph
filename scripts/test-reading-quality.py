@@ -143,7 +143,7 @@ def main():
         'installed_spatial_pdf_passed','installed_word_text_boxes_passed','installed_font_image_warnings_passed',
         'installed_ocr_options_passed','installed_rotation_enhancement_passed','installed_reading_warning_gates_passed',
         'installed_reading_history_passed','installed_reading_pdf_provenance_passed','quality_originals_preserved','quality_public_catalog_preserved']}
-    output={'private_schema':6,'public_schema':5,'profile':'initial-reading-quality-v1','synthetic_quality_fixture_count':12,
+    output={'private_schema':7,'public_schema':5,'profile':'initial-reading-quality-v1','synthetic_quality_fixture_count':12,
        'workflow_cases':[{'name':name,'passed':True}for name in ['spatial_pdf_and_fonts','word_text_boxes_and_omissions','local_ocr_processing','numeric_review_quality_gates','reading_history_and_local_exports','offline_originals_and_source_boundary']],
        'checks':checks,'reader_results':reader_results,'ocr_results':ocr_results}
     with args.output.open('x',encoding='utf-8')as file:json.dump(output,file,indent=2)

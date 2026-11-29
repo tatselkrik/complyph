@@ -41,3 +41,5 @@ The actual installed Windows executable repeats the profile before publication. 
 ## Remaining verification
 
 Physical Windows monitor changes, mixed-DPI movement, assistive-technology output, high-contrast preferences, device-specific drag/drop and account-specific behavior still require representative target-PC checks. The local Linux session exposes only an X11 window fallback, so a complete assistive-technology reading order is not established. Additional layout/reading failure cases, qualified Philippine legal review and evaluation of future AI review remain roadmap #6 work. Synthetic technical tests do not certify legal completeness.
+
+In 0.16.0 the same twelve display combinations additionally render the optional AI preview window with synthetic text and an isolated test connection store. Preparing/redacting locally creates no submission, and editing changes its approval fingerprint. The original fourteen layout scenarios, five keyboard and three reader-recovery workflows remain required. These checks do not authenticate or exercise live plan usage.

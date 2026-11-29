@@ -132,6 +132,82 @@ pub(crate) fn dependency_boundaries(
         .collect()
 }
 impl ProvisionView {
+    pub fn ai_references(
+        catalog: &LibraryCatalog,
+        saved: &SavedReview,
+    ) -> Vec<complyph_ai::review::Reference> {
+        let mut view = Self::default();
+        let mut references: Vec<complyph_ai::review::Reference> = vec![];
+        for index in 0..saved.review.findings.len() {
+            view.open(catalog, saved, index);
+            let Some(source) = view.source.take() else {
+                continue;
+            };
+            let finding = &saved.review.findings[index];
+            let (key, text_hash) = finding
+                .source
+                .as_ref()
+                .map(|s| (&s.key, &s.text_sha256))
+                .unwrap_or((&saved.review.source_key, &saved.review.source_text_sha256));
+            for section in &source.sections {
+                let excerpt = source.text[section.range.clone()].to_string();
+                if excerpt.len() > complyph_ai::MAX_TEXT
+                    || references
+                        .iter()
+                        .any(|r| r.raw_sha256 == source.hash && r.trusted_excerpt == excerpt)
+                {
+                    continue;
+                }
+                references.push(complyph_ai::review::Reference {
+                    id: format!("S{}", references.len() + 1),
+                    title: source.title.clone(),
+                    url: source.url.clone(),
+                    key: key.clone(),
+                    raw_sha256: source.hash.clone(),
+                    text_sha256: text_hash.clone(),
+                    locator: section.title.clone(),
+                    trusted_excerpt: excerpt.clone(),
+                    excerpt,
+                });
+            }
+        }
+        references
+    }
+    pub fn open_ai(
+        &mut self,
+        catalog: &LibraryCatalog,
+        reference: &complyph_ai::review::Reference,
+        quote: &str,
+    ) {
+        self.open = true;
+        self.source = None;
+        self.error = None;
+        let result = (|| -> Result<OpenSource, String> {
+            let snapshot = catalog
+                .snapshot_for_review(
+                    &reference.key,
+                    &reference.raw_sha256,
+                    &reference.text_sha256,
+                )
+                .map_err(|e| e.to_string())?;
+            let starts: Vec<_> = snapshot
+                .text
+                .match_indices(&reference.trusted_excerpt)
+                .collect();
+            let [(start, _)] = starts.as_slice() else {
+                return Err("The exact retained legal excerpt is missing or ambiguous. No substitute was opened.".into());
+            };
+            if quote.trim().is_empty() || !reference.trusted_excerpt.contains(quote) {
+                return Err("The AI quotation does not match this retained excerpt.".into());
+            }
+            let range = *start..*start + reference.trusted_excerpt.len();
+            Ok(OpenSource{title:snapshot.metadata.title,provenance:snapshot.metadata.provenance.label().into(),note:"AI citation text matched locally. This does not establish legal applicability or currency.".into(),url:snapshot.metadata.source_url,hash:snapshot.metadata.raw_sha256,text:snapshot.text,quote:quote.into(),sections:vec![Section{title:reference.locator.clone(),range}],section:0,full:false,chunk:0,scroll:true})
+        })();
+        match result {
+            Ok(source) => self.source = Some(source),
+            Err(e) => self.error = Some(e),
+        }
+    }
     pub fn open(&mut self, catalog: &LibraryCatalog, saved: &SavedReview, index: usize) {
         self.open = true;
         self.source = None;
@@ -287,6 +363,24 @@ mod tests {
             assert!(source.text[source.sections[0].range.clone()].contains(&finding.legal_quote));
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| view.show(ui.ctx()));
             output.textures_delta.clear();
+        }
+        let references = ProvisionView::ai_references(&catalog, &saved);
+        assert!(references.len() >= 7);
+        for reference in &references {
+            let mut view = ProvisionView::default();
+            view.open_ai(&catalog, reference, &reference.trusted_excerpt);
+            assert!(
+                view.error.is_none(),
+                "{}: {:?}",
+                reference.locator,
+                view.error
+            );
+            let mut tampered = reference.clone();
+            tampered.raw_sha256 = "f".repeat(64);
+            view.open_ai(&catalog, &tampered, &reference.trusted_excerpt);
+            assert!(view.error.is_some() && view.source.is_none());
+            view.open_ai(&catalog, reference, "Synthetic invented legal quotation");
+            assert!(view.error.is_some() && view.source.is_none());
         }
         saved.review.findings[7].legal_quote = "tampered quote".into();
         let mut view = ProvisionView::default();

@@ -97,6 +97,7 @@ pub struct ComplyApp {
     document_versions: crate::document_versions::DocumentVersions,
     folder_watch: crate::folder_watch::FolderWatch,
     provision_view: crate::provision_view::ProvisionView,
+    ai_view: crate::ai_view::AiView,
     workspace_picker: FileDialog,
     import_source: Option<PathBuf>,
     startup_error: Option<String>,
@@ -132,6 +133,7 @@ impl ComplyApp {
             document_versions: crate::document_versions::DocumentVersions::default(),
             folder_watch: crate::folder_watch::FolderWatch::default(),
             provision_view: crate::provision_view::ProvisionView::default(),
+            ai_view: crate::ai_view::AiView::default(),
             workspace_picker: FileDialog::new()
                 .title("Choose existing workspace folder")
                 .as_modal(true),
@@ -460,14 +462,14 @@ impl ComplyApp {
             ui.painter().text(
                 privacy_rect.min + vec2(14.0, 53.0),
                 Align2::LEFT_CENTER,
-                "Private by design",
+                "Private by default",
                 heading(13.0),
                 CREAM,
             );
             ui.painter().text(
                 privacy_rect.min + vec2(14.0, 76.0),
                 Align2::LEFT_CENTER,
-                "Your documents stay here.",
+                "Offline reviews stay here.",
                 FontId::proportional(11.5),
                 NAV_MUTED,
             );
@@ -665,7 +667,7 @@ impl ComplyApp {
             ui.add_space(4.0);
             widgets::pill(
                 ui,
-                "Evidence stays on this computer",
+                "Offline review stays on this computer",
                 GREEN,
                 GREEN_TINT,
                 false,
@@ -804,6 +806,23 @@ impl ComplyApp {
                 if ui.button("Remove entry").clicked() {
                     self.pending_remove = Some(document.id);
                 }
+            });
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(
+                        self.reader_view
+                            .current()
+                            .is_some_and(|s| s.report.status == complyph_extract::Status::Ready),
+                        egui::Button::new("AI review…"),
+                    )
+                    .clicked()
+                    && let (Some(workspace), Some(reading)) =
+                        (&self.workspace, self.reader_view.current())
+                {
+                    self.ai_view
+                        .open(workspace, self.catalog.as_ref(), document, reading);
+                }
+                widgets::muted(ui, "Optional sharing · preview and approval required");
             });
             if self.preferences.show_full_paths {
                 ui.add(
@@ -1283,6 +1302,7 @@ impl eframe::App for ComplyApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.messages(ctx);
         self.reader_view.poll();
+        self.ai_view.tick(ctx, self.workspace.as_ref());
         if self
             .folder_watch
             .tick(ctx, self.workspace.as_ref(), self.paths.as_ref())
@@ -1346,6 +1366,15 @@ impl ComplyApp {
                 ui.add_space(18.0);
             });
         });
+        if let (Some(workspace), Some(paths)) = (&self.workspace, &self.paths) {
+            self.ai_view.show(
+                ui.ctx(),
+                workspace,
+                paths,
+                self.catalog.as_ref(),
+                &mut self.provision_view,
+            );
+        }
         self.provision_view.show(ui.ctx());
         if let (Some(workspace), Some(paths)) = (&self.workspace, &self.paths) {
             let (changed, action) = self.document_versions.show(ui.ctx(), workspace, paths);

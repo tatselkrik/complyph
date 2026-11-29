@@ -1,0 +1,516 @@
+//! Optional document action. Preparing/editing/history are entirely local.
+use crate::{ai_transport, theme::*, widgets};
+use complyph_ai::{
+    credentials::{State, Store},
+    review::{CapturedReview, Draft, Reference},
+};
+use complyph_core::{
+    Document, SavedExtraction, Workspace, WorkspacePaths, ai_review::SavedAiReview,
+};
+use complyph_library::LibraryCatalog;
+use eframe::egui::{self, RichText};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+    mpsc::{self, Receiver},
+};
+
+enum Event {
+    Browser(String),
+    Done(Result<String, String>),
+}
+struct Job {
+    cancel: Arc<AtomicBool>,
+    receiver: Receiver<Event>,
+}
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+#[derive(Default)]
+pub struct AiView {
+    open: bool,
+    document: Option<(i64, String, String, String)>,
+    units: Vec<(String, String, bool)>,
+    draft: Option<Draft>,
+    candidates: Vec<(Reference, bool)>,
+    manual: String,
+    approved: Option<String>,
+    model: String,
+    state: Option<State>,
+    store: Option<Store>,
+    job: Option<Job>,
+    notice: Option<String>,
+    history: Vec<SavedAiReview>,
+    selected_history: Option<i64>,
+}
+impl AiView {
+    pub fn open(
+        &mut self,
+        workspace: &Workspace,
+        catalog: Option<&LibraryCatalog>,
+        document: &Document,
+        reading: &SavedExtraction,
+    ) {
+        self.open_with_store(
+            workspace,
+            catalog,
+            document,
+            reading,
+            Store::default_location().ok(),
+        );
+    }
+    pub(crate) fn open_with_store(
+        &mut self,
+        workspace: &Workspace,
+        catalog: Option<&LibraryCatalog>,
+        document: &Document,
+        reading: &SavedExtraction,
+        store: Option<Store>,
+    ) {
+        self.open = true;
+        if self
+            .document
+            .as_ref()
+            .is_some_and(|(id, _, hash, _)| *id == document.id && hash == &reading.sha256)
+        {
+            self.reload(workspace);
+            return;
+        }
+        self.document = Some((
+            document.id,
+            document.name.clone(),
+            reading.sha256.clone(),
+            match complyph_core::document_history::reading_sha256(&reading.report) {
+                Ok(h) => h,
+                Err(e) => {
+                    self.notice = Some(e.to_string());
+                    return;
+                }
+            },
+        ));
+        self.units = reading
+            .report
+            .units
+            .iter()
+            .map(|u| (u.location.label(), u.text.clone(), false))
+            .collect();
+        self.candidates = workspace
+            .reviews()
+            .ok()
+            .and_then(|r| {
+                r.into_iter().find(|r| {
+                    r.document_id == document.id && r.review.document_sha256 == reading.sha256
+                })
+            })
+            .and_then(|r| {
+                catalog.map(|c| crate::provision_view::ProvisionView::ai_references(c, &r))
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| (r, false))
+            .collect();
+        self.draft = Some(Draft::new(String::new(), vec![]));
+        self.manual.clear();
+        self.approved = None;
+        self.selected_history = None;
+        self.reload(workspace);
+        self.store = store;
+        self.load_connection();
+    }
+    pub(crate) fn quality_prepare(&mut self) -> Result<(), String> {
+        let mut draft = Draft::new(
+            "Employee name: Synthetic Example\nContact: fictional@example.invalid\nDaily hours: 9"
+                .into(),
+            self.candidates
+                .first()
+                .map(|(r, _)| vec![r.clone()])
+                .unwrap_or_default(),
+        );
+        draft.redact("Synthetic Example")?;
+        if draft.document_text.contains("Synthetic Example")
+            || draft.document_text.contains("fictional@example.invalid")
+        {
+            return Err("Local redaction did not remove synthetic identifiers.".into());
+        }
+        self.model = "synthetic-model".into();
+        let before = draft.request(&self.model)?.fingerprint()?;
+        draft.document_text.push_str("\nEdited relevant passage.");
+        if before == draft.request(&self.model)?.fingerprint()? {
+            return Err("An edited preview retained its approval fingerprint.".into());
+        }
+        self.draft = Some(draft);
+        self.approved = None;
+        if self.job.is_some() || !self.history.is_empty() {
+            return Err("Preparing AI preview unexpectedly submitted a request.".into());
+        }
+        Ok(())
+    }
+    fn load_connection(&mut self) {
+        match self
+            .store
+            .as_ref()
+            .ok_or("Account-local connection storage is unavailable.".to_owned())
+            .and_then(ai_transport::load)
+        {
+            Ok(s) => {
+                if !s
+                    .active()
+                    .is_some_and(|a| a.models.iter().any(|m| m.slug == self.model))
+                {
+                    self.model = s
+                        .active()
+                        .and_then(|a| a.models.first())
+                        .map(|m| m.slug.clone())
+                        .unwrap_or_default();
+                }
+                self.state = Some(s);
+            }
+            Err(e) => self.notice = Some(e),
+        }
+    }
+    fn reload(&mut self, workspace: &Workspace) {
+        if let Some((id, _, _, _)) = &self.document {
+            match workspace.ai_reviews(*id) {
+                Ok(h) => self.history = h,
+                Err(e) => self.notice = Some(e.to_string()),
+            }
+        }
+    }
+    fn launch(
+        &mut self,
+        ctx: &egui::Context,
+        action: impl FnOnce(
+            Arc<AtomicBool>,
+            mpsc::Sender<Event>,
+            egui::Context,
+        ) -> Result<String, String>
+        + Send
+        + 'static,
+    ) {
+        if self.job.is_some() {
+            return;
+        }
+        let (sender, receiver) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = cancel.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = action(flag, sender.clone(), ctx.clone());
+            let _ = sender.send(Event::Done(result));
+            ctx.request_repaint();
+        });
+        self.job = Some(Job { cancel, receiver });
+        self.notice = Some("Working… No automatic retry will be made.".into());
+    }
+    pub fn tick(&mut self, ctx: &egui::Context, workspace: Option<&Workspace>) {
+        let events: Vec<_> = self
+            .job
+            .as_ref()
+            .map(|j| j.receiver.try_iter().collect())
+            .unwrap_or_default();
+        for event in events {
+            match event {
+                Event::Browser(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+                Event::Done(result) => {
+                    self.job = None;
+                    self.notice = Some(result.unwrap_or_else(|e| e));
+                    self.load_connection();
+                    if let Some(w) = workspace {
+                        self.reload(w);
+                    }
+                }
+            }
+        }
+        if self.job.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
+    }
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        workspace: &Workspace,
+        paths: &WorkspacePaths,
+        catalog: Option<&LibraryCatalog>,
+        provision: &mut crate::provision_view::ProvisionView,
+    ) {
+        if !self.open {
+            return;
+        }
+        let mut open = self.open;
+        crate::layout::window(ctx,egui::Window::new("AI review · optional sharing").id(egui::Id::unique("ai-review")).open(&mut open).default_size([940.0,750.0]).collapsible(false)).show(ctx,|ui|{
+            ui.label(RichText::new("Review with your ChatGPT plan").font(heading(22.0)));
+            widgets::muted(ui,"Offline review remains the default. AI review sends only the approved preview to OpenAI. Redaction needs your inspection; it cannot guarantee anonymity. Account data policies, plan limits and credit settings apply. store:false is requested; it does not guarantee zero retention.");
+            if let Some((_,name,_,_))=&self.document{ui.label(format!("Document: {name}"));}
+            if let Some(note)=&self.notice{ui.label(note);}
+            if let Some(job)=&self.job{ui.spinner();if ui.button("Cancel current action").clicked(){job.cancel.store(true,Ordering::Relaxed);}widgets::muted(ui,"Cancellation stops this app's connection. It cannot recall content already received by OpenAI.");}
+            self.connection(ui);
+            ui.separator();
+            ui.collapsing("1. Select passages and legal excerpts locally",|ui|{
+                widgets::muted(ui,"Select only relevant passages. Legal excerpts come from the saved offline review's exact source versions. Run an offline check first to populate them. Nothing is selected automatically.");
+                ui.horizontal_wrapped(|ui|{if ui.button("Select all passages").clicked(){for (_,_,selected) in &mut self.units{*selected=true;}}
+                if ui.button("Clear selection").clicked(){for (_,_,selected) in &mut self.units{*selected=false;}}});
+                egui::ScrollArea::vertical().id_salt("ai-units").max_height(160.0).show(ui,|ui|{for (label,text,selected) in &mut self.units{ui.checkbox(selected,format!("{label} · {}",text.chars().take(110).collect::<String>()));}});
+                for (reference,selected) in &mut self.candidates{ui.checkbox(selected,format!("{} · {} · {}",reference.id,reference.title,reference.locator));}
+                if ui.add_enabled(self.job.is_none(),egui::Button::new("Prepare selected text and redact locally")).clicked(){let mut draft=Draft::new(self.units.iter().filter(|u|u.2).map(|u|format!("{}\n{}",u.0,u.1)).collect::<Vec<_>>().join("\n\n"),self.candidates.iter().filter(|r|r.1).map(|r|r.0.clone()).collect());match draft.redact(&self.manual){Ok(n)=>{self.draft=Some(draft);self.approved=None;self.notice=Some(format!("Prepared locally; {n} pattern replacements. Inspect and edit every outgoing field below."));},Err(e)=>self.notice=Some(e)}}
+            });
+            if let Some(draft)=&mut self.draft{
+                ui.label(RichText::new("2. Edit and inspect what will be sent").strong());
+                crate::layout::multiline(ui,"Document passages (editable)",&mut draft.document_text,8,complyph_ai::MAX_TEXT);
+                crate::layout::multiline(ui,"Additional names or identifiers to remove (one literal per line)",&mut self.manual,2,8000);
+                if ui.button("Apply local redaction again").clicked(){self.notice=Some(match draft.redact(&self.manual){Ok(n)=>format!("{n} replacements applied locally. Inspect the preview again."),Err(e)=>e});}
+                ui.collapsing("Instructions sent to the model (editable)",|ui|{crate::layout::multiline(ui,"Instructions",&mut draft.instructions,6,complyph_ai::MAX_TEXT);});
+                for reference in &mut draft.references{ui.collapsing(format!("{} · {} · {}",reference.id,reference.title,reference.locator),|ui|{ui.label(&reference.url);crate::layout::multiline(ui,"Reference excerpt sent (editable)",&mut reference.excerpt,5,complyph_ai::MAX_TEXT);widgets::muted(ui,"Edited reference text is not treated as a verified legal quotation. Original source text stays local for citation matching.");});}
+            }
+            let request=self.draft.as_ref().ok_or("No preview is prepared.".into()).and_then(|d|d.request(&self.model));
+            match &request{Ok(request)=>{
+                let fingerprint=request.fingerprint().unwrap_or_default();let account_id=self.state.as_ref().and_then(|s|s.active.as_deref()).unwrap_or_default();let approval=complyph_ai::hash(format!("{account_id}:{fingerprint}").as_bytes());
+                egui::CollapsingHeader::new("Exact outgoing JSON body").default_open(true).show(ui,|ui|{let text=serde_json::to_string_pretty(request).unwrap_or_default();egui::ScrollArea::vertical().id_salt("ai-wire").max_height(200.0).show(ui,|ui|{ui.add(egui::Label::new(RichText::new(text).monospace()).wrap().selectable(true));});});
+                widgets::muted(ui,"The account token is sent as an authorization header. Filenames, paths, original files and private reviewer notes are excluded from this body. Any sensitive text remaining in these editable fields will be sent.");
+                let mut confirmed=self.approved.as_deref()==Some(&approval);if ui.checkbox(&mut confirmed,"I reviewed the preview, references, selected account and model. Send this text to OpenAI.").changed(){self.approved=confirmed.then_some(approval.clone());}
+                let ready=confirmed && self.job.is_none() && self.state.as_ref().and_then(|s|s.active()).is_some_and(|a|a.credentials.as_ref().is_some_and(|c|c.plan_enabled()) && a.models.iter().any(|m|m.slug==self.model));
+                if widgets::primary(ui,"Send to OpenAI",ready).clicked(){self.send(ctx,workspace,paths,request.clone());}
+            },Err(e)=>{widgets::muted(ui,e);}}
+            ui.separator();ui.label(RichText::new("AI review history · stored locally").strong());
+            widgets::muted(ui,"AI suggestions require human review. Matched text establishes quotation identity, not correct legal interpretation. They do not change offline rule findings or issue statuses.");
+            for saved in &self.history{let status=saved.terminal.as_ref().map(|t|t.status.as_str()).unwrap_or("interrupted or in progress");if ui.selectable_label(self.selected_history==Some(saved.id),format!("AI review #{} · {status} · {}",saved.id,saved.captured.request.model)).clicked(){self.selected_history=Some(saved.id);}}
+            if let Some(saved)=self.history.iter().find(|s|Some(s.id)==self.selected_history){
+                ui.label(format!("{} · request SHA-256 {}",saved.captured.account_label,saved.request_sha256));
+                ui.collapsing("Approved request and retained source versions",|ui|{ui.add(egui::Label::new(serde_json::to_string_pretty(&saved.captured.request).unwrap_or_default()).wrap().selectable(true));for r in &saved.captured.references{ui.label(format!("{} · {} · source SHA-256 {}",r.id,r.locator,r.raw_sha256));}});
+                if let Some(terminal)=&saved.terminal{ui.label(&terminal.message);if let Some(result)=&terminal.result{
+                    match complyph_ai::review::inspect_answer(&result.text,&saved.captured){Ok((answer,matches))=>{ui.label(&answer.summary);for (issue,evidence) in answer.issues.iter().zip(matches){widgets::card().show(ui,|ui|{ui.label(RichText::new(&issue.description).strong());ui.label(format!("Document passage: {}",issue.document_quote));ui.label(format!("Legal excerpt: {}",issue.source_quote));ui.label(format!("Passage matched: {} · source quote matched: {}",evidence.document_passage_matched,evidence.source_quote_matched));ui.label(&issue.questions);if evidence.source_quote_matched && let (Some(index),Some(catalog))=(evidence.reference_index,catalog) && ui.button("Open exact offline legal excerpt").clicked(){provision.open_ai(catalog,&saved.captured.references[index],&issue.source_quote);}});}},Err(e)=>{ui.colored_label(RED,e);}}
+                    ui.collapsing("Raw AI response (unverified)",|ui|{ui.add(egui::Label::new(&result.text).wrap().selectable(true));});
+                }}else{widgets::muted(ui,"No completed response was recorded. No automatic retry will occur.");}
+            }
+        });
+        self.open = open;
+    }
+    fn connection(&mut self, ui: &mut egui::Ui) {
+        let busy = self.job.is_some();
+        let ctx = ui.ctx().clone();
+        ui.horizontal_wrapped(|ui| {
+            if let Some(state) = &mut self.state {
+                let mut active = state.active.clone();
+                egui::ComboBox::from_id_salt("ai-account")
+                    .selected_text(
+                        state
+                            .active()
+                            .map(|a| a.label())
+                            .unwrap_or("Choose ChatGPT connection".into()),
+                    )
+                    .show_ui(ui, |ui| {
+                        for account in &state.accounts {
+                            ui.selectable_value(
+                                &mut active,
+                                Some(account.id.clone()),
+                                account.label(),
+                            );
+                        }
+                    });
+                if active != state.active
+                    && !busy
+                    && let Some(store) = &self.store
+                {
+                    match store.lock() {
+                        Ok(mut lease) => {
+                            lease.state.active = active.clone();
+                            if let Err(e) = lease.save() {
+                                self.notice = Some(e);
+                            } else {
+                                state.active = active;
+                                self.model.clear();
+                                self.approved = None;
+                            }
+                        }
+                        Err(e) => self.notice = Some(e),
+                    }
+                }
+                if let Some(account) = state.active() {
+                    ui.label(
+                        if account
+                            .credentials
+                            .as_ref()
+                            .is_some_and(|c| c.plan_enabled())
+                        {
+                            "Using ChatGPT plan"
+                        } else {
+                            "Plan usage unavailable"
+                        },
+                    );
+                    egui::ComboBox::from_id_salt("ai-model")
+                        .selected_text(
+                            account
+                                .models
+                                .iter()
+                                .find(|m| m.slug == self.model)
+                                .map(|m| m.display_name.as_str())
+                                .unwrap_or("Choose a model"),
+                        )
+                        .show_ui(ui, |ui| {
+                            for model in &account.models {
+                                ui.selectable_value(
+                                    &mut self.model,
+                                    model.slug.clone(),
+                                    &model.display_name,
+                                );
+                            }
+                        });
+                }
+            }
+            ui.hyperlink_to("Manage plan usage", "https://chatgpt.com/settings/usage");
+        });
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        let active = self.state.as_ref().and_then(|s| s.active.clone());
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(!busy, egui::Button::new("Continue with ChatGPT"))
+                .clicked()
+            {
+                let store = store.clone();
+                let id = active.clone();
+                self.launch(&ctx, move |cancel, sender, ctx| {
+                    ai_transport::connect(&store, id.as_deref(), false, &cancel, |url| {
+                        let _ = sender.send(Event::Browser(url));
+                        ctx.request_repaint();
+                    })
+                });
+            }
+            if active.is_some()
+                && ui
+                    .add_enabled(!busy, egui::Button::new("Enable plan usage"))
+                    .clicked()
+            {
+                let store = store.clone();
+                let id = active.clone();
+                self.launch(&ctx, move |cancel, sender, ctx| {
+                    ai_transport::connect(&store, id.as_deref(), true, &cancel, |url| {
+                        let _ = sender.send(Event::Browser(url));
+                        ctx.request_repaint();
+                    })
+                });
+            }
+            if ui
+                .add_enabled(!busy, egui::Button::new("Add another connection"))
+                .clicked()
+            {
+                let store = store.clone();
+                self.launch(&ctx, move |cancel, sender, ctx| {
+                    ai_transport::connect(&store, None, false, &cancel, |url| {
+                        let _ = sender.send(Event::Browser(url));
+                        ctx.request_repaint();
+                    })
+                });
+            }
+            if let Some(id) = active.clone()
+                && ui
+                    .add_enabled(!busy, egui::Button::new("Refresh models"))
+                    .clicked()
+            {
+                let store = store.clone();
+                self.launch(&ctx, move |cancel, _, _| {
+                    ai_transport::catalog(&store, &id, &cancel)
+                });
+            }
+            if let Some(id) = active
+                && ui
+                    .add_enabled(!busy, egui::Button::new("Sign out"))
+                    .clicked()
+            {
+                let store = store.clone();
+                self.launch(&ctx, move |cancel, _, _| {
+                    ai_transport::sign_out(&store, &id, &cancel)
+                });
+            }
+        });
+        if let Some(account) = self.state.as_ref().and_then(|s| s.active())
+            && account
+                .credentials
+                .as_ref()
+                .is_some_and(|c| c.plan_enabled())
+            && !account.welcome_seen
+        {
+            ui.label("You're using your ChatGPT plan. This app shares your plan's allowance with other apps. Availability depends on your account and OpenAI's current preview support.");
+            if ui.button("Got it").clicked()
+                && let Ok(mut lease) = store.lock()
+            {
+                if let Some(a) = lease.state.accounts.iter_mut().find(|a| a.id == account.id) {
+                    a.welcome_seen = true;
+                }
+                match lease.save() {
+                    Ok(()) => self.load_connection(),
+                    Err(e) => self.notice = Some(e),
+                }
+            }
+        }
+    }
+    fn send(
+        &mut self,
+        ctx: &egui::Context,
+        workspace: &Workspace,
+        paths: &WorkspacePaths,
+        request: complyph_ai::review::WireRequest,
+    ) {
+        let Some((document_id, _, document_sha256, reading_sha256)) = &self.document else {
+            return;
+        };
+        let Some(account) = self.state.as_ref().and_then(|s| s.active()) else {
+            return;
+        };
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        let captured = CapturedReview {
+            profile: complyph_ai::PROFILE.into(),
+            document_sha256: document_sha256.clone(),
+            reading_sha256: reading_sha256.clone(),
+            request,
+            references: self
+                .draft
+                .as_ref()
+                .map(|d| d.references.clone())
+                .unwrap_or_default(),
+            account_label: account.label(),
+        };
+        let saved = match workspace.begin_ai_review(*document_id, captured) {
+            Ok(s) => s,
+            Err(e) => {
+                self.notice = Some(e.to_string());
+                return;
+            }
+        };
+        let id = account.id.clone();
+        let paths = paths.clone();
+        self.selected_history = Some(saved.id);
+        self.approved = None;
+        self.reload(workspace);
+        self.launch(ctx, move |cancel, _, _| {
+            let workspace = Workspace::open(&paths).map_err(|e| e.to_string())?;
+            let response = ai_transport::send(
+                &store,
+                &id,
+                saved.captured.request.clone(),
+                saved.request_sha256.clone(),
+                &cancel,
+            );
+            let cancelled = cancel.load(Ordering::Relaxed);
+            let (result, message) = match response {
+                Ok(r) if !cancelled => (
+                    Some(r),
+                    "AI suggestion received. Human review is required.".to_owned(),
+                ),
+                Ok(_) => (
+                    None,
+                    "Cancelled. Content already received by OpenAI cannot be recalled.".into(),
+                ),
+                Err(e) => (None, e),
+            };
+            workspace
+                .finish_ai_review(saved.id, &saved.request_sha256, result, &message, cancelled)
+                .map_err(|e| e.to_string())?;
+            Ok(message)
+        });
+    }
+}

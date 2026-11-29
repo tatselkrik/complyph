@@ -1,0 +1,25 @@
+[package]
+name = "complyph-ai"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+complyph-paths = { path = "../paths" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+regex.workspace = true
+url.workspace = true
+directories.workspace = true
+tempfile.workspace = true
+ring = "=0.17.14"
+base64 = "=0.23.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_System_Memory"] }
+
+[dev-dependencies]
+tempfile.workspace = true

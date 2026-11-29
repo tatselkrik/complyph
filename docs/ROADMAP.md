@@ -1,8 +1,8 @@
 # Roadmap
 
-Status reflects ComplyPH 0.15.0. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
+Status reflects ComplyPH 0.16.0. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
 
-## Available in 0.15.0
+## Available in 0.16.0
 
 - [x] Local PDF/DOCX extraction with source locations, content-hash caching and bounded worker processes.
 - [x] Side-by-side document and findings panes, highlighted evidence navigation and saved review history.
@@ -52,18 +52,18 @@ Local PDF OCR and optional nonrecursive folder intake are implemented. The finit
 - [x] Wait for stable writes/completion markers, preserve originals and avoid duplicate/unchanged intake; numeric reviews are not automatic.
 - [x] Keep watched-folder processing local; it must never trigger an AI upload automatically.
 
-### 4. Optional AI review
+### 4. Optional AI review — initial implementation
 
-AI review is planned and is not included in 0.15.0. It is a separate action for a selected document, with an explicit disclosure and send step.
+The initial integration is available in 0.16.0 as a separate document action. Local previews, redaction, approval, streaming/result handling and history are tested with synthetic fixtures. Live eligible-account sign-in/inference remains unverified; availability is controlled by OpenAI. See [AI review controls and verification limits](AI_REVIEW.md).
 
-- [ ] Keep **offline review as the default**.
-- [ ] Add a separate **AI review** action for each document.
-- [ ] Prepare an editable local preview of exactly what will be sent, including approved document passages, instructions and supporting legal excerpts.
-- [ ] Offer local redaction of names and identifiers, with manual corrections before submission. Redaction assistance must not promise that every sensitive detail has been removed.
-- [ ] Require an explicit **Send to OpenAI** action for the approved preview; sign-in, document import and folder monitoring must not send document content.
-- [ ] Integrate the documented **Sign in with ChatGPT** plan-usage route, including eligible Plus accounts, subject to preview availability, account/workspace policy and shared usage limits. Protect credentials and show connection/usage-limit failures without silently switching to paid API billing.
-- [ ] Display AI results inside ComplyPH, clearly separated from validated rule findings, and check supporting citations against the saved legal references.
-- [ ] Retain a local audit record of the approved submission and AI response, model and source versions; apply appropriate data-handling and retention information before enabling the feature.
+- [x] Keep **offline review as the default**.
+- [x] Add a separate **AI review** action for each document.
+- [x] Prepare an editable local preview of exactly what will be sent, including approved document passages, instructions and supporting legal excerpts.
+- [x] Offer local redaction of names and identifiers, with manual corrections before submission. Redaction assistance must not promise that every sensitive detail has been removed.
+- [x] Require an explicit **Send to OpenAI** action for the approved preview; sign-in, document import and folder monitoring must not send document content.
+- [x] Integrate the documented **Sign in with ChatGPT** plan-usage route, including eligible Plus accounts, subject to preview availability, account/workspace policy and shared usage limits. Protect credentials and show connection/usage-limit failures without silently switching to paid API billing.
+- [x] Display AI results inside ComplyPH, clearly separated from validated rule findings, and check supporting citations against the saved legal references.
+- [x] Retain a local audit record of the approved submission and AI response, model and source versions; apply appropriate data-handling and retention information before enabling the feature.
 
 The interface must make the privacy choice clear:
 
@@ -91,5 +91,5 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 
 - [ ] Broaden representative synthetic cases, including paraphrases, exceptions, ambiguous wording, missing evidence and extraction failures; investigate missed issues and false flags.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
-- [ ] Evaluate any future AI review against independently reviewed cases and verify citation accuracy before making reliability claims.
+- [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.
 - [ ] Continue target-device checks for Windows scaling, accessibility and document drag/drop.

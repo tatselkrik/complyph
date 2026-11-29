@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.15.0"><img src="https://img.shields.io/badge/version-0.15.0-142B49?style=flat-square" alt="Version 0.15.0"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.16.0"><img src="https://img.shields.io/badge/version-0.16.0-142B49?style=flat-square" alt="Version 0.16.0"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -19,7 +19,7 @@ Inspect document text beside findings, follow evidence to its original location,
 
 ## About
 
-**ComplyPH** is a free, open-source Rust desktop application for reviewing Philippine workplace documents against a local reference library. It reads PDF and DOCX files locally and provides 20 focused checks across seven compliance domains with visible applicability, evidence and source citations. No AI model, account, API key or subscription is required.
+**ComplyPH** is a free, open-source Rust desktop application for reviewing Philippine workplace documents against a local reference library. It reads PDF and DOCX files locally and provides 20 focused checks across seven compliance domains with visible applicability, evidence and source citations. Offline use requires no AI model, account, API key or subscription. Optional AI review uses an eligible ChatGPT plan after explicit approval.
 
 The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IBIG. The [initial twenty-check set](docs/INITIAL_CHECKS.md) covers seven labour terms, OSH seminar hours and PPE charges, breach-notification timing, an annual taxable-compensation band, and stated contribution rates/base limits. Each comparison requires the relevant confirmed facts and evidence. New profiles require an explicit review-period date and recorded applicability basis, with supported periods through CY2026. This is initial coverage; full-domain and payroll/remittance assessments remain future work.
 
@@ -28,6 +28,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Checks across seven domains:** a finite initial set with explicit coverage/exception/period/basis gates and exact offline legal provisions.
 - **Service incentive leave:** confirm employee coverage, qualifying service and exceptions; record the basis, inspect the annual paid entitlement and open Article 95 / Book III Rule V offline.
 
+- **Optional AI review:** choose passages and legal excerpts, redact locally, edit the full outgoing preview and explicitly **Send to OpenAI**. Use eligible ChatGPT plans, including Plus where enabled; inspect separate AI suggestions and matched offline citations. [Controls and limits](docs/AI_REVIEW.md).
 - **Connected review:** independently scrolling document and findings panes; click a finding to jump to and highlight its PDF page or Word paragraph/table passage.
 - **Offline legal provisions:** open the complete supporting article, related provisions or full preserved source from the exact version used by a saved review.
 - **Local OCR:** bundled English recognition with rotation, layout and faint-scan enhancement controls; page references, low-confidence flags and separate accuracy confirmation.
@@ -54,9 +55,9 @@ Download the [latest Windows release](https://github.com/tatselkrik/complyph/rel
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.15.0/ComplyPH-Setup-0.15.0.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.15.0/ComplyPH-Windows-x64-0.15.0.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.15.0/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.16.0/ComplyPH-Setup-0.16.0.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.16.0/ComplyPH-Windows-x64-0.16.0.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.16.0/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -75,6 +76,12 @@ A resolved follow-up status records a human decision and never changes the autom
 A matching numeric term is not a complete compliance verdict. Unclear applicability, unsupported wording, conflicting values and incomplete extraction remain unresolved. See [supported checks and validation](docs/VALIDATED_CHECKS.md).
 
 On smaller windows the connected review uses **Document text / Findings** tabs; selecting a passage opens the document tab. **Ctrl+1–5** switches sections, **Ctrl+O** chooses a document and **Ctrl+F** focuses the current document/library search. Use Tab / Shift+Tab and Enter / Space for keyboard navigation. See [desktop controls and verification limits](docs/DESKTOP_QUALITY.md).
+
+## Optional AI review
+
+Open **AI review…** on a read document, connect with **Continue with ChatGPT**, and select an available model. Choose relevant passages and legal excerpts, prepare/redact locally, then inspect and edit every outgoing field. Confirm the preview and choose **Send to OpenAI**. Imports, folder intake and sign-in never submit document content. Results and submission history remain separate from numeric checks.
+
+Eligible Plus and other supported ChatGPT plans use the documented plan-usage route, subject to availability and shared limits. Plus is not API credit. Account limits/credit settings and OpenAI data policies apply; `store:false` does not guarantee zero retention. See the [AI review guide](docs/AI_REVIEW.md).
 
 ## Compare revised documents
 
@@ -130,13 +137,13 @@ Source documents and checking rules are maintained separately. See the [inventor
 
 ## Privacy and limitations
 
-Document text, file references, hashes, findings and reviewer history remain in the private local workspace. The public reference catalog is separate. The desktop reader and rule engine contain no HTTP client, AI service, analytics or document upload feature. A separate OS-confined worker makes approved public-source GET requests and cannot open the private workspace or ordinary original-document files. Opening a supporting provision uses the local catalog.
+Offline review keeps documents, findings and reviewer history in the private workspace. Optional AI review sends only an explicitly approved preview to OpenAI; redaction assistance requires manual inspection and does not guarantee anonymity. A separate confined helper handles OpenAI requests. The independent source-updater helper receives public URLs only. Opening supporting provisions stays offline. There is no telemetry or hosted ComplyPH backend.
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
 Reader limits are 32 MiB input, 300 PDF pages, 4 MiB extracted text and a 20-second worker timeout. PDF OCR is available for up to 20 pages per run, with a 120-second elapsed limit and explicit human confirmation. Recognition estimates do not establish text accuracy. Images, text boxes, layout and revisions can affect coverage. The initial checks are technically tested, not qualified legal certification.
 
-Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule/layout coverage, qualified legal review, assistive-technology and physical Windows-device checks, and optional AI review remain future work. The planned AI action includes an editable submission preview, local redaction and an explicit **Send to OpenAI** step; approved text would leave the device. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
+Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule/layout coverage, qualified legal review, independent AI evaluation, assistive-technology and physical Windows-device checks remain future work. AI review is an initial integration tested with synthetic fixtures; live account eligibility and sign-in remain to be verified on an eligible installation. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
 
 ## Build from source
 

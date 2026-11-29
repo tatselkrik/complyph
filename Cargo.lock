@@ -693,8 +693,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "complyph-ai"
+version = "0.16.0"
+dependencies = [
+ "base64",
+ "complyph-paths",
+ "directories",
+ "regex",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "url",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "complyph-ai-network"
+version = "0.16.0"
+dependencies = [
+ "complyph-ai",
+ "complyph-paths",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "complyph-checks"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "complyph-extract",
  "complyph-library",
@@ -707,8 +740,9 @@ dependencies = [
 
 [[package]]
 name = "complyph-core"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "complyph-ai",
  "complyph-checks",
  "complyph-extract",
  "complyph-paths",
@@ -724,9 +758,10 @@ dependencies = [
 
 [[package]]
 name = "complyph-desktop"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "chrono",
+ "complyph-ai",
  "complyph-checks",
  "complyph-core",
  "complyph-extract",
@@ -745,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-extract"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "lopdf",
  "pdf-extract",
@@ -757,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-library"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "chrono",
  "complyph-paths",
@@ -775,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ocr"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "complyph-extract",
  "libloading",
@@ -785,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-paths"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "directories",
  "tempfile",
@@ -795,7 +830,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-reports"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "chrono",
  "complyph-checks",
@@ -811,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-updater"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "complyph-library",
  "complyph-paths",

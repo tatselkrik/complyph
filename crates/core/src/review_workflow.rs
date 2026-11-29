@@ -597,7 +597,7 @@ mod tests {
                 .connection
                 .query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0))
                 .unwrap(),
-            6
+            crate::SCHEMA_VERSION
         );
         assert!(
             upgraded

@@ -4,20 +4,23 @@ $root = Split-Path -Parent $PSScriptRoot
 $output = [IO.Path]::GetFullPath((Join-Path $root $OutputDirectory))
 $application = Join-Path $root 'target/release/complyph.exe'
 $updater = Join-Path $root 'target/release/complyph-updater.exe'
+$aiNetwork = Join-Path $root 'target/release/complyph-ai-network.exe'
 if (!(Test-Path -LiteralPath $application)) { throw 'Build the Windows release with cargo first.' }
 if (!(Test-Path -LiteralPath $updater)) { throw 'Build the complete workspace so the isolated updater is included.' }
+if (!(Test-Path -LiteralPath $aiNetwork)) { throw 'Build the complete workspace so the isolated AI transport is included.' }
 $makensis = 'C:\Program Files (x86)\NSIS\makensis.exe'
 if (!(Test-Path -LiteralPath $makensis)) {
     $command = Get-Command makensis -ErrorAction SilentlyContinue
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.15.0'
+$version = '0.16.0'
 $stage = Join-Path $root 'target/windows-package/ComplyPH'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $output, $stage, (Join-Path $stage 'Samples') | Out-Null
 Copy-Item -LiteralPath $application -Destination (Join-Path $stage 'ComplyPH.exe')
 Copy-Item -LiteralPath $updater -Destination (Join-Path $stage 'complyph-updater.exe')
+Copy-Item -LiteralPath $aiNetwork -Destination (Join-Path $stage 'complyph-ai-network.exe')
 Copy-Item -LiteralPath (Join-Path $root 'assets/icon.ico') -Destination (Join-Path $stage 'ComplyPH.ico')
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'assets/fonts/OFL.txt') -Destination (Join-Path $stage 'Lato-OFL.txt')
@@ -31,6 +34,7 @@ Copy-Item -LiteralPath (Join-Path $root 'docs/LIBRARY_MAINTENANCE.md') -Destinat
 Copy-Item -LiteralPath (Join-Path $root 'docs/REPORTS.md') -Destination (Join-Path $stage 'Reports-and-revisions.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/READING_QUALITY.md') -Destination (Join-Path $stage 'Reading-quality.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/DESKTOP_QUALITY.md') -Destination (Join-Path $stage 'Desktop-quality.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs/AI_REVIEW.md') -Destination (Join-Path $stage 'AI-review.md')
 Copy-Item -LiteralPath (Join-Path $root 'library/starter/manifest.json') -Destination (Join-Path $output 'starter-library-manifest.json')
 $ocr = Join-Path $root 'target/ocr-runtime'
 foreach ($required in @('pdfium.dll','tesseract.dll','eng.traineddata','runtime-manifest.json','licenses')) {
@@ -52,7 +56,7 @@ $commands += 'RMDir "$INSTDIR\OCR"'
 $commands | Set-Content -LiteralPath $uninstallOcr -Encoding utf8NoBOM
 $installer = Join-Path $output "ComplyPH-Setup-$version.exe"
 $notices = Join-Path $root 'packaging/windows/THIRD_PARTY_NOTICES.txt'
-& $makensis '/V2' "/DAPP_EXE=$application" "/DUPDATER_EXE=$updater" "/DOUTPUT_FILE=$installer" "/DNOTICES_FILE=$notices" "/DOCR_UNINSTALL=$uninstallOcr" (Join-Path $root 'packaging/windows/installer.nsi')
+& $makensis '/V2' "/DAPP_EXE=$application" "/DUPDATER_EXE=$updater" "/DAI_NETWORK_EXE=$aiNetwork" "/DOUTPUT_FILE=$installer" "/DNOTICES_FILE=$notices" "/DOCR_UNINSTALL=$uninstallOcr" (Join-Path $root 'packaging/windows/installer.nsi')
 if ($LASTEXITCODE -ne 0) { throw 'Installer packaging failed.' }
 $zip = Join-Path $output "ComplyPH-Windows-x64-$version.zip"
 Compress-Archive -LiteralPath $stage -DestinationPath $zip -Force
@@ -65,13 +69,17 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Desktop quality improvements'
+    project = 'ComplyPH'; version = $version; milestone = 'Optional AI review with ChatGPT plan usage'
+    optional_ai_review = $true; ai_review_profile = 'complyph-ai-review-1'; ai_offline_default = $true
+    ai_explicit_preview_send = $true; ai_local_redaction = $true; ai_local_audit_history = $true
+    ai_plan_auth = 'Sign in with ChatGPT OAuth PKCE'; ai_api_key_fallback = $false
+    ai_network_isolation = 'Windows AppContainer ComplyPH.AIReview'; ai_live_account_tested = $false
     source_commit = $sourceCommit; target = 'x86_64-pc-windows-msvc'; signing = 'unsigned'
     desktop_quality = $true; desktop_quality_profile = 'initial-desktop-quality-v1'
     desktop_layout_cases = 12; desktop_scenarios_per_layout = 14; desktop_keyboard_cases = 5; desktop_recovery_cases = 3
     compact_review = $true; keyboard_navigation = $true; bounded_dialogs = $true
     interactive_windows_display_tested = $false; qualified_legal_review = $false
-    document_text_reading = 'offline PDF and DOCX'; private_schema = 6
+    document_text_reading = 'offline PDF and DOCX'; private_schema = 7
     document_version_history = $true; retained_document_readings = $true; document_version_comparison = $true; finding_comparison = $true
     comparison_pdf_export = $true; comparison_json_export = $true; comparison_engine = 'complyph-document-comparison-1'
     revision_workflow_cases = 6; synthetic_revision_fixture_count = 5

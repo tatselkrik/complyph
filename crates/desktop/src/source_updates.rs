@@ -408,7 +408,9 @@ fn run_checker(directory: PathBuf, due: bool, cancel: &AtomicBool) -> Result<Str
 }
 
 #[cfg(windows)]
-fn lifetime_job(child: &std::process::Child) -> Result<std::os::windows::io::OwnedHandle, String> {
+pub(crate) fn lifetime_job(
+    child: &std::process::Child,
+) -> Result<std::os::windows::io::OwnedHandle, String> {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use windows_sys::Win32::System::JobObjects::*;
     // The OS closes this handle when the desktop exits, including abrupt exits.

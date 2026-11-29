@@ -98,7 +98,7 @@ assert new['report']['ocr']['processing']['settings']['layout']=='single_column'
 prior=load('COMPLYPH_READING_UPGRADE_REOPENED');after=load('COMPLYPH_READING_UPGRADE_AFTER')
 for field in ['saved','review_fingerprint','document_version','reading_context','events']:assert prior[field]==after[field],field
 with closing(sqlite3.connect(pathlib.Path(os.environ['COMPLYPH_READING_UPGRADE_DATA'])/'private/workspace.sqlite3')) as db:
- assert db.execute('PRAGMA user_version').fetchone()[0]==6
+ assert db.execute('PRAGMA user_version').fetchone()[0]==7
  for table,expected in before.items():
   if table=='document_extractions':continue
   rows=[list(r) for r in db.execute('SELECT * FROM '+table+' ORDER BY 1')]
@@ -112,5 +112,5 @@ if ($remove.ExitCode -ne 0) { throw 'Reading-upgrade fixture uninstall failed.' 
 $deadline = [DateTime]::UtcNow.AddSeconds(15)
 while ((Test-Path -LiteralPath $application) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
 if (Test-Path -LiteralPath $application) { throw 'Reading-upgrade fixture executable remains.' }
-@{ passed=$true; private_schema=6; public_schema=5; old_engine='complyph-ocr-1'; new_engine='complyph-ocr-2'; retained_readings=2; old_reports_preserved=$true; old_warning_context_preserved=$true; old_cached_reading_reused=$true; source_catalog_preserved=$true; originals_preserved=$true } | ConvertTo-Json | Set-Content -LiteralPath $OutputPath -Encoding utf8NoBOM
+@{ passed=$true; private_schema=7; public_schema=5; old_engine='complyph-ocr-1'; new_engine='complyph-ocr-2'; retained_readings=2; old_reports_preserved=$true; old_warning_context_preserved=$true; old_cached_reading_reused=$true; source_catalog_preserved=$true; originals_preserved=$true } | ConvertTo-Json | Set-Content -LiteralPath $OutputPath -Encoding utf8NoBOM
 Write-Output 'Released 0.13.0 OCR/history preserved through upgrade, cache reuse and current-method rerun.'
