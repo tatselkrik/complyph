@@ -138,7 +138,7 @@ def main():
     assert not invoke('--ocr-file',[args.samples/'Synthetic protected.pdf'],success=False)
     for name,digest in original_hashes.items():assert sha(args.samples/name)==digest,name
     assert source_hash(root/'library/catalog.sqlite3')==public_before
-    assert query('PRAGMA user_version')[0][0]==6
+    assert query('PRAGMA user_version')[0][0]==7
     checks={name:True for name in [
         'installed_spatial_pdf_passed','installed_word_text_boxes_passed','installed_font_image_warnings_passed',
         'installed_ocr_options_passed','installed_rotation_enhancement_passed','installed_reading_warning_gates_passed',

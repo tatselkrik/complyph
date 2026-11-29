@@ -149,7 +149,7 @@ Choose readings and saved reviews to compare changes and separate follow-up
 statuses. Use earlier scope for a fresh review requires new accuracy confirmations
 and copies no notes/statuses. Export comparison PDF or full JSON to a new file.
 
-Private schema 6 preserves old caches/reports/notes while adding version history.
+Private schema 7 preserves earlier caches/reports/notes/readings and adds separate AI audit history.
 Missing historical text is never reconstructed from a changed original. Comparison
 covers extracted text, not images/layout or legal meaning. See Reports-and-revisions.md.
 

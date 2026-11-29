@@ -31,7 +31,7 @@ Historical connected reviews can load their exact retained reading without openi
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`, with a protected current-owner/SYSTEM/Administrators ACL. The desktop, before opening a window/store, detects a single legacy LocalAppData or known Public workspace and copies databases through SQLite backup into a protected staging directory. It checks schema bounds, integrity and source stability before same-volume rename activation. It never copies live WAL files directly, merges populated destinations or deletes originals. Other running review-app processes block migration. A folder picker resolves ambiguity/custom locations. Explicit import closes active connections, refuses a populated target and retains an unused target as backup with rollback on failure. A migration marker records the old path. Linux retains prior local discovery. The updater refuses pending private migration and only handles its public catalog.
 
 ```text
-private/workspace.sqlite3   Private document references, text caches, preferences, review runs and reviewer actions and folder intake, retained document readings and revision links; schema 6
+private/workspace.sqlite3   Private document references, text caches, preferences, review runs and reviewer actions and folder intake, retained document readings, revision links and AI audit history; schema 7
 library/catalog.sqlite3    Public sources, versions, domains, originals, reading text, maintenance events, rule assessments and publication inventories; schema 5
 ```
 
