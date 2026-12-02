@@ -92,8 +92,8 @@ try {
  New-Item -ItemType Directory -Path `$env:TEMP | Out-Null
  `$files=1..4 | ForEach-Object { `$path=Join-Path '$escapedRoot' ('Synthetic-'+`$_+'.fixture'); [IO.File]::WriteAllText(`$path,'SYNTHETIC STANDARD USER CANARY'); `$path }
  `$arguments=@('--self-test-isolation'); foreach(`$file in `$files){ `$arguments+=@('--probe-file',`$file) }
- `$lines=& '$escapedHelper' @arguments
- if(`$LASTEXITCODE -ne 0){ throw 'Confined standard-user helper failed.' }
+ `$lines=& '$escapedHelper' @arguments 2>&1
+ if(`$LASTEXITCODE -ne 0){ throw ('Confined standard-user helper failed: '+(`$lines -join ' ')) }
  `$proof=(`$lines -join [Environment]::NewLine)|ConvertFrom-Json
  @{ profile='standard-user-reader-v1'; version='0.17.0'; synthetic_only=`$true; administrator=`$false; medium_token=`$true; evidence=`$proof }|ConvertTo-Json -Depth 8|Set-Content -LiteralPath '$escapedResult' -Encoding utf8NoBOM
  exit 0
@@ -110,4 +110,9 @@ try {
     $proof | Add-Member -NotePropertyName source_commit -NotePropertyValue ((git rev-parse HEAD).Trim())
     $proof | Add-Member -NotePropertyName helper_sha256 -NotePropertyValue ((Get-FileHash -LiteralPath $reader -Algorithm SHA256).Hash.ToLowerInvariant())
     $proof | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Output -Encoding utf8NoBOM
-} finally { Remove-Item -LiteralPath $root -Recurse -Force }
+} finally {
+    for ($attempt=0; $attempt -lt 20 -and (Test-Path -LiteralPath $root); $attempt++) {
+        try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 150 }
+    }
+    if (Test-Path -LiteralPath $root) { Write-Warning 'The disposable synthetic test folder remained locked; the runner will discard it.' }
+}
