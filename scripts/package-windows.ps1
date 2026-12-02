@@ -82,6 +82,7 @@ $manifest = [ordered]@{
     project = 'ComplyPH'; version = $version; milestone = 'OS-isolated document and OCR processing'
     reader_isolation = $true; reader_isolation_profile = 'document-reader-isolation-v1'
     reader_windows_policy = 'ephemeral capability-free LPAC'; reader_ready_before_input = $true
+    reader_standard_user_tested = $true; reader_standard_user_profile = 'standard-user-reader-v1'
     reader_private_desktop = $true; reader_launcher_closes_document_pipes = $true
     reader_isolation_modes = 2; reader_private_file_probes = 4; reader_original_paths_sent = $false
     security_profile = 'initial-security-hardening-v1'; url_dependency = '2.5.9'

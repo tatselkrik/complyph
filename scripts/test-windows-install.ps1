@@ -3,6 +3,9 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP) {
     throw 'This installer check requires an isolated GitHub Actions runner.'
 }
 $root = Split-Path -Parent $PSScriptRoot
+$standardUserReader = Get-Content -LiteralPath (Join-Path $root 'target/standard-user-reader-check.json') -Raw | ConvertFrom-Json
+if ($standardUserReader.profile -ne 'standard-user-reader-v1' -or $standardUserReader.administrator -ne $false -or $standardUserReader.medium_token -ne $true -or $standardUserReader.evidence.all_files_denied -ne $true -or $standardUserReader.source_commit -ne (git -C $root rev-parse HEAD).Trim()) { throw 'Standard-user reader evidence is missing or mismatched.' }
+
 $fixtureRoot = Join-Path $env:RUNNER_TEMP 'complyph-install-smoke'
 $installDirectory = Join-Path $fixtureRoot 'upgraded-app'
 $legacyData = Join-Path $env:LOCALAPPDATA 'LaborLens PH'
@@ -673,6 +676,7 @@ $result = [ordered]@{
     installed_reader_passed = $true; private_schema_upgrade_passed = $true; current_version_upgrade_passed = $true
     private_schema = 7; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
     installed_reader_isolation_passed = $true; reader_isolation = $readerIsolation
+    reader_standard_user_passed = $true; reader_standard_user = $standardUserReader
     installed_private_root_junction_refused = $true
     installed_ai_safeguards_passed = $true; ai_safeguards = $aiSafety; synthetic_ai_fixture_count = 3
     installed_ai_isolation_passed = $true; installed_ai_preview_passed = $true; ai_isolation = $aiIsolation; ai_live_account_tested = $false

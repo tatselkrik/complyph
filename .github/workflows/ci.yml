@@ -139,20 +139,8 @@ jobs:
       - name: Verify capability-free reader startup
         shell: pwsh
         run: |
-          $lpacLogs = @(Get-WinEvent -ListLog '*LessPrivilegedAppContainer*' -ErrorAction SilentlyContinue)
-          foreach ($log in $lpacLogs) { wevtutil sl $log.LogName /e:true }
-          $readerStart = Get-Date
           cargo test -p complyph-reader --test isolation canaries_are_denied --locked
           $readerResult = $LASTEXITCODE
-          if ($readerResult -ne 0) {
-            try { ./scripts/trace-reader-startup.ps1 } catch { Write-Output $_.Exception.Message }
-          }
-          foreach ($log in $lpacLogs) {
-            Get-WinEvent -FilterHashtable @{ LogName=$log.LogName; StartTime=$readerStart } -MaxEvents 100 -ErrorAction SilentlyContinue | ForEach-Object {
-              $details = $_.ToXml()
-              if ($details -match 'ComplyPH|DocumentReader') { Write-Output ($details.Substring(0, [Math]::Min(6000, $details.Length))) }
-            }
-          }
           @'
           import pathlib,sys,os
           sys.path.insert(0,'scripts')
@@ -167,6 +155,9 @@ jobs:
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'Reader import verification failed.' }
           if ($readerResult -ne 0) { throw 'Reader LPAC startup failed.' }
+      - name: Verify reader without administrator rights
+        shell: pwsh
+        run: ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json
       - name: Prepare bundled offline OCR
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1
