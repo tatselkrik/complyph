@@ -155,9 +155,22 @@ jobs:
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'Reader import verification failed.' }
           if ($readerResult -ne 0) { throw 'Reader LPAC startup failed.' }
-      - name: Verify reader without administrator rights
+      - name: Verify released OCR compatibility and standard-user rights
         shell: pwsh
-        run: ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'complyph-reader-released-ocr.zip'
+          Invoke-WebRequest 'https://github.com/tatselkrik/complyph/releases/download/v0.16.2/ComplyPH-Windows-x64-0.16.2.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b53124ccf718abb1b0c80730c5e8509b2c2236f61ddf4b95c9b0e5e8bfba57c3') { throw 'Pinned released OCR package mismatch.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath target/reader-released-runtime
+          $env:COMPLYPH_OCR_DIR = Join-Path (Get-Location) 'target/reader-released-runtime/ComplyPH/OCR'
+          python scripts/verify_ocr_runtime.py $env:COMPLYPH_OCR_DIR
+          if ($LASTEXITCODE -ne 0) { throw 'Released native dependency closure failed.' }
+          cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
+          $ocrResult = $LASTEXITCODE
+          Remove-Item Env:COMPLYPH_OCR_DIR
+          $standardResult = $true
+          try { ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json } catch { Write-Output $_.Exception.Message; $standardResult = $false }
+          if ($ocrResult -ne 0 -or !$standardResult) { throw 'Released-runtime or standard-user confinement check failed.' }
       - name: Prepare bundled offline OCR
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1
