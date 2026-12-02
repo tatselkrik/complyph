@@ -58,4 +58,37 @@ try {
 } finally {
     Remove-Item -LiteralPath $csv,$pml -Force
 }
+if ($Ocr -and $readerResult -ne 0) {
+    # Paired public-binary experiment only: toggle the documented PE manifest
+    # lookup bit in disposable copies. Never package these modified files or
+    # treat this as a pass of the original runtime gate.
+    $originalRuntime = $env:COMPLYPH_OCR_DIR
+    $variant = Join-Path $traceRoot 'manifest-lookup-comparison'
+    Copy-Item -LiteralPath $originalRuntime -Destination $variant -Recurse
+    @'
+import pathlib,struct,sys
+root=pathlib.Path(sys.argv[1])
+for path in root.glob('*.dll'):
+    if path.name.lower()=='pdfium.dll': continue
+    data=bytearray(path.read_bytes())
+    pe=struct.unpack_from('<I',data,0x3c)[0]
+    assert data[pe:pe+4]==b'PE\0\0'
+    assert struct.unpack_from('<H',data,pe+4)[0]==0x8664
+    assert struct.unpack_from('<H',data,pe+24)[0]==0x20b
+    position=pe+24+70
+    before=struct.unpack_from('<H',data,position)[0]
+    struct.pack_into('<H',data,position,before|0x200)
+    path.write_bytes(data)
+    print('Synthetic manifest lookup comparison:',path.name,hex(before),hex(before|0x200))
+'@ | python - $variant
+    if ($LASTEXITCODE -ne 0) { throw 'Synthetic public-header comparison preparation failed.' }
+    try {
+        $env:COMPLYPH_OCR_DIR = $variant
+        cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
+        Write-Output ('Synthetic manifest lookup comparison exit: ' + $LASTEXITCODE)
+    } finally {
+        $env:COMPLYPH_OCR_DIR = $originalRuntime
+        Remove-Item -LiteralPath $variant -Force -Recurse
+    }
+}
 if ($readerResult -ne 0) { throw 'The original confined startup gate remains failed.' }
