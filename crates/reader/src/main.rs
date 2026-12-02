@@ -10,13 +10,6 @@ use std::{
 };
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    #[cfg(all(windows, debug_assertions))]
-    if args.len() == 2 && args[0] == "--loader-worker" {
-        // Diagnosis stops after trusted public-code preparation; it never sends
-        // readiness, receives a document frame or prints document information.
-        let _ = worker(&args[1], true);
-        std::process::exit(2);
-    }
     #[cfg(windows)]
     if args.len() == 2 && args[0] == "--broker" {
         match windows_broker(&args[1]) {
@@ -32,7 +25,7 @@ fn main() {
         }
     }
     if args.len() == 2 && args[0] == "--worker" {
-        let result = worker(&args[1], false);
+        let result = worker(&args[1]);
         if let Err(message) = result {
             let _ = protocol::write_json(
                 &Handshake::Failed { message },
@@ -49,7 +42,7 @@ fn main() {
         std::process::exit(2);
     }
 }
-fn worker(startup: &std::ffi::OsStr, prepare_only: bool) -> Result<(), String> {
+fn worker(startup: &std::ffi::OsStr) -> Result<(), String> {
     let startup = startup
         .to_str()
         .filter(|s| s.len() <= 16384)
@@ -78,11 +71,6 @@ fn worker(startup: &std::ffi::OsStr, prepare_only: bool) -> Result<(), String> {
     } else {
         None
     };
-    if prepare_only {
-        return Err(
-            "Public-code preparation ended; no document is accepted in diagnostic mode.".into(),
-        );
-    }
     protocol::stage(protocol::Stage::Confinement)?;
     confine_worker()?;
     let proof = check_worker(&startup)?;

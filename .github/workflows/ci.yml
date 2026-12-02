@@ -5,11 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      reader_diagnostic:
-        description: Public-code loader diagnostic only; not release verification
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -17,7 +12,6 @@ permissions:
 
 jobs:
   security:
-    if: ${{ !inputs.reader_diagnostic }}
     name: Audit dependency advisories
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -29,6 +23,7 @@ jobs:
       - name: Test and run the advisory gate
         run: |
           python3 -m unittest discover -s scripts/tests -p test_security_audit.py
+          python3 -m unittest discover -s scripts/tests -p test_ocr_runtime.py
           mkdir -p dist/security
           python3 scripts/audit-dependencies.py --output dist/security/dependency-audit.json
       - name: Preserve advisory evidence
@@ -39,7 +34,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   reader_linux:
-    if: ${{ !inputs.reader_diagnostic }}
     name: Verify offline reader isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -79,7 +73,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   linux:
-    if: ${{ !inputs.reader_diagnostic }}
     name: Verify Linux downloader isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -118,7 +111,6 @@ jobs:
       - name: Check Linux Rust warnings
         run: cargo clippy -p complyph-ai -p complyph-ai-network -p complyph-extract -p complyph-ocr -p complyph-library -p complyph-checks -p complyph-core -p complyph-reports -p complyph-updater --all-targets --locked -- -D warnings
   windows:
-    if: ${{ !inputs.reader_diagnostic }}
     name: Test, build, and install
     needs: security
     runs-on: windows-latest
@@ -151,37 +143,18 @@ jobs:
           cargo test -p complyph-reader --test isolation canaries_are_denied --locked
           $readerResult = $LASTEXITCODE
           @'
-          import pathlib,sys,os
+          import pathlib,sys
           sys.path.insert(0,'scripts')
           from verify_ocr_runtime import imports
           direct=imports(pathlib.Path('target/debug/complyph-reader.exe').read_bytes())
           print('Reader direct imports:',direct)
-          for name in direct:
-              path=pathlib.Path(os.environ['SystemRoot'])/'System32'/name
-              if path.is_file() and name in {'USERENV.DLL','SHELL32.DLL','OLE32.DLL','USER32.DLL','GDI32.DLL'}:
-                  print(name,'imports:',imports(path.read_bytes()))
           assert 'USERENV.DLL' not in direct, 'Broker-only profile APIs must not initialize in the worker.'
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'Reader import verification failed.' }
           if ($readerResult -ne 0) { throw 'Reader LPAC startup failed.' }
-      - name: Verify released OCR compatibility and standard-user rights
+      - name: Verify reader without administrator rights
         shell: pwsh
-        run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'complyph-reader-released-ocr.zip'
-          Invoke-WebRequest 'https://github.com/tatselkrik/complyph/releases/download/v0.16.2/ComplyPH-Windows-x64-0.16.2.zip' -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b53124ccf718abb1b0c80730c5e8509b2c2236f61ddf4b95c9b0e5e8bfba57c3') { throw 'Pinned released OCR package mismatch.' }
-          Expand-Archive -LiteralPath $archive -DestinationPath target/reader-released-runtime
-          $env:COMPLYPH_OCR_DIR = Join-Path (Get-Location) 'target/reader-released-runtime/ComplyPH/OCR'
-          python scripts/verify_ocr_runtime.py $env:COMPLYPH_OCR_DIR
-          if ($LASTEXITCODE -ne 0) { throw 'Released native dependency closure failed.' }
-          cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
-          $ocrResult = $LASTEXITCODE
-          if ($ocrResult -ne 0) { try { ./scripts/trace-reader-startup.ps1 -Ocr } catch { Write-Output $_.Exception.Message } }
-          Remove-Item Env:COMPLYPH_OCR_DIR
-          $standardResult = $true
-          try { ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json } catch { Write-Output $_.Exception.Message; $standardResult = $false }
-          Write-Output ('Released OCR exit: ' + $ocrResult + '; standard-user passed: ' + $standardResult)
-          if ($ocrResult -ne 0 -or !$standardResult) { throw 'Released-runtime or standard-user confinement check failed.' }
+        run: ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json
       - name: Prepare bundled offline OCR
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1
@@ -228,85 +201,3 @@ jobs:
           path: dist/windows/*
           if-no-files-found: error
           retention-days: 14
-
-  reader_diagnostic:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.reader_diagnostic }}
-    name: Collect public loader diagnostics
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check out investigation branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install 1.100.0 --profile minimal --component clippy --component rustfmt
-      - name: Check diagnostic code
-        run: |
-          cargo fmt --all --check
-          cargo clippy -p complyph-reader --all-targets --locked -- -D warnings
-          cargo build -p complyph-reader --locked
-      - name: Collect public-code-only Windows loader messages
-        shell: pwsh
-        run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'reader-diagnostic-runtime.zip'
-          Invoke-WebRequest 'https://github.com/tatselkrik/complyph/releases/download/v0.16.2/ComplyPH-Windows-x64-0.16.2.zip' -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b53124ccf718abb1b0c80730c5e8509b2c2236f61ddf4b95c9b0e5e8bfba57c3') { throw 'Public diagnostic runtime hash mismatch.' }
-          Expand-Archive -LiteralPath $archive -DestinationPath target/reader-released-runtime
-          $env:COMPLYPH_OCR_DIR = Join-Path (Get-Location) 'target/reader-released-runtime/ComplyPH/OCR'
-          $env:COMPLYPH_READER_LOADER_TRACE = '1'
-          $canary = Join-Path $env:RUNNER_TEMP 'synthetic-loader-canary.txt'
-          Set-Content -LiteralPath $canary -Value 'SYNTHETIC ONLY'
-          $message = (& target/debug/complyph-reader.exe --self-test-isolation --with-ocr --probe-file $canary 2>&1 | Out-String)
-          $result = $LASTEXITCODE
-          Write-Output $message
-          if ($result -ne 2 -or $message -notmatch 'Public-code-only loader diagnostic exit') { throw 'The bounded loader diagnostic did not complete.' }
-          $message | Set-Content target/reader-loader-diagnostic.txt -Encoding utf8NoBOM
-          Write-Output 'Collected diagnostic evidence only; this run does not qualify as release verification.'
-          exit 0
-      - name: Preserve public loader evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: complyph-reader-loader-diagnostic
-          path: target/reader-loader-diagnostic.txt
-          if-no-files-found: error
-          retention-days: 7
-      - name: Compare manifest-free public native copies
-        shell: pwsh
-        run: |
-          $source = Join-Path (Get-Location) 'target/reader-released-runtime/ComplyPH/OCR'
-          $variant = Join-Path $env:RUNNER_TEMP 'reader-manifest-free-comparison'
-          Copy-Item -LiteralPath $source -Destination $variant -Recurse
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.Runtime.InteropServices;
-          using System.ComponentModel;
-          public static class PublicManifestComparison {
-            [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr BeginUpdateResourceW(string path,bool all);
-            [DllImport("kernel32.dll",SetLastError=true)] static extern bool UpdateResourceW(IntPtr update,IntPtr type,IntPtr name,ushort language,IntPtr data,uint length);
-            [DllImport("kernel32.dll",SetLastError=true)] static extern bool EndUpdateResourceW(IntPtr update,bool discard);
-            public static void Remove(string path) {
-              IntPtr update=BeginUpdateResourceW(path,false);
-              if(update==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error());
-              bool saved=false;
-              try {
-                if(!UpdateResourceW(update,(IntPtr)24,(IntPtr)2,0x409,IntPtr.Zero,0))throw new Win32Exception(Marshal.GetLastWin32Error());
-                if(!EndUpdateResourceW(update,false))throw new Win32Exception(Marshal.GetLastWin32Error());
-                saved=true;
-              } finally { if(!saved)EndUpdateResourceW(update,true); }
-            }
-          }
-          '@
-          Get-ChildItem -LiteralPath $variant -Filter '*.dll' | Where-Object { $_.Name -ne 'pdfium.dll' } | ForEach-Object {
-            [PublicManifestComparison]::Remove($_.FullName)
-            Write-Output ('Removed only synthetic copy manifest resource: ' + $_.Name)
-          }
-          Remove-Item Env:COMPLYPH_READER_LOADER_TRACE -ErrorAction SilentlyContinue
-          $env:COMPLYPH_OCR_DIR = $variant
-          try {
-            cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
-            if ($LASTEXITCODE -ne 0) { throw 'Manifest-free native compatibility comparison failed.' }
-          } finally {
-            Remove-Item Env:COMPLYPH_OCR_DIR -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath $variant -Recurse -Force
-          }

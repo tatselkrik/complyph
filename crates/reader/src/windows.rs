@@ -1,7 +1,5 @@
 //! Ephemeral capability-free LPAC, explicit inherited pipes and a kill-on-close job.
 mod desktop;
-#[cfg(debug_assertions)]
-mod loader_trace;
 mod network;
 use crate::{
     process::{Control, Process},
@@ -299,8 +297,6 @@ struct BrokerStart {
     startup: Startup,
     runtime: PathBuf,
     profile_sid: String,
-    #[cfg(debug_assertions)]
-    loader_trace: bool,
 }
 pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process, String> {
     let profile = profile()?;
@@ -343,8 +339,6 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         startup: startup.clone(),
         runtime: runtime.to_owned(),
         profile_sid: text_sid(profile.sid.0)?,
-        #[cfg(debug_assertions)]
-        loader_trace: loader_trace::requested(startup)?,
     })
     .map_err(|_| "The reader launcher metadata could not be encoded.")?;
     let launcher_desktop = desktop::current_path()?;
@@ -361,7 +355,6 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         container: None,
         desktop: Some(&launcher_desktop),
         ocr: startup.settings.is_some(),
-        trace: false,
     })?;
     resume(&child)?;
     drop(read_in);
@@ -386,7 +379,6 @@ struct Launch<'a> {
     container: Option<PSID>,
     desktop: Option<&'a [u16]>,
     ocr: bool,
-    trace: bool,
 }
 struct Spawned {
     process: OwnedHandle,
@@ -525,11 +517,6 @@ fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
             EXTENDED_STARTUPINFO_PRESENT
                 | CREATE_SUSPENDED
                 | DETACHED_PROCESS
-                | if launch.trace {
-                    DEBUG_ONLY_THIS_PROCESS
-                } else {
-                    0
-                }
                 | CREATE_UNICODE_ENVIRONMENT,
             environment.as_ptr().cast(),
             wide(launch.runtime).as_ptr(),
@@ -605,34 +592,19 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
         }
     }
     let desktop_path = wide(format!("{}\\Reader", desktop.name));
-    #[cfg(debug_assertions)]
-    let trace = metadata.loader_trace;
-    #[cfg(not(debug_assertions))]
-    let trace = false;
     let child = suspended(Launch {
         executable: &executable,
         runtime: &metadata.runtime,
-        mode: if trace { "--loader-worker" } else { "--worker" },
+        mode: "--worker",
         metadata: &encoded,
         handles,
         container: Some(sid_guard.0),
         desktop: Some(&desktop_path),
         ocr: startup.settings.is_some(),
-        trace,
     })?;
-    #[cfg(debug_assertions)]
-    if trace {
-        loader_trace::enable(&child)?;
-    }
     // Close all launcher copies BEFORE the lowbox runs or can send readiness.
     // The launcher never reads the public bootstrap or any document frame.
     for (index, kind) in kinds.iter().enumerate() {
-        // The temporary public-code-only debugger emits the final bounded
-        // diagnostic after its prepare-only child exits. It retains output
-        // only; its input is closed and that mode cannot emit readiness.
-        if trace && index == 1 {
-            continue;
-        }
         if unsafe { windows_sys::Win32::System::Console::SetStdHandle(*kind, std::ptr::null_mut()) }
             == 0
             || unsafe { CloseHandle(handles[index]) } == 0
@@ -641,10 +613,6 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
         }
     }
     resume(&child)?;
-    #[cfg(debug_assertions)]
-    if trace {
-        return Err(loader_trace::collect(&child)?);
-    }
     if unsafe { WaitForSingleObject(child.process.as_raw_handle(), INFINITE) } != WAIT_OBJECT_0 {
         return Err(error("wait for the confined worker"));
     }
