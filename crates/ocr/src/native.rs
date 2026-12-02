@@ -56,19 +56,39 @@ fn library(path: &Path) -> Result<Library, String> {
     // SAFETY: fixed packaged libraries, loaded only inside a resource-limited worker.
     // Windows resolves dependencies in the DLL's directory/system32, never the CWD.
     #[cfg(windows)]
-    let result = unsafe {
-        libloading::os::windows::Library::load_with_flags(path, 0x100 | 0x800).map(Into::into)
-    };
+    let result = windows_library(path);
     #[cfg(not(windows))]
-    let result = unsafe { Library::new(path) };
+    let result = unsafe { Library::new(path) }.map_err(|error| error.to_string());
     result.map_err(|error| {
         let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("native OCR library");
-        let code = std::error::Error::source(&error)
-            .and_then(|source| source.downcast_ref::<std::io::Error>())
-            .and_then(std::io::Error::raw_os_error)
-            .map(|code| format!(" (OS error {code})")).unwrap_or_default();
-        format!("The bundled {name} could not be loaded{code}: {error}. Reinstall the complete app and OCR folder.")
+        format!("The bundled {name} could not be loaded: {error}. Reinstall the complete app and OCR folder.")
     })
+}
+#[cfg(windows)]
+fn windows_library(path: &Path) -> Result<Library, String> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn LoadLibraryExW(name: *const u16, file: isize, flags: u32) -> isize;
+        fn GetLastError() -> u32;
+    }
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn RtlGetLastNtStatus() -> i32;
+    }
+    let name: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: fixed public package path, DLL directory/System32 search only.
+    // Capture both OS statuses before any formatting, allocation or handle drop.
+    let module = unsafe { LoadLibraryExW(name.as_ptr(), 0, 0x100 | 0x800) };
+    if module == 0 {
+        let code = unsafe { GetLastError() };
+        let status = unsafe { RtlGetLastNtStatus() } as u32;
+        return Err(format!(
+            "Windows error {code}; loader status 0x{status:08X}"
+        ));
+    }
+    // SAFETY: successful LoadLibraryExW returned one owned module reference.
+    Ok(unsafe { libloading::os::windows::Library::from_raw(module) }.into())
 }
 macro_rules! symbol {
     ($lib:expr,$name:literal) => {{
