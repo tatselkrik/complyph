@@ -15,7 +15,7 @@ complyph-ai = { path = "../ai" }
 complyph-checks = { path = "../checks" }
 complyph-core = { path = "../core" }
 complyph-extract = { path = "../extract" }
-complyph-ocr = { path = "../ocr" }
+complyph-reader = { path = "../reader" }
 complyph-library = { path = "../library" }
 complyph-reports = { path = "../reports" }
 serde_json.workspace = true

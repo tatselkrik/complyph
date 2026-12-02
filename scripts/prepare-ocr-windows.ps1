@@ -21,6 +21,10 @@ set(VCPKG_TARGET_ARCHITECTURE x64)
 set(VCPKG_CRT_LINKAGE static)
 set(VCPKG_LIBRARY_LINKAGE dynamic)
 set(VCPKG_BUILD_TYPE release)
+# These C-ABI DLLs have no side-by-side assembly dependencies. Omit their
+# optional activation manifests so zero-capability LPAC startup needs no
+# registry permission to create an activation context. Sources stay pinned.
+set(VCPKG_LINKER_FLAGS "/MANIFEST:NO")
 # The shared JPEG codec forces a dynamic VC runtime upstream. Link this codec
 # statically into its consumers so a fresh PC needs no redistributable installer.
 if(PORT STREQUAL "libjpeg-turbo")
@@ -53,7 +57,7 @@ if ((Get-FileHash (Join-Path $output 'eng.traineddata') -Algorithm SHA256).Hash.
 Invoke-WebRequest 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/LICENSE' -OutFile (Join-Path $output 'licenses/tessdata-fast-LICENSE.txt')
 # Runtime files can be reused without any downloader or setup command on the user's PC.
 $files = @(Get-ChildItem $output -File | ForEach-Object { [ordered]@{ name=$_.Name; sha256=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
-[ordered]@{ tesseract='5.5.4'; vcpkg_commit=$commit; pdfium='8165'; language='eng'; model_sha256='7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'; network_features=$false; files=$files } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-manifest.json') -Encoding utf8
+[ordered]@{ tesseract='5.5.4'; vcpkg_commit=$commit; pdfium='8165'; language='eng'; model_sha256='7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'; network_features=$false; dll_manifest_resources=$false; files=$files } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-manifest.json') -Encoding utf8
 if ($env:GITHUB_ENV) { "COMPLYPH_OCR_DIR=$output" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append }
 python (Join-Path $PSScriptRoot 'verify_ocr_runtime.py') $output
 if ($LASTEXITCODE -ne 0) { throw 'The OCR runtime has an unbundled dependency.' }

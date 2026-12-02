@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-ComplyPH 0.14.0 is a native Rust desktop application using egui/eframe. It combines the private PDF/DOCX text reader and workspace with 19 preserved references with explicit provenance across seven compliance domains. Twenty focused numeric comparisons across seven domains, saved reports, separate reviewer tracking and offline PDF exports are implemented. Local PDF/DOCX legal-source import is implemented. Reviewed source metadata/identity, comparison/adoption/restoration, rule revalidation and approved-page publication inventories are implemented. Online checks use Windows AppContainer or supported Linux Landlock/seccomp isolation. Bounded local PDF OCR and optional local folder intake are implemented.
+ComplyPH 0.17.0 is a native Rust desktop application using egui/eframe. It combines the private PDF/DOCX text reader and workspace with 19 preserved references with explicit provenance across seven compliance domains. Twenty focused numeric comparisons across seven domains, saved reports, separate reviewer tracking and offline PDF exports are implemented. Local PDF/DOCX legal-source import is implemented. Reviewed source metadata/identity, comparison/adoption/restoration, rule revalidation and approved-page publication inventories are implemented. Online checks use Windows AppContainer or supported Linux Landlock/seccomp isolation. Bounded local PDF OCR and optional local folder intake are implemented.
 
 | Component | Responsibility | Private-data dependency |
 | --- | --- | --- |
@@ -10,7 +10,8 @@ ComplyPH 0.14.0 is a native Rust desktop application using egui/eframe. It combi
 | `complyph-core` | Private references, content snapshots, text cache, settings, and migrations | Owns private workspace |
 | `complyph-extract` | In-memory PDF/DOCX parsing and structured text locations | Receives bytes only; no file/network I/O |
 | `complyph-reports` | Pure local PDF rendering from a captured review/history, bundled fonts and atomic new-file export | Receives private snapshot; no HTTP/original-file access |
-| `complyph-ocr` | Memory PDF rendering and OCR through packaged native C APIs; no HTTP | Receives private bytes in bounded worker |
+| `complyph-ocr` | Trusted runtime/model preparation, memory PDF rendering and OCR; no HTTP | Parses document bytes only after helper confinement |
+| `complyph-reader` | Dedicated helper, bounded readiness/result protocol and offline OS policy | Receives private bytes only after protection proof |
 | `complyph-checks` | Pure, source-pinned numeric rules with context gates; no I/O | Receives extraction/context values |
 | `complyph-library` | Public catalog, domains, snapshots, provenance, integrity, and migration | No private-workspace dependency |
 | `complyph-paths` | Shared current/legacy data-root discovery | File/directory existence and process-name checks; no document/database content reads |
@@ -73,7 +74,7 @@ The desktop registers documents and reads them on a background thread. Before pa
 
 Untrusted parsing runs in a child process of the same executable, entered before UI/catalog initialization. Arguments carry the format only. Bytes go to stdin and a bounded JSON result returns through stdout; stderr is discarded. The child receives no inherited credentials/proxy configuration. No shell, Python, office installation, downloaded model, HTTP client, or API is used. The public library and updater do not depend on `complyph-core` or `complyph-extract`.
 
-The supervisor cancels obsolete jobs, ignores stale results, terminates a worker after 20 seconds, and bounds output at 12 MiB. Linux workers limit address space to 1 GiB, CPU time to 12 seconds, and core dumps to zero. Windows workers use a Job Object with 512 MiB process memory, 12 seconds of user CPU time, and one active process. Failure to apply limits produces a reader error. Parser resource guards limit resource use; the source downloader uses separate AppContainer confinement for file and network access.
+The dedicated reader broker validates readiness before writing a document frame, cancels obsolete jobs and bounds input/results and elapsed lifetime. Linux closes nonstandard descriptors and installs a default-deny seccomp allowlist, adding empty Landlock protection when supported. Windows creates ephemeral capability-free LPAC with explicit inherited handles and identification-only pipe clients; a kill-on-close job is attached before resuming the process. Ordinary parsing retains a 20-second elapsed / 12-second CPU limit; OCR retains 120 / 90 seconds. Memory bounds remain 1 GiB on Linux and 512 MiB on Windows. Trusted OCR libraries/model are prepared before input; parsing, rendering and recognition occur after confinement. Unavailable protection fails closed. The source downloader and AI transport keep distinct networking policies. See [sandbox design](DOCUMENT_SANDBOX.md).
 
 Input is limited to 32 MiB. PDFs use pdf-extract/lopdf, keep physical page numbers, reject password protection, and limit pages to 300. Empty text pages are identified; an entirely textless PDF is **Needs OCR**. Columns, font mappings, table layout, images, and reading order can be imperfect. No partial PDF parsing error is reported as fully read text.
 

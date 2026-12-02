@@ -8,6 +8,7 @@ use std::{
 };
 type Handle = *mut c_void;
 
+#[derive(Clone, Copy)]
 struct Pdf {
     init: unsafe extern "C" fn(),
     destroy: unsafe extern "C" fn(),
@@ -25,6 +26,7 @@ struct Pdf {
     buffer: unsafe extern "C" fn(Handle) -> *mut c_void,
     stride: unsafe extern "C" fn(Handle) -> c_int,
 }
+#[derive(Clone, Copy)]
 struct Tess {
     version: unsafe extern "C" fn() -> *const c_char,
     create: unsafe extern "C" fn() -> Handle,
@@ -54,12 +56,39 @@ fn library(path: &Path) -> Result<Library, String> {
     // SAFETY: fixed packaged libraries, loaded only inside a resource-limited worker.
     // Windows resolves dependencies in the DLL's directory/system32, never the CWD.
     #[cfg(windows)]
-    let result = unsafe {
-        libloading::os::windows::Library::load_with_flags(path, 0x100 | 0x800).map(Into::into)
-    };
+    let result = windows_library(path);
     #[cfg(not(windows))]
-    let result = unsafe { Library::new(path) };
-    result.map_err(|_| "A bundled local OCR library could not be loaded. Reinstall the complete app and OCR folder.".into())
+    let result = unsafe { Library::new(path) }.map_err(|error| error.to_string());
+    result.map_err(|error| {
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("native OCR library");
+        format!("The bundled {name} could not be loaded: {error}. Reinstall the complete app and OCR folder.")
+    })
+}
+#[cfg(windows)]
+fn windows_library(path: &Path) -> Result<Library, String> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn LoadLibraryExW(name: *const u16, file: isize, flags: u32) -> isize;
+        fn GetLastError() -> u32;
+    }
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn RtlGetLastNtStatus() -> i32;
+    }
+    let name: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: fixed public package path, DLL directory/System32 search only.
+    // Capture both OS statuses before any formatting, allocation or handle drop.
+    let module = unsafe { LoadLibraryExW(name.as_ptr(), 0, 0x100 | 0x800) };
+    if module == 0 {
+        let code = unsafe { GetLastError() };
+        let status = unsafe { RtlGetLastNtStatus() } as u32;
+        return Err(format!(
+            "Windows error {code}; loader status 0x{status:08X}"
+        ));
+    }
+    // SAFETY: successful LoadLibraryExW returned one owned module reference.
+    Ok(unsafe { libloading::os::windows::Library::from_raw(module) }.into())
 }
 macro_rules! symbol {
     ($lib:expr,$name:literal) => {{
@@ -77,17 +106,45 @@ pub(super) struct Engine<'a> {
     tess: Tess,
     document: Handle,
     recognition: Handle,
-    _pdf_library: Library,
-    _tess_library: Library,
+    _runtime: &'a mut Runtime,
     _input: &'a [u8],
     _model: &'a [u8],
 }
-impl<'a> Engine<'a> {
-    pub fn new(directory: &Path, input: &'a [u8], model: &'a [u8]) -> Result<Self, String> {
+pub(super) struct Runtime {
+    pdf: Pdf,
+    tess: Tess,
+    recognition: Handle,
+    _pdf_library: Library,
+    _tess_library: Library,
+    _dependency_libraries: Vec<Library>,
+}
+impl Runtime {
+    // Loads trusted bundled code and model only; accepts no document bytes.
+    pub fn prepare(directory: &Path, model: &[u8]) -> Result<Self, String> {
         #[cfg(windows)]
         let (pdf_name, tess_name) = ("pdfium.dll", "tesseract.dll");
         #[cfg(not(windows))]
         let (pdf_name, tess_name) = ("libpdfium.so", "libtesseract.so.5");
+        // Map only the declared pinned Windows dependency closure by absolute
+        // package paths before Tesseract; never resolve a codec through PATH/CWD.
+        #[cfg(windows)]
+        let dependency_libraries = [
+            "libz.dll",
+            "liblzma.dll",
+            "gif.dll",
+            "openjp2.dll",
+            "libsharpyuv.dll",
+            "libwebp.dll",
+            "libwebpmux.dll",
+            "libpng16.dll",
+            "tiff.dll",
+            "leptonica-1.87.0.dll",
+        ]
+        .into_iter()
+        .map(|name| library(&directory.join(name)))
+        .collect::<Result<Vec<_>, _>>()?;
+        #[cfg(not(windows))]
+        let dependency_libraries = Vec::new();
         let pdf_library = library(&directory.join(pdf_name))?;
         let tess_library = library(&directory.join(tess_name))?;
         let pdf = Pdf {
@@ -120,30 +177,28 @@ impl<'a> Engine<'a> {
             resolution: symbol!(tess_library, "TessBaseAPISetSourceResolution"),
             segmentation: symbol!(tess_library, "TessBaseAPISetPageSegMode"),
         };
-        // SAFETY: input/model buffers outlive Engine; null password/configs disable file/URL input.
-        let (document, recognition) = unsafe {
+        // SAFETY: bindings match fixed C APIs; the model remains caller-owned.
+        let recognition = unsafe {
             (pdf.init)();
-            (
-                (pdf.load)(input.as_ptr().cast(), input.len(), ptr::null()),
-                (tess.create)(),
-            )
+            (tess.create)()
         };
-        let engine = Self {
+        if recognition.is_null() {
+            unsafe {
+                (pdf.destroy)();
+            }
+            return Err("The local OCR recognizer could not initialize.".into());
+        }
+        let runtime = Self {
             pdf,
             tess,
-            document,
             recognition,
             _pdf_library: pdf_library,
             _tess_library: tess_library,
-            _input: input,
-            _model: model,
+            _dependency_libraries: dependency_libraries,
         };
-        if document.is_null() || recognition.is_null() {
-            return Err("The local OCR engine could not open this PDF.".into());
-        }
         // SAFETY: bounded known model; fixed English and LSTM mode; no configs or variables from a document.
         let initialized = unsafe {
-            (engine.tess.init)(
+            (tess.init)(
                 recognition,
                 model.as_ptr().cast(),
                 model.len() as c_int,
@@ -159,6 +214,37 @@ impl<'a> Engine<'a> {
         };
         if initialized != 0 {
             return Err("The bundled English OCR model could not be initialized.".into());
+        }
+        Ok(runtime)
+    }
+}
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        // SAFETY: recognizer and PDF library were initialized by this runtime.
+        unsafe {
+            (self.tess.delete)(self.recognition);
+            (self.pdf.destroy)();
+        }
+    }
+}
+impl<'a> Engine<'a> {
+    pub fn new(runtime: &'a mut Runtime, input: &'a [u8], model: &'a [u8]) -> Result<Self, String> {
+        let pdf = runtime.pdf;
+        let tess = runtime.tess;
+        let recognition = runtime.recognition;
+        // SAFETY: document/model buffers and the prepared runtime outlive Engine.
+        let document = unsafe { (pdf.load)(input.as_ptr().cast(), input.len(), ptr::null()) };
+        let engine = Self {
+            pdf,
+            tess,
+            document,
+            recognition,
+            _runtime: runtime,
+            _input: input,
+            _model: model,
+        };
+        if document.is_null() {
+            return Err("The local OCR engine could not open this PDF.".into());
         }
         Ok(engine)
     }
@@ -265,15 +351,12 @@ impl<'a> Engine<'a> {
 }
 impl Drop for Engine<'_> {
     fn drop(&mut self) {
-        // SAFETY: owned handles, no outstanding page/bitmap/text handles at this point.
+        // SAFETY: this engine owns its document; the prepared runtime owns recognition/code.
         unsafe {
-            if !self.recognition.is_null() {
-                (self.tess.delete)(self.recognition);
-            }
+            (self.tess.clear)(self.recognition);
             if !self.document.is_null() {
                 (self.pdf.close)(self.document);
             }
-            (self.pdf.destroy)();
         }
     }
 }
