@@ -252,7 +252,19 @@ fn run_for(
         }
     })();
     if let Err(error) = startup {
-        let exit = child.control.status().err();
+        // A closed pipe can precede the process becoming signaled. Preserve its
+        // original loader/panic status before force-stopping a still-live worker.
+        let finish = Instant::now();
+        let exit = loop {
+            match child.control.status() {
+                Err(status) => break Some(status),
+                Ok(Some(_)) => break None,
+                Ok(None) if finish.elapsed() < Duration::from_millis(250) => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                Ok(None) => break None,
+            }
+        };
         child.control.stop();
         let _ = reader.join();
         let stage = protocol::stage_label(last_stage.load(Ordering::Acquire));
