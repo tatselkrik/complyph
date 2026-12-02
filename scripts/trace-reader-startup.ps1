@@ -21,6 +21,7 @@ try {
     if ($Ocr) { cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked }
     else { cargo test -p complyph-reader --test isolation canaries_are_denied --locked }
     $readerResult = $LASTEXITCODE
+    Start-Sleep -Milliseconds 750
 } finally {
     $stop = Start-Process -FilePath $monitor -ArgumentList '/Terminate' -Wait -PassThru
     if (!$process.WaitForExit(15000)) { throw 'Process Monitor did not finish its synthetic trace.' }
@@ -31,7 +32,11 @@ if ($convert.ExitCode -ne 0 -or !(Test-Path -LiteralPath $csv)) { throw 'Startup
 try {
     # Only this synthetic helper's operation/path/result metadata. No value data,
     # command lines, unrelated processes or raw capture are printed or uploaded.
-    $events = @(Import-Csv -LiteralPath $csv | Where-Object { $_.'Process Name' -eq 'complyph-reader.exe' })
+    $all = @(Import-Csv -LiteralPath $csv)
+    $events = @($all | Where-Object { $_.'Process Name' -eq 'complyph-reader.exe' })
+    # Image mapping may execute in a system worker; include only our generated
+    # public runtime DLL paths, never other processes' unrelated file activity.
+    $all | Where-Object { $_.Path -match 'ComplyPH-Reader-[^\\]+\\runtime\\OCR\\.*\.dll$' } | Select-Object -Last 200 | ForEach-Object { Write-Output (($_ | Select-Object 'PID','Operation','Path','Result') | ConvertTo-Json -Compress) }
     $events | Group-Object 'PID' | ForEach-Object {
         Write-Output ('Synthetic reader process: ' + $_.Name)
         $_.Group | Where-Object { $_.Result -match 'ACCESS DENIED|PRIVILEGE|BAD' } | Select-Object -Last 70 | ForEach-Object { Write-Output (($_ | Select-Object 'PID','Operation','Path','Result') | ConvertTo-Json -Compress) }

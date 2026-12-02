@@ -67,7 +67,7 @@ fn library(path: &Path) -> Result<Library, String> {
             .and_then(|source| source.downcast_ref::<std::io::Error>())
             .and_then(std::io::Error::raw_os_error)
             .map(|code| format!(" (OS error {code})")).unwrap_or_default();
-        format!("The bundled {name} could not be loaded{code}. Reinstall the complete app and OCR folder.")
+        format!("The bundled {name} could not be loaded{code}: {error}. Reinstall the complete app and OCR folder.")
     })
 }
 macro_rules! symbol {
@@ -96,6 +96,7 @@ pub(super) struct Runtime {
     recognition: Handle,
     _pdf_library: Library,
     _tess_library: Library,
+    _dependency_libraries: Vec<Library>,
 }
 impl Runtime {
     // Loads trusted bundled code and model only; accepts no document bytes.
@@ -104,6 +105,26 @@ impl Runtime {
         let (pdf_name, tess_name) = ("pdfium.dll", "tesseract.dll");
         #[cfg(not(windows))]
         let (pdf_name, tess_name) = ("libpdfium.so", "libtesseract.so.5");
+        // Map only the declared pinned Windows dependency closure by absolute
+        // package paths before Tesseract; never resolve a codec through PATH/CWD.
+        #[cfg(windows)]
+        let dependency_libraries = [
+            "libz.dll",
+            "liblzma.dll",
+            "gif.dll",
+            "openjp2.dll",
+            "libsharpyuv.dll",
+            "libwebp.dll",
+            "libwebpmux.dll",
+            "libpng16.dll",
+            "tiff.dll",
+            "leptonica-1.87.0.dll",
+        ]
+        .into_iter()
+        .map(|name| library(&directory.join(name)))
+        .collect::<Result<Vec<_>, _>>()?;
+        #[cfg(not(windows))]
+        let dependency_libraries = Vec::new();
         let pdf_library = library(&directory.join(pdf_name))?;
         let tess_library = library(&directory.join(tess_name))?;
         let pdf = Pdf {
@@ -153,6 +174,7 @@ impl Runtime {
             recognition,
             _pdf_library: pdf_library,
             _tess_library: tess_library,
+            _dependency_libraries: dependency_libraries,
         };
         // SAFETY: bounded known model; fixed English and LSTM mode; no configs or variables from a document.
         let initialized = unsafe {
