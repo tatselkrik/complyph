@@ -1,5 +1,6 @@
 //! Ephemeral capability-free LPAC, explicit inherited pipes and a kill-on-close job.
 mod desktop;
+mod network;
 use crate::{
     process::{Control, Process},
     protocol::Startup,
@@ -768,4 +769,8 @@ pub fn all_packages_grant_denied(private_canary: &Path) -> bool {
 
 pub fn private_desktop_verified(expected: Option<&crate::protocol::WindowsDesktop>) -> bool {
     desktop::verified(expected)
+}
+
+pub fn network_denials(tcp: u16, udp: u16) -> Result<(bool, bool, &'static str), String> {
+    network::denied(tcp, udp)
 }

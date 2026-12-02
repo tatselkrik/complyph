@@ -20,6 +20,8 @@ A private temporary runtime contains a hash-verified copy of the trusted helper 
 
 Local IPC uses a single-instance, remote-client-rejecting byte pipe whose client SQOS is limited to identification. This prevents lending usable parent impersonation authority through an inherited server-side stdin handle. The reader's readiness checks test a protected canary during an impersonation attempt and revert before parsing. The source-updater and AI transports use the same hardened pipe creation; their existing Internet capabilities and approval rules remain separate.
 
+Windows socket probes use raw Winsock calls. They record either socket permission denial or an unavailable Winsock API under the independently verified zero-capability LPAC token; both TCP and UDP must fail. This avoids Rust's standard socket initialization panic when Windows denies Winsock setup. No network capability or registry permission is granted to make the probe work.
+
 The process and its temporary profile/runtime are cleaned up when the broker finishes. Application crashes, power loss or OS cleanup failures may leave public runtime/profile remnants; the app does not intentionally store document bytes there. OS privileges, a compromised account, administrator changes and kernel vulnerabilities remain outside this guarantee.
 
 ## Linux

@@ -147,6 +147,7 @@ foreach ($mode in @('text','ocr')) {
     $proof = $readerOutput.GetAwaiter().GetResult() | ConvertFrom-Json
     if ($proof.profile -ne 'document-reader-isolation-v1' -or $proof.version -ne '0.17.0' -or $proof.files_tested -ne 4 -or $proof.all_files_denied -ne $true) { throw 'Invalid installed reader file-denial evidence.' }
     if ($proof.proof.mechanism -ne 'windows_lpac_no_capabilities' -or $proof.proof.ocr_prepared -ne ($mode -eq 'ocr') -or $proof.proof.additional_landlock -ne $false) { throw 'Invalid installed reader mechanism/scope evidence.' }
+    if ($proof.proof.network_probe -notin @('windows_socket_permission_denied','windows_winsock_unavailable')) { throw 'Unrecognized reader network denial evidence.' }
     foreach ($flag in @('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified')) { if ($proof.proof.$flag -ne $true) { throw ('Reader confinement failed: ' + $flag) } }
     $readerIsolation += [ordered]@{ mode = $mode; evidence = $proof }
 }

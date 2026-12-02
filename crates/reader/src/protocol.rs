@@ -38,6 +38,7 @@ pub struct Ready {
     pub file_creation_denied: bool,
     pub tcp_denied: bool,
     pub udp_denied: bool,
+    pub network_probe: String,
     pub child_process_denied: bool,
     pub ocr_prepared: bool,
     pub additional_landlock: bool,
@@ -57,6 +58,14 @@ impl Ready {
                 }
             && self.private_desktop_verified
             && self.lpac_all_packages_denied
+            && if cfg!(windows) {
+                matches!(
+                    self.network_probe.as_str(),
+                    "windows_socket_permission_denied" | "windows_winsock_unavailable"
+                )
+            } else {
+                self.network_probe == "seccomp_socket_denied"
+            }
             && self.parent_impersonation_denied
             && self.private_read_denied
             && self.private_write_denied

@@ -348,18 +348,25 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         .open(startup.canary.with_file_name("forbidden-write.txt"))
         .is_err_and(|e| denied(&e));
     protocol::stage(protocol::Stage::Tcp)?;
-    let tcp = std::net::SocketAddr::from((Ipv4Addr::LOCALHOST, startup.tcp_port));
-    let tcp_denied = std::net::TcpStream::connect_timeout(&tcp, Duration::from_millis(500))
-        .is_err_and(|e| denied(&e));
-    protocol::stage(protocol::Stage::Udp)?;
-    let udp_denied = match UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)) {
-        Err(e) => denied(&e),
-        Ok(socket) => socket
-            .send_to(
-                b"COMPLYPH SYNTHETIC OFFLINE CHECK",
-                (Ipv4Addr::LOCALHOST, startup.udp_port),
-            )
-            .is_err_and(|e| denied(&e)),
+    #[cfg(windows)]
+    let (tcp_denied, udp_denied, network_probe) =
+        windows::network_denials(startup.tcp_port, startup.udp_port)?;
+    #[cfg(not(windows))]
+    let (tcp_denied, udp_denied, network_probe) = {
+        let tcp = std::net::SocketAddr::from((Ipv4Addr::LOCALHOST, startup.tcp_port));
+        let tcp_denied = std::net::TcpStream::connect_timeout(&tcp, Duration::from_millis(500))
+            .is_err_and(|e| denied(&e));
+        protocol::stage(protocol::Stage::Udp)?;
+        let udp_denied = match UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)) {
+            Err(e) => denied(&e),
+            Ok(socket) => socket
+                .send_to(
+                    b"COMPLYPH SYNTHETIC OFFLINE CHECK",
+                    (Ipv4Addr::LOCALHOST, startup.udp_port),
+                )
+                .is_err_and(|e| denied(&e)),
+        };
+        (tcp_denied, udp_denied, "seccomp_socket_denied")
     };
     protocol::stage(protocol::Stage::ChildProcess)?;
     #[cfg(windows)]
@@ -407,6 +414,7 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         file_creation_denied,
         tcp_denied,
         udp_denied,
+        network_probe: network_probe.into(),
         child_process_denied,
         ocr_prepared: startup.settings.is_some(),
         lpac_all_packages_denied,
@@ -455,8 +463,8 @@ mod lifecycle_tests {
         for (index,header) in [
             serde_json::json!({"type":"stage","stage":"token"}),
             serde_json::json!({"type":"failed","message":"Synthetic refusal; no document expected."}),
-            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true}}),
-            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true}}),
+            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"network_probe":"seccomp_socket_denied","child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true}}),
+            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"network_probe":"seccomp_socket_denied","child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true}}),
         ].into_iter().enumerate(){
             let file=temp.path().join(format!("fake-helper-{index}"));let marker=temp.path().join(format!("received-{index}"));
             let script=format!("#!/usr/bin/python3\nimport sys,os,select,struct,json\nbootstrap=os.read(0,1)\nreceived=bootstrap+(os.read(0,65536) if select.select([0],[],[],0.2)[0] else b'')\nopen({},'wb').write(received)\nbody=json.dumps(json.loads({})).encode()\nsys.stdout.buffer.write(struct.pack('<I',len(body))+body)\nsys.stdout.buffer.flush()\n",serde_json::to_string(marker.to_str().unwrap()).unwrap(),serde_json::to_string(&header.to_string()).unwrap());
