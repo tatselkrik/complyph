@@ -836,6 +836,7 @@ dependencies = [
  "complyph-ocr",
  "complyph-paths",
  "libc",
+ "libloading",
  "serde",
  "serde_json",
  "sha2",

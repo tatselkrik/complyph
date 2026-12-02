@@ -137,7 +137,24 @@ jobs:
       - name: Verify network-helper isolation
         run: cargo test -p complyph-updater -p complyph-ai-network --test isolation --locked
       - name: Verify capability-free reader startup
-        run: cargo test -p complyph-reader --test isolation canaries_are_denied --locked
+        shell: pwsh
+        run: |
+          cargo test -p complyph-reader --test isolation canaries_are_denied --locked
+          $readerResult = $LASTEXITCODE
+          @'
+          import pathlib,sys,os
+          sys.path.insert(0,'scripts')
+          from verify_ocr_runtime import imports
+          direct=imports(pathlib.Path('target/debug/complyph-reader.exe').read_bytes())
+          print('Reader direct imports:',direct)
+          for name in direct:
+              path=pathlib.Path(os.environ['SystemRoot'])/'System32'/name
+              if path.is_file() and name in {'USERENV.DLL','SHELL32.DLL','OLE32.DLL','USER32.DLL','GDI32.DLL'}:
+                  print(name,'imports:',imports(path.read_bytes()))
+          assert 'USERENV.DLL' not in direct, 'Broker-only profile APIs must not initialize in the worker.'
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Reader import verification failed.' }
+          if ($readerResult -ne 0) { throw 'Reader LPAC startup failed.' }
       - name: Prepare bundled offline OCR
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1

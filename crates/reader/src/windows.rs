@@ -15,7 +15,7 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::*,
-    Security::{Authorization::*, Isolation::*, *},
+    Security::{Authorization::*, *},
     System::{JobObjects::*, Threading::*},
 };
 fn wide(value: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
@@ -141,14 +141,25 @@ fn set_access_policy(path: &Path, policy: &str) -> Result<(), String> {
     Ok(())
 }
 
+type CreateProfile = unsafe extern "system" fn(
+    *const u16,
+    *const u16,
+    *const u16,
+    *const SID_AND_ATTRIBUTES,
+    u32,
+    *mut PSID,
+) -> i32;
+type DeleteProfile = unsafe extern "system" fn(*const u16) -> i32;
 struct Profile {
     name: Vec<u16>,
     sid: Sid,
+    delete: DeleteProfile,
+    _library: libloading::os::windows::Library,
 }
 impl Drop for Profile {
     fn drop(&mut self) {
         unsafe {
-            DeleteAppContainerProfile(self.name.as_ptr());
+            (self.delete)(self.name.as_ptr());
         }
     }
 }
@@ -161,9 +172,24 @@ fn profile() -> Result<Profile, String> {
         "ComplyPH.DocumentReader.{}.{stamp}",
         std::process::id()
     ));
+    // Broker only: do not statically import userenv (and its UI dependencies)
+    // into the capability-free worker. Restrict resolution to Windows System32.
+    let library =
+        unsafe { libloading::os::windows::Library::load_with_flags("userenv.dll", 0x800) }
+            .map_err(|_| "Windows profile management could not be loaded from System32.")?;
+    let create: CreateProfile = unsafe {
+        *library
+            .get(b"CreateAppContainerProfile\0")
+            .map_err(|_| "Windows AppContainer profile creation is unavailable.")?
+    };
+    let delete: DeleteProfile = unsafe {
+        *library
+            .get(b"DeleteAppContainerProfile\0")
+            .map_err(|_| "Windows AppContainer profile cleanup is unavailable.")?
+    };
     let mut sid = std::ptr::null_mut();
     let code = unsafe {
-        CreateAppContainerProfile(
+        create(
             name.as_ptr(),
             name.as_ptr(),
             name.as_ptr(),
@@ -181,6 +207,8 @@ fn profile() -> Result<Profile, String> {
     Ok(Profile {
         name,
         sid: Sid(sid),
+        delete,
+        _library: library,
     })
 }
 fn verified_copy(source: &Path, target: &Path) -> Result<(), String> {
