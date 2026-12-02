@@ -92,9 +92,16 @@ try {
  New-Item -ItemType Directory -Path `$env:TEMP | Out-Null
  `$files=1..4 | ForEach-Object { `$path=Join-Path '$escapedRoot' ('Synthetic-'+`$_+'.fixture'); [IO.File]::WriteAllText(`$path,'SYNTHETIC STANDARD USER CANARY'); `$path }
  `$arguments=@('--self-test-isolation'); foreach(`$file in `$files){ `$arguments+=@('--probe-file',`$file) }
- `$lines=& '$escapedHelper' @arguments 2>&1
- if(`$LASTEXITCODE -ne 0){ throw ('Confined standard-user helper failed: '+(`$lines -join ' ')) }
- `$proof=(`$lines -join [Environment]::NewLine)|ConvertFrom-Json
+ `$info=[Diagnostics.ProcessStartInfo]::new()
+ `$info.FileName='$escapedHelper'; `$info.UseShellExecute=`$false
+ `$info.RedirectStandardOutput=`$true; `$info.RedirectStandardError=`$true
+ `$info.CreateNoWindow=`$true
+ foreach(`$argument in `$arguments){ `$info.ArgumentList.Add(`$argument) }
+ `$child=[Diagnostics.Process]::Start(`$info)
+ `$stdout=`$child.StandardOutput.ReadToEnd(); `$stderr=`$child.StandardError.ReadToEnd()
+ if(!`$child.WaitForExit(45000)){ `$child.Kill(`$true); throw 'Standard-user helper deadline exceeded.' }
+ if(`$child.ExitCode -ne 0){ throw ('Confined standard-user helper failed: '+`$stderr+' '+`$stdout) }
+ `$proof=`$stdout|ConvertFrom-Json
  @{ profile='standard-user-reader-v1'; version='0.17.0'; synthetic_only=`$true; administrator=`$false; medium_token=`$true; evidence=`$proof }|ConvertTo-Json -Depth 8|Set-Content -LiteralPath '$escapedResult' -Encoding utf8NoBOM
  exit 0
 } catch { [IO.File]::WriteAllText('$escapedResult',`$_.Exception.Message); exit 2 }
