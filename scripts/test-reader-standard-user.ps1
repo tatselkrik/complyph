@@ -117,6 +117,7 @@ try {
     $proof | Add-Member -NotePropertyName source_commit -NotePropertyValue ((git rev-parse HEAD).Trim())
     $proof | Add-Member -NotePropertyName helper_sha256 -NotePropertyValue ((Get-FileHash -LiteralPath $reader -Algorithm SHA256).Hash.ToLowerInvariant())
     $proof | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Output -Encoding utf8NoBOM
+    Write-Output 'Standard-user reader denial checks passed with medium integrity and no administrator rights.'
 } finally {
     for ($attempt=0; $attempt -lt 20 -and (Test-Path -LiteralPath $root); $attempt++) {
         try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 150 }

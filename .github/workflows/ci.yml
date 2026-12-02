@@ -171,6 +171,7 @@ jobs:
           Remove-Item Env:COMPLYPH_OCR_DIR
           $standardResult = $true
           try { ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json } catch { Write-Output $_.Exception.Message; $standardResult = $false }
+          Write-Output ('Released OCR exit: ' + $ocrResult + '; standard-user passed: ' + $standardResult)
           if ($ocrResult -ne 0 -or !$standardResult) { throw 'Released-runtime or standard-user confinement check failed.' }
       - name: Prepare bundled offline OCR
         shell: pwsh
@@ -203,6 +204,14 @@ jobs:
       - name: Verify installation and preservation
         shell: pwsh
         run: ./scripts/test-windows-install.ps1
+      - name: Preserve standard-user reader evidence
+        if: ${{ always() && hashFiles('target/standard-user-reader-check.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: complyph-reader-standard-user
+          path: target/standard-user-reader-check.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Save Windows release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

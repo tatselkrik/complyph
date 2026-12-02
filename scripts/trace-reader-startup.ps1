@@ -16,7 +16,8 @@ $pml = Join-Path $traceRoot 'startup.pml'
 $csv = Join-Path $traceRoot 'startup.csv'
 $process = Start-Process -FilePath $monitor -ArgumentList '/AcceptEula','/Quiet','/Minimized','/BackingFile',$pml -PassThru
 try {
-    Start-Sleep -Seconds 2
+    $idle = Start-Process -FilePath $monitor -ArgumentList '/WaitForIdle' -PassThru
+    if (!$idle.WaitForExit(20000)) { throw 'Process Monitor was not ready for the synthetic trace.' }
     if ($Ocr) { cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked }
     else { cargo test -p complyph-reader --test isolation canaries_are_denied --locked }
     $readerResult = $LASTEXITCODE
