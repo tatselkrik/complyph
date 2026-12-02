@@ -49,7 +49,7 @@ foreach ($paragraph in ($status -split '(?:\r?\n){2,}')) {
         if ($packageName -and $packageVersion -and $packageName -notmatch '^vcpkg-') { $actual[$packageName] = $packageVersion }
     }
 }
-if ($actual.Count -ne $inventory.vcpkg_runtime_versions.PSObject.Properties.Count) { throw 'Native dependency closure changed; review the inventory before packaging.' }
+if ($actual.Count -ne @($inventory.vcpkg_runtime_versions.PSObject.Properties).Count) { throw 'Native dependency closure changed; review the inventory before packaging.' }
 foreach ($entry in $inventory.vcpkg_runtime_versions.PSObject.Properties) {
     if ($actual[$entry.Name] -ne $entry.Value) { throw ('Unreviewed native dependency: ' + $entry.Name) }
 }

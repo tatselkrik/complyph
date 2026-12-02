@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      GRYPE_DB_CACHE_DIR: ${{ runner.temp }}/complyph-native-db
+      GRYPE_DB_CACHE_DIR: /tmp/complyph-native-db
     steps:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
