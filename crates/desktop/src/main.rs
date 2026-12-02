@@ -89,6 +89,43 @@ fn parse_arguments() -> Option<PathBuf> {
             }
             std::process::exit(0);
         }
+        Some(argument) if argument == "--ocr-worker" => {
+            if arguments.next().as_deref() != Some(std::ffi::OsStr::new("pdf")) {
+                std::process::exit(2);
+            }
+            let settings = match arguments.next() {
+                None => complyph_extract::OcrSettings::default(),
+                Some(flag) if flag == "--settings" => {
+                    let parsed = arguments
+                        .next()
+                        .and_then(|v| v.into_string().ok())
+                        .filter(|v| v.len() <= 2048)
+                        .and_then(|v| {
+                            serde_json::from_str::<complyph_extract::OcrSettings>(&v).ok()
+                        });
+                    if arguments.next().is_some() {
+                        std::process::exit(2);
+                    }
+                    match parsed {
+                        Some(settings) => settings,
+                        None => std::process::exit(2),
+                    }
+                }
+                _ => std::process::exit(2),
+            };
+            reader::ocr_worker_main(settings);
+        }
+        Some(argument) if argument == "--extract-worker" => {
+            let format = match arguments.next().as_deref().and_then(|value| value.to_str()) {
+                Some("pdf") => complyph_extract::Format::Pdf,
+                Some("docx") => complyph_extract::Format::Docx,
+                _ => std::process::exit(2),
+            };
+            if arguments.next().is_some() {
+                std::process::exit(2);
+            }
+            reader::worker_main(format);
+        }
         Some(argument) if argument == "--check-file" => {
             if let Err(error) = diagnostic_check(arguments.collect()) {
                 eprintln!("{error}");

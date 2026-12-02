@@ -43,7 +43,7 @@ jobs:
           assert run['path'] == '.github/workflows/ci.yml'
           assert re.fullmatch('[0-9a-f]{40}', run['head_sha'])
           jobs = [job for page in json.loads(Path('verified-jobs.json').read_text()) for job in page['jobs']]
-          for name in ('Test, build, and install', 'Verify Linux downloader isolation', 'Audit dependency advisories', 'Verify offline reader isolation'):
+          for name in ('Test, build, and install', 'Verify Linux downloader isolation', 'Audit dependency advisories'):
               matches = [job for job in jobs if job['name'] == name]
               assert len(matches) == 1 and matches[0]['conclusion'] == 'success', name
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
@@ -64,7 +64,6 @@ jobs:
         run: |
           set -euo pipefail
           gh run download "$VERIFIED_RUN_ID" --repo "$GITHUB_REPOSITORY" --name complyph-windows --dir release
-          gh run download "$VERIFIED_RUN_ID" --repo "$GITHUB_REPOSITORY" --name complyph-reader-linux --dir reader-linux
       - name: Verify source, checksums, and upgrade evidence
         shell: bash
         run: |
@@ -138,40 +137,6 @@ jobs:
           assert check['installed_private_root_junction_refused'] is True
           assert manifest['known_dependency_vulnerabilities'] == 0
           assert manifest['dependency_audit_lock_sha256'] == hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest()
-          assert manifest['reader_isolation'] is manifest['reader_ready_before_input'] is check['installed_reader_isolation_passed'] is True
-          assert manifest['reader_isolation_profile'] == 'document-reader-isolation-v1'
-          assert manifest['reader_windows_policy'] == 'ephemeral capability-free LPAC'
-          assert manifest['reader_original_paths_sent'] is False
-          assert manifest['reader_standard_user_tested'] is check['reader_standard_user_passed'] is True
-          standard = check['reader_standard_user']
-          assert standard['profile'] == manifest['reader_standard_user_profile'] == 'standard-user-reader-v1'
-          assert standard['version'] == version and standard['source_commit'] == os.environ['EXPECTED_COMMIT']
-          assert standard['administrator'] is False and standard['medium_token'] is standard['synthetic_only'] is True
-          assert re.fullmatch('[0-9a-f]{64}', standard['helper_sha256'])
-          assert standard['evidence']['profile'] == 'document-reader-isolation-v1' and standard['evidence']['version'] == version
-          assert standard['evidence']['all_files_denied'] is True and standard['evidence']['files_tested'] == 4
-          assert standard['evidence']['proof']['mechanism'] == 'windows_lpac_no_capabilities' and standard['evidence']['proof']['ocr_prepared'] is False
-          assert standard['evidence']['proof']['network_probe'] in ('windows_socket_permission_denied','windows_winsock_unavailable')
-          assert all(standard['evidence']['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified'))
-          assert manifest['reader_private_desktop'] is manifest['reader_launcher_closes_document_pipes'] is True
-          assert len(check['reader_isolation']) == manifest['reader_isolation_modes'] == 2
-          assert {c['mode'] for c in check['reader_isolation']} == {'text','ocr'}
-          for case in check['reader_isolation']:
-              proof = case['evidence']
-              assert proof['profile'] == 'document-reader-isolation-v1' and proof['version'] == version
-              assert proof['all_files_denied'] is True and proof['files_tested'] == manifest['reader_private_file_probes'] == 4
-              assert proof['proof']['mechanism'] == 'windows_lpac_no_capabilities'
-              assert proof['proof']['network_probe'] in ('windows_socket_permission_denied','windows_winsock_unavailable')
-              assert proof['proof']['ocr_prepared'] is (case['mode'] == 'ocr') and proof['proof']['additional_landlock'] is False
-              assert all(proof['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified'))
-          for mode in ('text','ocr'):
-              proof = json.loads(Path('reader-linux', mode + '.json').read_text())
-              assert proof['profile'] == 'document-reader-isolation-v1' and proof['version'] == version
-              assert proof['all_files_denied'] is True and proof['files_tested'] == 4
-              assert proof['proof']['mechanism'] == 'linux_seccomp_offline'
-              assert proof['proof']['network_probe'] == 'seccomp_socket_denied'
-              assert proof['proof']['ocr_prepared'] is (mode == 'ocr')
-              assert all(proof['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified'))
           assert manifest['reader_engine'] == 'complyph-text-2'
           assert manifest['desktop_quality'] is True and check['installed_desktop_quality_passed'] is True
           desktop = check['desktop_quality']
@@ -307,18 +272,13 @@ jobs:
               sys.path.insert(0, 'scripts')
               from verify_ocr_runtime import verify
               verify({item['name']: package.read(prefix + item['name']) for item in runtime['files']})
-              for basename, source in (('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
+              for basename, source in (('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
                   matches = [name for name in package.namelist() if name.endswith('/' + basename)]
                   assert len(matches) == 1 and package.read(matches[0]) == Path(source).read_bytes()
               for sample in [path.name for path in Path('examples').iterdir() if path.is_file()]:
                   matches = [name for name in package.namelist() if name.endswith('/Samples/' + sample)]
                   assert len(matches) == 1
                   assert package.read(matches[0]) == (Path('examples') / sample).read_bytes()
-              reader_helper = [name for name in package.namelist() if name.endswith('/complyph-reader.exe')]
-              assert len(reader_helper) == 1
-              data = package.read(reader_helper[0]); pe = struct.unpack_from('<I', data, 0x3c)[0]
-              assert data[pe:pe+4] == b'PE\0\0' and struct.unpack_from('<H', data, pe+4)[0] == 0x8664
-              assert struct.unpack_from('<H', data, pe+24+68)[0] == 3
               helper = [name for name in package.namelist() if name.endswith('/complyph-updater.exe')]
               assert len(helper) == 1
               security_paths = [name for name in package.namelist() if name.endswith('/Security-audit.json')]
@@ -351,7 +311,7 @@ jobs:
           assert release['targetCommitish'] == os.environ['EXPECTED_COMMIT']
           PY
           else
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$EXPECTED_COMMIT" --draft --title "ComplyPH $RELEASE_VERSION — Isolated document processing" --notes-file "docs/releases/$RELEASE_TAG.md"
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$EXPECTED_COMMIT" --draft --title "ComplyPH $RELEASE_VERSION — Security hardening" --notes-file "docs/releases/$RELEASE_TAG.md"
           fi
       - name: Attach verified packages
         shell: bash

@@ -60,17 +60,7 @@ fn worker() {
                             "linux_landlock_seccomp"
                         }
                         .into(),
-                        all_files_denied: files.iter().all(|p| std::fs::File::open(p).is_err())
-                            && {
-                                #[cfg(windows)]
-                                {
-                                    complyph_paths::pipe_parent_identity_denied(files.as_slice())
-                                }
-                                #[cfg(not(windows))]
-                                {
-                                    true
-                                }
-                            },
+                        all_files_denied: files.iter().all(|p| std::fs::File::open(p).is_err()),
                         files_tested: files.len(),
                     },
                     Vec::new(),

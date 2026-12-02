@@ -14,7 +14,7 @@ use std::{
 use windows_sys::Win32::{
     Foundation::*,
     Security::{Authorization::*, Isolation::*, *},
-    System::{JobObjects::*, Threading::*},
+    System::{JobObjects::*, Pipes::*, Threading::*},
 };
 const SE_GROUP_ENABLED: u32 = 0x00000004;
 
@@ -460,10 +460,22 @@ impl Launcher {
 }
 
 fn pipe() -> Result<(fs::File, fs::File), String> {
-    complyph_paths::private_pipe()
-        .map_err(|error| format!("The protected local pipe could not be created: {error}"))
+    let sa = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: std::ptr::null_mut(),
+        bInheritHandle: 1,
+    };
+    let (mut read, mut write) = (std::ptr::null_mut(), std::ptr::null_mut());
+    if unsafe { CreatePipe(&mut read, &mut write, &sa, 0) } == 0 {
+        return Err(error("create its pipes"));
+    }
+    Ok(unsafe {
+        (
+            fs::File::from_raw_handle(read),
+            fs::File::from_raw_handle(write),
+        )
+    })
 }
-
 fn job() -> Result<OwnedHandle, String> {
     let raw = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
     if raw.is_null() {

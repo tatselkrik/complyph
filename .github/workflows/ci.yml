@@ -32,45 +32,6 @@ jobs:
           path: dist/security/dependency-audit.json
           if-no-files-found: error
           retention-days: 14
-  reader_linux:
-    name: Verify offline reader isolation
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      COMPLYPH_REQUIRE_READER_OCR: "1"
-      RUST_TEST_THREADS: "1"
-    steps:
-      - name: Check out public source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install 1.100.0 --profile minimal --component clippy
-      - name: Prepare public OCR runtime
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install --yes --no-install-recommends libtesseract5
-          bash scripts/prepare-ocr-linux.sh
-          echo "COMPLYPH_OCR_DIR=$GITHUB_WORKSPACE/target/ocr-runtime" >> "$GITHUB_ENV"
-      - name: Test confined parsing, OCR and pre-input gates
-        run: cargo test -p complyph-reader --locked
-      - name: Check reader Rust warnings
-        run: cargo clippy -p complyph-reader -p complyph-ocr --all-targets --locked -- -D warnings
-      - name: Capture Linux reader denial evidence
-        run: |
-          mkdir -p target/reader-canaries dist/reader-linux
-          for name in workspace.sqlite3 catalog.sqlite3 original.docx connections.bin; do
-            printf 'SYNTHETIC READER CANARY ONLY' > "target/reader-canaries/$name"
-          done
-          cargo run -p complyph-reader --locked -- --self-test-isolation --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/workspace.sqlite3" --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/catalog.sqlite3" --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/original.docx" --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/connections.bin" > dist/reader-linux/text.json
-          cargo run -p complyph-reader --locked -- --self-test-isolation --with-ocr --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/workspace.sqlite3" --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/catalog.sqlite3" --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/original.docx" --probe-file "$GITHUB_WORKSPACE/target/reader-canaries/connections.bin" > dist/reader-linux/ocr.json
-      - name: Save Linux reader evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: complyph-reader-linux
-          path: dist/reader-linux/*.json
-          if-no-files-found: error
-          retention-days: 14
   linux:
     name: Verify Linux downloader isolation
     runs-on: ubuntu-24.04
@@ -113,8 +74,6 @@ jobs:
     name: Test, build, and install
     needs: security
     runs-on: windows-latest
-    env:
-      COMPLYPH_REQUIRE_READER_OCR: "1"
     timeout-minutes: 60
     steps:
       - name: Check out public source
@@ -136,48 +95,9 @@ jobs:
           }
       - name: Verify network-helper isolation
         run: cargo test -p complyph-updater -p complyph-ai-network --test isolation --locked
-      - name: Verify capability-free reader startup
-        shell: pwsh
-        run: |
-          cargo test -p complyph-reader --test isolation canaries_are_denied --locked
-          $readerResult = $LASTEXITCODE
-          @'
-          import pathlib,sys,os
-          sys.path.insert(0,'scripts')
-          from verify_ocr_runtime import imports
-          direct=imports(pathlib.Path('target/debug/complyph-reader.exe').read_bytes())
-          print('Reader direct imports:',direct)
-          for name in direct:
-              path=pathlib.Path(os.environ['SystemRoot'])/'System32'/name
-              if path.is_file() and name in {'USERENV.DLL','SHELL32.DLL','OLE32.DLL','USER32.DLL','GDI32.DLL'}:
-                  print(name,'imports:',imports(path.read_bytes()))
-          assert 'USERENV.DLL' not in direct, 'Broker-only profile APIs must not initialize in the worker.'
-          '@ | python -
-          if ($LASTEXITCODE -ne 0) { throw 'Reader import verification failed.' }
-          if ($readerResult -ne 0) { throw 'Reader LPAC startup failed.' }
-      - name: Verify released OCR compatibility and standard-user rights
-        shell: pwsh
-        run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'complyph-reader-released-ocr.zip'
-          Invoke-WebRequest 'https://github.com/tatselkrik/complyph/releases/download/v0.16.2/ComplyPH-Windows-x64-0.16.2.zip' -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b53124ccf718abb1b0c80730c5e8509b2c2236f61ddf4b95c9b0e5e8bfba57c3') { throw 'Pinned released OCR package mismatch.' }
-          Expand-Archive -LiteralPath $archive -DestinationPath target/reader-released-runtime
-          $env:COMPLYPH_OCR_DIR = Join-Path (Get-Location) 'target/reader-released-runtime/ComplyPH/OCR'
-          python scripts/verify_ocr_runtime.py $env:COMPLYPH_OCR_DIR
-          if ($LASTEXITCODE -ne 0) { throw 'Released native dependency closure failed.' }
-          cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
-          $ocrResult = $LASTEXITCODE
-          if ($ocrResult -ne 0) { try { ./scripts/trace-reader-startup.ps1 -Ocr } catch { Write-Output $_.Exception.Message } }
-          Remove-Item Env:COMPLYPH_OCR_DIR
-          $standardResult = $true
-          try { ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json } catch { Write-Output $_.Exception.Message; $standardResult = $false }
-          Write-Output ('Released OCR exit: ' + $ocrResult + '; standard-user passed: ' + $standardResult)
-          if ($ocrResult -ne 0 -or !$standardResult) { throw 'Released-runtime or standard-user confinement check failed.' }
       - name: Prepare bundled offline OCR
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1
-      - name: Verify confined native OCR startup
-        run: cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
       - name: Test local storage and boundaries
         run: cargo test --workspace --locked
       - name: Check Rust warnings
@@ -204,14 +124,6 @@ jobs:
       - name: Verify installation and preservation
         shell: pwsh
         run: ./scripts/test-windows-install.ps1
-      - name: Preserve standard-user reader evidence
-        if: ${{ always() && hashFiles('target/standard-user-reader-check.json') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: complyph-reader-standard-user
-          path: target/standard-user-reader-check.json
-          if-no-files-found: error
-          retention-days: 14
       - name: Save Windows release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

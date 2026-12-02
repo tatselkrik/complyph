@@ -1,4 +1,4 @@
-ComplyPH 0.17.0 - Isolated document and OCR processing
+ComplyPH 0.16.2 - Dependency security and storage hardening
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -177,11 +177,3 @@ linked private-directory roots. Security.md records the reviewed boundaries, fiv
 unmaintained-dependency notices and remaining hardening work. Security-audit.json
 is the dated public-lockfile advisory report from CI. The installed app does not
 run that online audit or send document/workspace content to it.
-
-Isolated document processing
-Keep complyph-reader.exe with the application. PDF/DOCX/OCR processing uses a
-capability-free Windows LPAC helper with no network capability and restricted
-file access. A verified protection handshake precedes document transfer.
-Missing protection/helper files stop reading; there is no limits-only fallback.
-No command prompt or sandbox configuration is required for normal use. See
-Document-sandbox.md for the exact protections, limits and retained-cache policy.

@@ -91,8 +91,7 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 
 - [x] Add the initial 24-case local AI safeguard profile, Settings check/copy action, three fictional evaluation documents with expected behavior, and installed Windows acceptance. Expand headless AI layouts to synthetic long account/model labels and matched/unmatched results; no live account is used.
 - [x] Add the initial [security pass](../SECURITY.md): patched URL dependency, stricter source-origin checks, rejection of linked private-directory roots, CI/publication dependency-advisory gates and installed Windows junction refusal.
-- [x] Isolate new PDF/DOCX/OCR operations in a dedicated helper: readiness before private input, capability-free Windows LPAC, default-deny Linux syscall confinement, protected pipe identity and real text/OCR denial tests in CI/installed Windows. See [document sandboxing](DOCUMENT_SANDBOX.md).
-- [ ] Migrate unmaintained dependencies, assess native parser advisories and broaden malicious-document/fuzz cases beyond the initial sandbox regressions.
+- [ ] Migrate unmaintained dependencies, assess native parser advisories, strengthen OS confinement of document/OCR workers, and broaden malicious-document/fuzz cases.
 - [ ] Broaden representative synthetic cases, including paraphrases, exceptions, ambiguous wording, missing evidence and extraction failures; investigate missed issues and false flags.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
 - [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.

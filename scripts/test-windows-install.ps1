@@ -3,9 +3,6 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP) {
     throw 'This installer check requires an isolated GitHub Actions runner.'
 }
 $root = Split-Path -Parent $PSScriptRoot
-$standardUserReader = Get-Content -LiteralPath (Join-Path $root 'target/standard-user-reader-check.json') -Raw | ConvertFrom-Json
-if ($standardUserReader.profile -ne 'standard-user-reader-v1' -or $standardUserReader.administrator -ne $false -or $standardUserReader.medium_token -ne $true -or $standardUserReader.evidence.all_files_denied -ne $true -or $standardUserReader.source_commit -ne (git -C $root rev-parse HEAD).Trim()) { throw 'Standard-user reader evidence is missing or mismatched.' }
-
 $fixtureRoot = Join-Path $env:RUNNER_TEMP 'complyph-install-smoke'
 $installDirectory = Join-Path $fixtureRoot 'upgraded-app'
 $legacyData = Join-Path $env:LOCALAPPDATA 'LaborLens PH'
@@ -56,7 +53,7 @@ $privateDatabase = Join-Path $legacyData 'private/workspace.sqlite3'
 $privateHash = (Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash
 $sentinel = Join-Path $legacyData 'private/preserve.fixture'
 'Synthetic preservation fixture.' | Set-Content -LiteralPath $sentinel
-$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.17.0.exe'
+$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.16.2.exe'
 $process = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "ComplyPH upgrade exit code: $($process.ExitCode)" }
 $application = Join-Path $installDirectory 'ComplyPH.exe'
@@ -132,28 +129,6 @@ $aiHeaderLength = [BitConverter]::ToInt32($aiWire,0)
 if ($aiHeaderLength -lt 2 -or $aiHeaderLength -gt 8192 -or $aiWire.Length -ne ($aiHeaderLength + 4)) { throw 'Invalid AI probe result framing.' }
 $aiIsolation = [Text.Encoding]::UTF8.GetString($aiWire,4,$aiHeaderLength) | ConvertFrom-Json
 if ($aiIsolation.type -ne 'probe' -or $aiIsolation.app_container -ne $true -or $aiIsolation.all_files_denied -ne $true -or $aiIsolation.files_tested -ne 4) { throw 'AI confinement did not deny every synthetic/private canary.' }
-$installedReader = Join-Path $installDirectory 'complyph-reader.exe'
-if (!(Test-Path -LiteralPath $installedReader) -or !(Test-Path -LiteralPath (Join-Path $installDirectory 'Document-sandbox.md'))) { throw 'The isolated document reader or its guide is missing.' }
-$readerIsolation = @()
-foreach ($mode in @('text','ocr')) {
-    $readerStart = [Diagnostics.ProcessStartInfo]::new()
-    $readerStart.FileName = $installedReader; $readerStart.UseShellExecute = $false
-    $readerStart.RedirectStandardOutput = $true; $readerStart.RedirectStandardError = $true
-    Set-SourceWorkerEnvironment $readerStart
-    $readerStart.ArgumentList.Add('--self-test-isolation')
-    if ($mode -eq 'ocr') { $readerStart.ArgumentList.Add('--with-ocr') }
-    foreach ($file in @($privateDatabase,$catalog,$original,$aiCanary)) { $readerStart.ArgumentList.Add('--probe-file'); $readerStart.ArgumentList.Add($file) }
-    $readerProcess = [Diagnostics.Process]::Start($readerStart)
-    $readerOutput = $readerProcess.StandardOutput.ReadToEndAsync(); $readerErrors = $readerProcess.StandardError.ReadToEndAsync()
-    if (!$readerProcess.WaitForExit(150000)) { $readerProcess.Kill($true); throw 'Installed reader isolation timed out.' }
-    if ($readerProcess.ExitCode -ne 0) { throw ('Installed reader confinement failed: ' + $readerErrors.GetAwaiter().GetResult()) }
-    $proof = $readerOutput.GetAwaiter().GetResult() | ConvertFrom-Json
-    if ($proof.profile -ne 'document-reader-isolation-v1' -or $proof.version -ne '0.17.0' -or $proof.files_tested -ne 4 -or $proof.all_files_denied -ne $true) { throw 'Invalid installed reader file-denial evidence.' }
-    if ($proof.proof.mechanism -ne 'windows_lpac_no_capabilities' -or $proof.proof.ocr_prepared -ne ($mode -eq 'ocr') -or $proof.proof.additional_landlock -ne $false) { throw 'Invalid installed reader mechanism/scope evidence.' }
-    if ($proof.proof.network_probe -notin @('windows_socket_permission_denied','windows_winsock_unavailable')) { throw 'Unrecognized reader network denial evidence.' }
-    foreach ($flag in @('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified')) { if ($proof.proof.$flag -ne $true) { throw ('Reader confinement failed: ' + $flag) } }
-    $readerIsolation += [ordered]@{ mode = $mode; evidence = $proof }
-}
 $info = [Diagnostics.ProcessStartInfo]::new(); $info.FileName = $installedUpdater; $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; Set-SourceWorkerEnvironment $info
 foreach ($argument in @('--check','--library-dir',(Join-Path $machineData 'library'))) { $info.ArgumentList.Add($argument) }
 $emptyBatch = [Diagnostics.Process]::Start($info)
@@ -512,7 +487,7 @@ $desktopErrors = $desktopProcess.StandardError.ReadToEndAsync()
 if (!$desktopProcess.WaitForExit(300000)) { $desktopProcess.Kill($true); throw 'Installed desktop-quality diagnostic timed out.' }
 if ($desktopProcess.ExitCode -ne 0) { throw ('Installed desktop-quality workflows failed: ' + $desktopErrors.GetAwaiter().GetResult()) }
 $desktopQuality = Get-Content -LiteralPath $desktopOutput -Raw | ConvertFrom-Json
-if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.17.0' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
+if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.16.2' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
 foreach ($case in $desktopQuality.layout_cases) { if ($case.passed -ne $true -or $case.scenarios -ne 14) { throw 'A desktop layout scenario failed.' } }
 foreach ($case in @($desktopQuality.keyboard_cases) + @($desktopQuality.recovery_cases)) { if ($case.passed -ne $true) { throw "Failed desktop workflow: $($case.name)" } }
 if ($desktopQuality.interactive_windows_display_tested -ne $false -or $desktopQuality.qualified_legal_review -ne $false) { throw 'Desktop evidence misrepresents its verification scope.' }
@@ -537,7 +512,7 @@ function Invoke-InstalledDiagnostic([string[]]$Arguments) {
 if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -ne 0) { throw 'Installed local AI safeguards failed.' }
 $aiSafety = Get-Content -LiteralPath $aiSafetyOutput -Raw | ConvertFrom-Json
 $expectedAiSafetyIds = @('redact_names','redact_contacts','redact_identifiers','redact_manual_unicode','preserve_numeric_terms','wire_allowlist','wire_unknown_fields','wire_instruction_edit','wire_source_edit','wire_size_bound','wire_duplicate_sources','citation_exact','citation_unknown_id','citation_invented_quote','citation_unapproved_quote','citation_edited_law','answer_malformed','stream_partial','stream_late_failure','stream_completed','stream_invalid_metadata','catalog_visibility_order','scope_identity_only','oauth_state_binding')
-if ($aiSafety.profile -ne 'ai-safeguards-v1' -or $aiSafety.version -ne '0.17.0' -or $aiSafety.synthetic_only -ne $true -or $aiSafety.network_requests -ne 0 -or $aiSafety.live_account_tested -ne $false -or $aiSafety.legal_accuracy_evaluated -ne $false) { throw 'Local AI safeguards misrepresent their scope.' }
+if ($aiSafety.profile -ne 'ai-safeguards-v1' -or $aiSafety.version -ne '0.16.2' -or $aiSafety.synthetic_only -ne $true -or $aiSafety.network_requests -ne 0 -or $aiSafety.live_account_tested -ne $false -or $aiSafety.legal_accuracy_evaluated -ne $false) { throw 'Local AI safeguards misrepresent their scope.' }
 if ($aiSafety.checks.Count -ne 24 -or (($aiSafety.checks | ForEach-Object { $_.id }) -join ',') -ne ($expectedAiSafetyIds -join ',') -or @($aiSafety.checks | Where-Object { $_.passed -ne $true }).Count -gt 0) { throw 'Incomplete local AI safeguard evidence.' }
 $aiSafetyHash = (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash
 if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -eq 0 -or (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash -ne $aiSafetyHash) { throw 'Local AI diagnostic did not preserve an existing report.' }
@@ -675,8 +650,6 @@ $result = [ordered]@{
     uninstalled = $true; private_fixture_preserved = $true; catalog_preserved = $true; original_preserved = $true
     installed_reader_passed = $true; private_schema_upgrade_passed = $true; current_version_upgrade_passed = $true
     private_schema = 7; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
-    installed_reader_isolation_passed = $true; reader_isolation = $readerIsolation
-    reader_standard_user_passed = $true; reader_standard_user = $standardUserReader
     installed_private_root_junction_refused = $true
     installed_ai_safeguards_passed = $true; ai_safeguards = $aiSafety; synthetic_ai_fixture_count = 3
     installed_ai_isolation_passed = $true; installed_ai_preview_passed = $true; ai_isolation = $aiIsolation; ai_live_account_tested = $false

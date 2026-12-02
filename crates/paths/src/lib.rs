@@ -1,11 +1,7 @@
 //! Workspace location and owner-only directory permissions. No database/content reads.
 
 mod permissions;
-#[cfg(windows)]
-mod pipe;
 pub use permissions::secure_directory;
-#[cfg(windows)]
-pub use pipe::{pipe_parent_identity_denied, private_pipe};
 
 use directories::BaseDirs;
 use std::path::{Path, PathBuf};

@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ai"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "base64",
  "complyph-paths",
@@ -711,7 +711,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ai-network"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "complyph-ai",
  "complyph-paths",
@@ -727,7 +727,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-checks"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "complyph-extract",
  "complyph-library",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-core"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "complyph-ai",
  "complyph-checks",
@@ -758,7 +758,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-desktop"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "chrono",
  "complyph-ai",
@@ -766,7 +766,7 @@ dependencies = [
  "complyph-core",
  "complyph-extract",
  "complyph-library",
- "complyph-reader",
+ "complyph-ocr",
  "complyph-reports",
  "eframe",
  "egui-file-dialog",
@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-extract"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "lopdf",
  "pdf-extract",
@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-library"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "chrono",
  "complyph-paths",
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ocr"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "complyph-extract",
  "libloading",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-paths"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "directories",
  "tempfile",
@@ -829,24 +829,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "complyph-reader"
-version = "0.17.0"
-dependencies = [
- "complyph-extract",
- "complyph-ocr",
- "complyph-paths",
- "libc",
- "libloading",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "complyph-reports"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "chrono",
  "complyph-checks",
@@ -862,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-updater"
-version = "0.17.0"
+version = "0.16.2"
 dependencies = [
  "complyph-library",
  "complyph-paths",
