@@ -1,0 +1,381 @@
+{
+  "profile": "complyph-native-inventory-1",
+  "scope": "Windows x64 OCR runtime; conservatively includes PDFium licensed/vendored components associated with the pinned producer source metadata.",
+  "vcpkg_commit": "74f5ea45ca78988784b810ad9bbb148ea7ff76d8",
+  "tesseract_source_sha512": "550ec98393e213b49e530e5f3c5f0153c85eeb2bc885d1453320e13aecd37eec2b9260bb411bc78b76592c9ca8c39c35f765bebe04336bc5d1e3eb4b3fc258bb",
+  "pdfium": {
+    "build": "8165",
+    "source_commit": "1f02bc7d908ab301fa2a2babd87226a19311ff38",
+    "producer_commit": "83c18af693945b735503665259b728ba7d409fd0",
+    "windows_archive_sha256": "ca7338ae7779b8b1b82f4580305c4d762d214f8df1d54b47647fe3cc75989ded",
+    "linux_archive_sha256": "ba7865e16c0271daab75256790be06c26272190afe6e2a70eae0bb39bb99089c",
+    "javascript": false,
+    "xfa": false
+  },
+  "model_sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+  "vcpkg_runtime_versions": {
+    "tesseract": "5.5.5",
+    "leptonica": "1.87.0",
+    "zlib": "1.4",
+    "libpng": "1.6.59",
+    "tiff": "4.7.2",
+    "libwebp": "1.6.0",
+    "giflib": "6.1.3",
+    "openjpeg": "2.5.4",
+    "liblzma": "5.8.4",
+    "libjpeg-turbo": "3.2.1"
+  },
+  "runtime_dlls": [
+    "gif.dll",
+    "leptonica-1.87.0.dll",
+    "liblzma.dll",
+    "libpng16.dll",
+    "libsharpyuv.dll",
+    "libwebp.dll",
+    "libwebpdecoder.dll",
+    "libwebpdemux.dll",
+    "libwebpmux.dll",
+    "libz.dll",
+    "openjp2.dll",
+    "pdfium.dll",
+    "tesseract.dll",
+    "tiff.dll"
+  ],
+  "components": [
+    {
+      "id": "ocr-tesseract",
+      "name": "tesseract",
+      "version": "5.5.5",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:tesseract_project:tesseract:5.5.5:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "tesseract-ocr/tesseract",
+      "upstream_commit": "4292f6890aa86ef64eba32090358f40f69dd6d28",
+      "metadata_url": "https://github.com/tesseract-ocr/tesseract/blob/4292f6890aa86ef64eba32090358f40f69dd6d28/CMakeLists.txt"
+    },
+    {
+      "id": "ocr-leptonica",
+      "name": "leptonica",
+      "version": "1.87.0",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:leptonica:leptonica:1.87.0:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "DanBloomberg/leptonica",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/leptonica/portfile.cmake"
+    },
+    {
+      "id": "ocr-zlib",
+      "name": "zlib",
+      "version": "1.4",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:zlib:zlib:1.4:*:*:*:*:*:*:*",
+        "cpe:2.3:a:gnu:zlib:1.4:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "madler/zlib",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/zlib/portfile.cmake"
+    },
+    {
+      "id": "ocr-libpng",
+      "name": "libpng",
+      "version": "1.6.59",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:libpng:libpng:1.6.59:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "pnggroup/libpng",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/libpng/portfile.cmake"
+    },
+    {
+      "id": "ocr-tiff",
+      "name": "tiff",
+      "version": "4.7.2",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:libtiff:libtiff:4.7.2:*:*:*:*:*:*:*"
+      ],
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/tiff/portfile.cmake"
+    },
+    {
+      "id": "ocr-libwebp",
+      "name": "libwebp",
+      "version": "1.6.0",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:webmproject:libwebp:1.6.0:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "webmproject/libwebp",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/libwebp/portfile.cmake"
+    },
+    {
+      "id": "ocr-giflib",
+      "name": "giflib",
+      "version": "6.1.3",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:giflib_project:giflib:6.1.3:*:*:*:*:*:*:*"
+      ],
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/giflib/portfile.cmake"
+    },
+    {
+      "id": "ocr-openjpeg",
+      "name": "openjpeg",
+      "version": "2.5.4",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:uclouvain:openjpeg:2.5.4:*:*:*:*:*:*:*",
+        "cpe:2.3:a:openjpeg:openjpeg:2.5.4:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "uclouvain/openjpeg",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/openjpeg/portfile.cmake"
+    },
+    {
+      "id": "ocr-liblzma",
+      "name": "liblzma",
+      "version": "5.8.4",
+      "group": "ocr",
+      "linkage": "dynamic",
+      "cpes": [
+        "cpe:2.3:a:tukaani:xz:5.8.4:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "tukaani-project/xz",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/liblzma/portfile.cmake"
+    },
+    {
+      "id": "ocr-libjpeg-turbo",
+      "name": "libjpeg-turbo",
+      "version": "3.2.1",
+      "group": "ocr",
+      "linkage": "static",
+      "cpes": [
+        "cpe:2.3:a:libjpeg-turbo:libjpeg-turbo:3.2.1:*:*:*:*:*:*:*",
+        "cpe:2.3:a:d.r.commander:libjpeg-turbo:3.2.1:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "libjpeg-turbo/libjpeg-turbo",
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/libjpeg-turbo/portfile.cmake"
+    },
+    {
+      "id": "pdfium",
+      "name": "pdfium",
+      "version": "160.0.8165.0",
+      "group": "pdfium",
+      "linkage": "dynamic",
+      "cpes": [],
+      "upstream_commit": "1f02bc7d908ab301fa2a2babd87226a19311ff38",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/DEPS",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage."
+    },
+    {
+      "id": "pdfium-openjpeg",
+      "name": "openjpeg",
+      "version": "2.5.4",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:uclouvain:openjpeg:2.5.4:*:*:*:*:*:*:*",
+        "cpe:2.3:a:openjpeg:openjpeg:2.5.4:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "uclouvain/openjpeg",
+      "upstream_commit": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/README.pdfium"
+    },
+    {
+      "id": "pdfium-lcms",
+      "name": "lcms",
+      "version": "2.19.1",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:littlecms:little_cms_color_engine:2.19.1:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "mm2/Little-CMS",
+      "upstream_commit": "21c582a594fe5279f90c0b93437c398f93bf62b0",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/lcms/README.pdfium"
+    },
+    {
+      "id": "pdfium-freetype",
+      "name": "freetype",
+      "version": "2.14.3",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:freetype:freetype:2.14.3:*:*:*:*:*:*:*"
+      ],
+      "upstream_commit": "25167984d2435930f9178e8d9d2ca3bdfa71a4e7",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/freetype/README.pdfium",
+      "chromium_commit": "25167984d2435930f9178e8d9d2ca3bdfa71a4e7"
+    },
+    {
+      "id": "pdfium-harfbuzz",
+      "name": "harfbuzz",
+      "version": "14.5.0",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:harfbuzz_project:harfbuzz:14.5.0:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "harfbuzz/harfbuzz",
+      "upstream_commit": "ff36703b95013ec1d437e6038e1aa7c881275f4e",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/harfbuzz/README.pdfium",
+      "chromium_commit": "ff36703b95013ec1d437e6038e1aa7c881275f4e"
+    },
+    {
+      "id": "pdfium-highway",
+      "name": "highway",
+      "version": "git:00fe003dac355b979f36157f9407c7c46448958e",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "github_repository": "google/highway",
+      "upstream_commit": "00fe003dac355b979f36157f9407c7c46448958e",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/highway/README.pdfium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage.",
+      "chromium_commit": "2607d3b5b0113992fe84d3848859eae13b3b52c1"
+    },
+    {
+      "id": "pdfium-fast-float",
+      "name": "fast_float",
+      "version": "8.3.0",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "github_repository": "fastfloat/fast_float",
+      "upstream_commit": "b0ab987b3dfdde13fa1915f65ef2a5c068d9208c",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/fast_float/README.pdfium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage.",
+      "chromium_commit": "42f254836ee416ffcf2f4e6576260003ac33d48c"
+    },
+    {
+      "id": "pdfium-dragonbox",
+      "name": "dragonbox",
+      "version": "1.1.3",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "github_repository": "jk-jeon/dragonbox",
+      "upstream_commit": "6c7c925b571d54486b9ffae8d9d18a822801cbda",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/dragonbox/README.pdfium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage.",
+      "chromium_commit": "beeeef91cf6fef89a4d4ba5e95d47ca64ccb3a44"
+    },
+    {
+      "id": "pdfium-agg",
+      "name": "agg",
+      "version": "2.3",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/agg23/README.pdfium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage."
+    },
+    {
+      "id": "pdfium-llvm-libc",
+      "name": "llvm-libc",
+      "version": "git:d8f2045008e230f3c5f50095d918c11f1997e477",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "upstream_commit": "d8f2045008e230f3c5f50095d918c11f1997e477",
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/llvm-libc/README.pdfium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage."
+    },
+    {
+      "id": "pdfium-abseil",
+      "name": "abseil",
+      "version": "git:cf015c9b764fae69f2140ff2504cb9a4e3de06fc",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "github_repository": "abseil/abseil-cpp",
+      "upstream_commit": "cf015c9b764fae69f2140ff2504cb9a4e3de06fc",
+      "metadata_url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/56722f9eb6f40fb1a140caffd36e8f1f61b57aaf/README.chromium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage.",
+      "chromium_commit": "56722f9eb6f40fb1a140caffd36e8f1f61b57aaf"
+    },
+    {
+      "id": "pdfium-icu",
+      "name": "icu",
+      "version": "78.2",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:icu-project:international_components_for_unicode:78.2:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "unicode-org/icu",
+      "metadata_url": "https://chromium.googlesource.com/chromium/deps/icu/+/a0ea93436c528ca316a6e698e483e258839101a5/README.chromium",
+      "chromium_commit": "a0ea93436c528ca316a6e698e483e258839101a5"
+    },
+    {
+      "id": "pdfium-libjpeg-turbo",
+      "name": "libjpeg-turbo",
+      "version": "3.1.0",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:libjpeg-turbo:libjpeg-turbo:3.1.0:*:*:*:*:*:*:*",
+        "cpe:2.3:a:d.r.commander:libjpeg-turbo:3.1.0:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "libjpeg-turbo/libjpeg-turbo",
+      "upstream_commit": "20ade4dea9589515a69793e447a6c6220b464535",
+      "metadata_url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo/+/640f254ad0fa03f6b1f29f89b7dd9366f2f6e533/README.chromium",
+      "chromium_commit": "640f254ad0fa03f6b1f29f89b7dd9366f2f6e533"
+    },
+    {
+      "id": "pdfium-libpng",
+      "name": "libpng",
+      "version": "1.6.58",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:libpng:libpng:1.6.58:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "pnggroup/libpng",
+      "metadata_url": "https://chromium.googlesource.com/chromium/src/third_party/libpng/+/0179a807421cf96731cdfa10008bba04fda243c1/README.chromium",
+      "chromium_commit": "0179a807421cf96731cdfa10008bba04fda243c1"
+    },
+    {
+      "id": "pdfium-simdutf",
+      "name": "simdutf",
+      "version": "7.7.0",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [],
+      "github_repository": "simdutf/simdutf",
+      "metadata_url": "https://chromium.googlesource.com/chromium/src/third_party/simdutf/+/f7356eed293f8208c40b3c1b344a50bd70971983/README.chromium",
+      "coverage_note": "No reviewed CPE identity; commit queries where available do not provide complete advisory coverage.",
+      "chromium_commit": "f7356eed293f8208c40b3c1b344a50bd70971983"
+    },
+    {
+      "id": "pdfium-zlib",
+      "name": "zlib",
+      "version": "1.3.2",
+      "group": "pdfium",
+      "linkage": "static within pdfium.dll",
+      "cpes": [
+        "cpe:2.3:a:zlib:zlib:1.3.2:*:*:*:*:*:*:*",
+        "cpe:2.3:a:gnu:zlib:1.3.2:*:*:*:*:*:*:*"
+      ],
+      "github_repository": "madler/zlib",
+      "upstream_commit": "09a1572aa624e5ddb6c075dc013880de70b1b9b9",
+      "metadata_url": "https://chromium.googlesource.com/chromium/src/third_party/zlib/+/9f9f52c60a14e8e772fb561029ae0a121fef7609/README.chromium",
+      "chromium_commit": "9f9f52c60a14e8e772fb561029ae0a121fef7609"
+    }
+  ],
+  "coverage_limits": [
+    "Inventory is based on pinned vcpkg ports and PDFium producer/source metadata, not a reproducible attestation of the prebuilt PDFium binary.",
+    "Unknown or unpublished vulnerabilities cannot be ruled out. CPE version matches may require patch-level review for Chromium forks.",
+    "Components without a reviewed CPE have narrower commit/upstream-advisory coverage; an empty query is not proof of safety.",
+    "Linux system Leptonica and its codecs are maintained by the Linux distributor and are outside this Windows release inventory.",
+    "Host build tools, Windows system DLLs and the Rust dependency graph are not covered by this native inventory."
+  ]
+}

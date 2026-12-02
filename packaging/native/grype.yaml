@@ -1,0 +1,15 @@
+# Build-time public dependency assessment only. The desktop never runs Grype.
+check-for-app-update: false
+add-cpes-if-none: false
+only-fixed: false
+only-notfixed: false
+ignore: []
+exclude: []
+vex-documents: []
+match:
+  stock:
+    using-cpes: true
+db:
+  auto-update: false
+  validate-age: true
+  max-allowed-built-age: 120h
