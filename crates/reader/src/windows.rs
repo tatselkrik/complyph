@@ -394,30 +394,10 @@ fn resume(child: &Spawned) -> Result<(), String> {
     Ok(())
 }
 fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
-    // Temporary debug-only, pre-input compatibility probe. The worker still
-    // requires zero capabilities and therefore refuses all document frames.
-    #[cfg(debug_assertions)]
-    let registry = if launch.container.is_some()
-        && std::env::var("COMPLYPH_READER_REGISTRY_PROBE").as_deref() == Ok("1")
-    {
-        Some(registry_probe_sid()?)
-    } else {
-        None
-    };
-    #[cfg(not(debug_assertions))]
-    let registry: Option<Local> = None;
-    let mut registry_attribute = SID_AND_ATTRIBUTES {
-        Sid: registry.as_ref().map_or(std::ptr::null_mut(), |s| s.0),
-        Attributes: 4, // SE_GROUP_ENABLED
-    };
     let mut capabilities = SECURITY_CAPABILITIES {
         AppContainerSid: launch.container.unwrap_or(std::ptr::null_mut()),
-        Capabilities: if registry.is_some() {
-            &mut registry_attribute
-        } else {
-            std::ptr::null_mut()
-        },
-        CapabilityCount: if registry.is_some() { 1 } else { 0 },
+        Capabilities: std::ptr::null_mut(),
+        CapabilityCount: 0,
         Reserved: 0,
     };
     let mut opt_out = 1u32;
@@ -522,10 +502,6 @@ fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
             text.push(value);
             environment.extend(wide(text));
         }
-    }
-    #[cfg(debug_assertions)]
-    if std::env::var("COMPLYPH_READER_REGISTRY_PROBE").as_deref() == Ok("1") {
-        environment.extend(wide("COMPLYPH_READER_REGISTRY_PROBE=1"));
     }
     environment.push(0);
     let job = job(launch.ocr, if launch.container.is_some() { 1 } else { 2 })?;
@@ -792,31 +768,4 @@ pub fn all_packages_grant_denied(private_canary: &Path) -> bool {
 
 pub fn private_desktop_verified(expected: Option<&crate::protocol::WindowsDesktop>) -> bool {
     desktop::verified(expected)
-}
-
-#[cfg(debug_assertions)]
-fn registry_probe_sid() -> Result<Local, String> {
-    let (mut groups, mut capabilities) = (std::ptr::null_mut(), std::ptr::null_mut());
-    let (mut group_count, mut count) = (0, 0);
-    if unsafe {
-        DeriveCapabilitySidsFromName(
-            wide("registryRead").as_ptr(),
-            &mut groups,
-            &mut group_count,
-            &mut capabilities,
-            &mut count,
-        )
-    } == 0
-    {
-        return Err(error("derive the pre-input registry diagnostic capability"));
-    }
-    let _groups = Local(groups.cast());
-    let _capabilities = Local(capabilities.cast());
-    if group_count != 1 || count != 1 || groups.is_null() || capabilities.is_null() {
-        return Err("Unexpected registry diagnostic SID count.".into());
-    }
-    unsafe {
-        LocalFree(*groups);
-    }
-    Ok(Local(unsafe { *capabilities }))
 }

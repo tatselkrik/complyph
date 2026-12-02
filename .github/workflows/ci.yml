@@ -145,10 +145,7 @@ jobs:
           cargo test -p complyph-reader --test isolation canaries_are_denied --locked
           $readerResult = $LASTEXITCODE
           if ($readerResult -ne 0) {
-            Write-Output 'Pre-input diagnostic: registryRead capability only; the worker still requires zero capabilities and cannot accept a document.'
-            $env:COMPLYPH_READER_REGISTRY_PROBE = '1'
-            cargo test -p complyph-reader --test isolation canaries_are_denied --locked
-            Remove-Item Env:COMPLYPH_READER_REGISTRY_PROBE
+            try { ./scripts/trace-reader-startup.ps1 } catch { Write-Output $_.Exception.Message }
           }
           foreach ($log in $lpacLogs) {
             Get-WinEvent -FilterHashtable @{ LogName=$log.LogName; StartTime=$readerStart } -MaxEvents 100 -ErrorAction SilentlyContinue | ForEach-Object {

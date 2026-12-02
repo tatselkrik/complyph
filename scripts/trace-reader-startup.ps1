@@ -1,0 +1,39 @@
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Disposable Windows CI only.' }
+$traceRoot = Join-Path $env:RUNNER_TEMP 'complyph-reader-loader-trace'
+New-Item -ItemType Directory -Force $traceRoot | Out-Null
+$archive = Join-Path $traceRoot 'ProcessMonitor.zip'
+Invoke-WebRequest 'https://download.sysinternals.com/files/ProcessMonitor.zip' -OutFile $archive
+Expand-Archive -LiteralPath $archive -DestinationPath $traceRoot
+$monitor = Join-Path $traceRoot 'Procmon64.exe'
+$signature = Get-AuthenticodeSignature -LiteralPath $monitor
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') { throw 'Microsoft Process Monitor signature verification failed.' }
+Write-Output ('Microsoft Process Monitor SHA256: ' + (Get-FileHash -LiteralPath $monitor -Algorithm SHA256).Hash)
+cargo build -p complyph-reader --locked
+if ($LASTEXITCODE -ne 0) { throw 'Reader preparation failed.' }
+$pml = Join-Path $traceRoot 'startup.pml'
+$csv = Join-Path $traceRoot 'startup.csv'
+$process = Start-Process -FilePath $monitor -ArgumentList '/AcceptEula','/Quiet','/Minimized','/BackingFile',$pml -PassThru
+try {
+    Start-Sleep -Seconds 2
+    cargo test -p complyph-reader --test isolation canaries_are_denied --locked
+    $readerResult = $LASTEXITCODE
+} finally {
+    & $monitor '/Terminate'
+    $process.WaitForExit(15000) | Out-Null
+}
+& $monitor '/AcceptEula' '/Quiet' '/OpenLog' $pml '/SaveAs' $csv
+if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $csv)) { throw 'Startup trace conversion failed.' }
+try {
+    # Only this synthetic helper's operation/path/result metadata. No value data,
+    # command lines, unrelated processes or raw capture are printed or uploaded.
+    $events = @(Import-Csv -LiteralPath $csv | Where-Object { $_.'Process Name' -eq 'complyph-reader.exe' })
+    $events | Group-Object 'PID' | ForEach-Object {
+        Write-Output ('Synthetic reader process: ' + $_.Name)
+        $_.Group | Where-Object { $_.Result -match 'ACCESS DENIED|PRIVILEGE|BAD' } | Select-Object -Last 70 | ForEach-Object { Write-Output (($_ | Select-Object 'PID','Operation','Path','Result') | ConvertTo-Json -Compress) }
+        $_.Group | Select-Object -Last 50 | ForEach-Object { Write-Output (($_ | Select-Object 'PID','Operation','Path','Result') | ConvertTo-Json -Compress) }
+    }
+} finally {
+    Remove-Item -LiteralPath $csv,$pml -Force
+}
+if ($readerResult -ne 0) { throw 'The original confined startup gate remains failed.' }
