@@ -20,10 +20,11 @@ jobs:
   publish:
     name: Verify and publish Windows packages
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       VERIFIED_RUN_ID: ${{ inputs.run_id }}
+      GRYPE_DB_CACHE_DIR: /tmp/complyph-publication-native-db
     steps:
       - name: Verify the source build
         id: verified
@@ -59,6 +60,12 @@ jobs:
       - name: Recheck current dependency advisories
         shell: bash
         run: python3 scripts/audit-dependencies.py --output publication-advisories.json
+      - name: Recheck current native advisories
+        shell: bash
+        run: |
+          bash scripts/prepare-native-audit.sh "$RUNNER_TEMP/complyph-native-tools"
+          python3 scripts/audit-native.py --grype "$RUNNER_TEMP/complyph-native-tools/grype" --output-directory publication-native
+          python3 scripts/verify_native_report.py --directory publication-native
       - name: Download Windows packages
         shell: bash
         run: |
@@ -298,7 +305,7 @@ jobs:
               assert len(ocr) == 1
               prefix = ocr[0].removesuffix('runtime-manifest.json')
               runtime = json.loads(package.read(ocr[0]).decode('utf-8-sig'))
-              assert runtime['network_features'] is False and runtime['tesseract'] == '5.5.4'
+              assert runtime['network_features'] is False and runtime['tesseract'] == '5.5.5'
               assert runtime['dll_manifest_resources'] is False
               assert runtime['model_sha256'] == '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'
               for item in runtime['files']:
@@ -306,9 +313,11 @@ jobs:
                   assert hashlib.sha256(package.read(prefix + item['name'])).hexdigest() == item['sha256']
               import sys
               sys.path.insert(0, 'scripts')
-              from verify_ocr_runtime import verify
-              verify({item['name']: package.read(prefix + item['name']) for item in runtime['files']})
-              for basename, source in (('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
+              from verify_ocr_runtime import verify, verify_manifest
+              native_files = {item['name']: package.read(prefix + item['name']) for item in runtime['files']}
+              verify(native_files)
+              verify_manifest(runtime, native_files, Path('packaging/native/inventory.json').read_bytes())
+              for basename, source in (('Native-security.md','docs/NATIVE_SECURITY.md'),('Native-inventory.json','packaging/native/inventory.json'),('Native-reviews.json','packaging/native/reviews.json'),('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
                   matches = [name for name in package.namelist() if name.endswith('/' + basename)]
                   assert len(matches) == 1 and package.read(matches[0]) == Path(source).read_bytes()
               for sample in [path.name for path in Path('examples').iterdir() if path.is_file()]:
@@ -330,6 +339,24 @@ jobs:
               assert security['profile'] == 'dependency-advisories-v1' and not security['vulnerabilities']
               assert security['lock_sha256'] == manifest['dependency_audit_lock_sha256']
               assert len(security['maintenance_warnings']) == manifest['dependency_maintenance_warnings']
+              def native_member(basename):
+                  matches = [name for name in package.namelist() if name.endswith('/' + basename)]
+                  assert len(matches) == 1
+                  return package.read(matches[0])
+              from verify_native_report import verify as verify_native
+              native_bytes = native_member('Native-audit.json')
+              native_sbom = native_member('Native-components.spdx.json')
+              native = verify_native(native_bytes, native_sbom, Path('packaging/native/inventory.json').read_bytes(), Path('packaging/native/reviews.json').read_bytes())
+              assert manifest['native_advisory_gate'] is check['installed_native_assessment_passed'] is True
+              assert manifest['native_audit_profile'] == native['profile'] == 'complyph-native-audit-1'
+              assert manifest['native_components'] == native['components'] == 26
+              assert manifest['native_inventory_sha256'] == native['inventory_sha256']
+              assert manifest['native_sbom_sha256'] == native['sbom_sha256']
+              assert manifest['native_reviews_sha256'] == native['reviews_sha256']
+              assert manifest['native_audit_sha256'] == hashlib.sha256(native_bytes).hexdigest()
+              assert manifest['native_unresolved_matches'] == len(native['vulnerabilities']) == 0
+              assert manifest['native_reviewed_matches'] == len(native['reviewed_matches'])
+              assert manifest['native_tesseract_version'] == check['native_tesseract_version'] == '5.5.5'
               ai_helper = [name for name in package.namelist() if name.endswith('/complyph-ai-network.exe')]
               assert len(ai_helper) == 1 and package.read(ai_helper[0])[:2] == b'MZ'
           report = root / 'windows-install-check.json'

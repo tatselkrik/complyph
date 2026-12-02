@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-ComplyPH 0.17.0 is a native Rust desktop application using egui/eframe. It combines the private PDF/DOCX text reader and workspace with 19 preserved references with explicit provenance across seven compliance domains. Twenty focused numeric comparisons across seven domains, saved reports, separate reviewer tracking and offline PDF exports are implemented. Local PDF/DOCX legal-source import is implemented. Reviewed source metadata/identity, comparison/adoption/restoration, rule revalidation and approved-page publication inventories are implemented. Online checks use Windows AppContainer or supported Linux Landlock/seccomp isolation. Bounded local PDF OCR and optional local folder intake are implemented.
+ComplyPH 0.17.1 is a native Rust desktop application using egui/eframe. It combines the private PDF/DOCX text reader and workspace with 19 preserved references with explicit provenance across seven compliance domains. Twenty focused numeric comparisons across seven domains, saved reports, separate reviewer tracking and offline PDF exports are implemented. Local PDF/DOCX legal-source import is implemented. Reviewed source metadata/identity, comparison/adoption/restoration, rule revalidation and approved-page publication inventories are implemented. Online checks use Windows AppContainer or supported Linux Landlock/seccomp isolation. Bounded local PDF OCR and optional local folder intake are implemented.
 
 | Component | Responsibility | Private-data dependency |
 | --- | --- | --- |

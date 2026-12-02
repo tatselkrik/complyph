@@ -1,0 +1,26 @@
+From c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd Mon Sep 17 00:00:00 2001
+From: danblooomberg <dan.bloomberg@gmail.com>
+Date: Fri, 20 Nov 2026 01:11:12 -0800
+Subject: [PATCH] Heap buffer ovfl in l_byteaInitFromStream: CWE-787
+
+* Found and patch provided by the Deus Rex research team, Cyrex
+* email: research@deusrex.ai
+---
+ src/bytearray.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/bytearray.c b/src/bytearray.c
+index 383e814d0..c08aa1f98 100644
+--- a/src/bytearray.c
++++ b/src/bytearray.c
+@@ -187,6 +187,10 @@ L_BYTEA  *ba;
+ 
+     if ((data = l_binaryReadStream(fp, &nbytes)) == NULL)
+         return (L_BYTEA *)ERROR_PTR("data not read", __func__, NULL);
++    if (nbytes > MaxArraySize) {
++        LEPT_FREE(data);
++        return (L_BYTEA *)ERROR_PTR("stream too large", __func__, NULL);
++    }
+     if ((ba = l_byteaCreate(nbytes)) == NULL) {
+         LEPT_FREE(data);
+         return (L_BYTEA *)ERROR_PTR("ba not made", __func__, NULL);

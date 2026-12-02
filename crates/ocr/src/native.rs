@@ -177,6 +177,12 @@ impl Runtime {
             resolution: symbol!(tess_library, "TessBaseAPISetSourceResolution"),
             segmentation: symbol!(tess_library, "TessBaseAPISetPageSegMode"),
         };
+        // Reject a partial upgrade or an older development runtime before any
+        // document is admitted. Cached historical text remains readable.
+        let version = unsafe { (tess.version)() };
+        if version.is_null() || unsafe { CStr::from_ptr(version) }.to_bytes() != b"5.5.5" {
+            return Err("The local OCR runtime requires pinned Tesseract 5.5.5. Repair or update the app before reading scans.".into());
+        }
         // SAFETY: bindings match fixed C APIs; the model remains caller-owned.
         let recognition = unsafe {
             (pdf.init)();

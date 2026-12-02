@@ -1,0 +1,67 @@
+# Native dependency security
+
+ComplyPH 0.17.1 updates the bundled OCR engine to **Tesseract 5.5.5**, which
+fixes nine upstream advisories affecting 5.5.4. It also applies upstream fixes
+to the pinned Leptonica 1.87.0 and OpenJPEG 2.5.4 builds. New OCR work refuses
+an older Tesseract runtime before accepting document input. Historical extracted
+text and saved reviews remain readable.
+
+## What the assessment covers
+
+The Windows release has a source-associated inventory of **26 components**:
+Tesseract, Leptonica and its codecs, PDFium, and the components associated with
+PDFium's pinned source/producer metadata. This includes statically linked JPEG.
+Eighteen components have reviewed CPE identities; the remainder have narrower
+source-commit or upstream-advisory coverage. The inventory records those limits.
+
+Build and publication checks use hash-pinned Grype 0.122.1 with a fresh advisory
+database, published upstream GitHub advisories, and OSV source-commit queries.
+A synthetic, vulnerable zlib 1.2.11 control must detect CVE-2022-37434. Scanner
+errors, stale reports, missing feeds and unreviewed matches block publication.
+This tooling reads public dependency metadata and never opens private document
+workspaces. It does not run in the desktop or add app network requests.
+
+## Fixes and reviewed version matches
+
+| Component / notice | Disposition for this Windows x64 release |
+| --- | --- |
+| Tesseract: nine advisories for 5.5.4 | Upgrade to upstream 5.5.5. Legacy OCR, curl/archive, graphics and OpenMP are disabled. |
+| Leptonica CVE-2026-137063 | Apply upstream `c493a776…`: check stream size before creating/copying the byte array. |
+| OpenJPEG CVE-2026-6192 and OSV-2025-219 | Apply upstream `839936aa…` and `91d08b11…` to the separate codec. The pinned PDFium copy already contains equivalent patches 0050 and 0047. |
+| HarfBuzz CVE-2026-113679 / CVE-2026-113680 | Experimental WebAssembly shaper requires `HAVE_WASM`, which the pinned PDFium build does not enable. |
+| HarfBuzz GHSA-r62p-jr5f-3mjm | Reported path is layout-table font subsetting/instancing. PDFium defines `HB_NO_SUBSET_LAYOUT`; ComplyPH exposes rendering, with no font-subsetting or generated-font output. |
+| simdutf GHSA-2hcf-vh97-g9vq | Affects LoongArch64 LASX, outside the x64 release architecture. |
+| zlib CVE-2026-85091 in PDFium's base | Affected gzip-file writer is outside the enabled memory-only rendering API. The unused base writer remains affected; this is a call-surface assessment, not a patch claim. |
+| GHSA-g857-hhfv-j68w | Concerns the Ruby zlib gem, which is absent. Generic version/CPE matching confuses it with the C zlib library. |
+
+The report retains every reviewed match and its reason. Reviews bind exact
+advisory metadata, the inventory, native-call source and build policy. The
+current reviews expire on **2027-01-01**; dependency, advisory or relevant code
+changes require revalidation. There are no blanket severity or “only fixed”
+filters. Windows target package versions, port revisions, patch hashes, runtime
+file hashes, x64 imports and absent DLL activation manifests are verified.
+
+## Packaged evidence and limits
+
+The installer and portable ZIP include `Native-audit.json`,
+`Native-components.spdx.json`, `Native-inventory.json`, `Native-reviews.json`
+and this guide. The release manifest binds their hashes to the tested source.
+Both packaging and publication require a report checked within 24 hours and a
+database built within five days. Publication repeats the public advisory scan.
+
+PDFium remains build **8165**, with JavaScript and XFA disabled; the English
+model hash and OCR limits are unchanged. Native libraries stay inside the
+[document sandbox](DOCUMENT_SANDBOX.md). No library is downloaded at app runtime.
+
+This is a project source/feature assessment, not an independent penetration
+test or a guarantee against unpublished vulnerabilities. The prebuilt PDFium
+archive is hash-pinned and associated with producer/source metadata; it is not
+a reproducible-build attestation. Commit queries do not account automatically
+for downstream patches. Linux uses the same pinned Tesseract source but relies
+on distribution-maintained Leptonica/codecs, outside this Windows inventory.
+Rust advisories are checked separately. Broader fuzzing, dependency maintenance
+and remaining filesystem-race checks remain further work.
+
+See [the inventory and upstream sources](../packaging/native/README.md),
+[Tesseract 5.5.5](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5),
+and the exact evidence links in `Native-reviews.json`.

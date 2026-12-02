@@ -36,7 +36,7 @@ The workspace stays at `C:\ProgramData\ComplyPH` on Windows with its existing ow
 
 The native Rust app supervises a separate local worker. The worker receives document bytes through a pipe and uses fixed C-API calls into bundled PDFium/Tesseract libraries, with memory/CPU/time limits and cancellation. PDFium renders from memory with V8/XFA disabled. Tesseract receives memory bitmaps and the hash-pinned English model; its Windows build disables curl/URL input and archive downloads. No document path, URL, external relationship, macro or script is passed to those APIs. Temporary page images are not written to disk. OCR resource limits are not a full OS filesystem sandbox.
 
-Runtime components are PDFium build 8165, Tesseract 5.5.4 on Windows and hash-pinned `tessdata_fast` English data (SHA-256 `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2`). The runtime manifest and bundled `OCR/licenses` directory retain component hashes/notices. Application code remains Rust; these native OCR/rendering dependencies contain C/C++ and retain their own licences. Tesseract/data use Apache 2.0; PDFium and dependencies have their included terms.
+Runtime components are PDFium build 8165, Tesseract 5.5.5 and hash-pinned `tessdata_fast` English data (SHA-256 `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2`). The [native security assessment](NATIVE_SECURITY.md), runtime manifest and bundled `OCR/licenses` directory retain component hashes/notices. Application code remains Rust; these native OCR/rendering dependencies contain C/C++ and retain their own licences. Tesseract/data use Apache 2.0; PDFium and dependencies have their included terms.
 
 ## Build and verify
 

@@ -1,4 +1,4 @@
-ComplyPH 0.17.0 - Isolated document and OCR processing
+ComplyPH 0.17.1 - Patched native OCR and dependency assessment
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,

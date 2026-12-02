@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.0"><img src="https://img.shields.io/badge/version-0.17.0-142B49?style=flat-square" alt="Version 0.17.0"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.1"><img src="https://img.shields.io/badge/version-0.17.1-142B49?style=flat-square" alt="Version 0.17.1"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -57,9 +57,9 @@ Download the [latest Windows release](https://github.com/tatselkrik/complyph/rel
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.0/ComplyPH-Setup-0.17.0.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.0/ComplyPH-Windows-x64-0.17.0.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.0/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.1/ComplyPH-Setup-0.17.1.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.1/ComplyPH-Windows-x64-0.17.1.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.1/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -162,7 +162,7 @@ cargo build --workspace --locked
 cargo run --locked
 ```
 
-Prepare OCR dependencies for tests: on Windows run `scripts/prepare-ocr-windows.ps1`; on Linux install the system Tesseract 5 library and run `bash scripts/prepare-ocr-linux.sh`. Set `COMPLYPH_OCR_DIR` to the absolute `target/ocr-runtime` directory for debug builds/tests. Runtime resources are downloaded only during this explicit developer setup.
+Prepare OCR dependencies for tests: on Windows run `scripts/prepare-ocr-windows.ps1`; on Linux install CMake, Ninja, `pkg-config` and the Leptonica development package, then run `bash scripts/prepare-ocr-linux.sh`. Both build the pinned Tesseract 5.5.5 source. Set `COMPLYPH_OCR_DIR` to the absolute `target/ocr-runtime` directory for debug builds/tests. Runtime resources are downloaded only during this explicit developer setup.
 
 Run the project checks:
 
@@ -173,11 +173,22 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --release --locked
 ```
 
-The Windows interface is `target/release/complyph.exe`. Keep `complyph-reader.exe`, `complyph-updater.exe`, `complyph-ai-network.exe` and the OCR folder alongside it; build the complete workspace. Install the free NSIS 3 tools and Python 3.11+ to reproduce the Windows installer and app ZIP. Prepare OCR as above, then generate a new public dependency report before packaging:
+The Windows interface is `target/release/complyph.exe`. Keep `complyph-reader.exe`, `complyph-updater.exe`, `complyph-ai-network.exe` and the OCR folder alongside it; build the complete workspace. The full `ci.yml` workflow in a fork reproduces the installer and its installed Windows checks.
+
+For local packaging, install the free NSIS 3 tools and Python 3.11+, and prepare OCR as above. Copy `native-audit.json` and `native-components.spdx.json` from the successful `complyph-security` artifact for the exact checkout into `target/security`. The native report must be less than 24 hours old. It can also be generated on Linux with the explicit public-metadata scanner setup below; the database needs several GB of disk space:
+
+```sh
+export GRYPE_DB_CACHE_DIR="$PWD/target/native-advisory-db"
+bash scripts/prepare-native-audit.sh target/native-tools
+python3 scripts/audit-native.py --grype target/native-tools/grype --output-directory target/security
+```
+
+Then generate the matching Rust dependency report and package on Windows:
 
 ```powershell
 New-Item -ItemType Directory -Force target/security | Out-Null
 python scripts/audit-dependencies.py --output target/security/dependency-audit.json
+python scripts/verify_native_report.py --directory target/security
 .\scripts\package-windows.ps1
 ```
 
@@ -202,4 +213,4 @@ Application source is [MIT licensed](LICENSE). Fonts use SIL OFL; dependencies a
 
 ## Security
 
-See [security controls, advisory findings and reporting](SECURITY.md). CI checks the public dependency lockfile against current OSV/RustSec advisories, and publication repeats the check. The package includes its dated `Security-audit.json`; maintenance warnings and further parser hardening remain documented. Offline review does not run this scanner or send documents to it.
+See [security controls, advisory findings and reporting](SECURITY.md). CI and publication separately assess Rust dependencies and the [native OCR/rendering stack](docs/NATIVE_SECURITY.md). Packages include dated reports, a native SPDX inventory and visible match-review reasons. Maintenance warnings, narrower native coverage and further parser hardening remain documented. Offline review runs neither scanner and sends no documents to them.

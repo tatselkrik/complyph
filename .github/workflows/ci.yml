@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      native_only:
+        description: Check dependencies only (cannot publish a release)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +19,10 @@ jobs:
   security:
     name: Audit dependency advisories
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GRYPE_DB_CACHE_DIR: /tmp/complyph-native-db
     steps:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,16 +32,25 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/tests -p test_security_audit.py
           python3 -m unittest discover -s scripts/tests -p test_ocr_runtime.py
+          python3 -m unittest discover -s scripts/tests -p test_native_audit.py
           mkdir -p dist/security
           python3 scripts/audit-dependencies.py --output dist/security/dependency-audit.json
+      - name: Prepare hash-pinned native advisory scanner
+        run: bash scripts/prepare-native-audit.sh "$RUNNER_TEMP/complyph-native-tools"
+      - name: Assess native dependencies
+        run: |
+          python3 scripts/audit-native.py --grype "$RUNNER_TEMP/complyph-native-tools/grype" --output-directory dist/security
+          python3 scripts/verify_native_report.py --directory dist/security
       - name: Preserve advisory evidence
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: complyph-security
-          path: dist/security/dependency-audit.json
+          path: dist/security/*.json
           if-no-files-found: error
           retention-days: 14
   reader_linux:
+    if: ${{ !inputs.native_only }}
     name: Verify offline reader isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -50,7 +67,7 @@ jobs:
       - name: Prepare public OCR runtime
         run: |
           sudo apt-get update -qq
-          sudo apt-get install --yes --no-install-recommends libtesseract5
+          sudo apt-get install --yes --no-install-recommends cmake ninja-build pkg-config libleptonica-dev
           bash scripts/prepare-ocr-linux.sh
           echo "COMPLYPH_OCR_DIR=$GITHUB_WORKSPACE/target/ocr-runtime" >> "$GITHUB_ENV"
       - name: Test confined parsing, OCR and pre-input gates
@@ -73,6 +90,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   linux:
+    if: ${{ !inputs.native_only }}
     name: Verify Linux downloader isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -111,6 +129,7 @@ jobs:
       - name: Check Linux Rust warnings
         run: cargo clippy -p complyph-ai -p complyph-ai-network -p complyph-extract -p complyph-ocr -p complyph-library -p complyph-checks -p complyph-core -p complyph-reports -p complyph-updater --all-targets --locked -- -D warnings
   windows:
+    if: ${{ !inputs.native_only }}
     name: Test, build, and install
     needs: security
     runs-on: windows-latest
