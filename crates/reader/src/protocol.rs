@@ -34,6 +34,7 @@ pub struct Ready {
     pub ocr_prepared: bool,
     pub additional_landlock: bool,
     pub parent_impersonation_denied: bool,
+    pub lpac_all_packages_denied: bool,
 }
 impl Ready {
     pub fn valid(&self, ocr: bool) -> bool {
@@ -45,6 +46,7 @@ impl Ready {
                 } else {
                     "linux_seccomp_offline"
                 }
+            && self.lpac_all_packages_denied
             && self.parent_impersonation_denied
             && self.private_read_denied
             && self.private_write_denied

@@ -350,6 +350,16 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         udp_denied,
         child_process_denied,
         ocr_prepared: startup.settings.is_some(),
+        lpac_all_packages_denied: {
+            #[cfg(windows)]
+            {
+                windows::all_packages_grant_denied(&startup.canary)
+            }
+            #[cfg(not(windows))]
+            {
+                true
+            }
+        },
         parent_impersonation_denied: {
             #[cfg(windows)]
             {
@@ -374,7 +384,17 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
     if proof.valid(startup.settings.is_some()) {
         Ok(proof)
     } else {
-        Err("The reader could not verify its filesystem, network and process restrictions. No document was sent to a parser.".into())
+        Err(format!(
+            "The reader could not verify its protection checks (read={}, write={}, create={}, TCP={}, UDP={}, child={}, pipe={}, LPAC={}). No document was sent to a parser.",
+            proof.private_read_denied,
+            proof.private_write_denied,
+            proof.file_creation_denied,
+            proof.tcp_denied,
+            proof.udp_denied,
+            proof.child_process_denied,
+            proof.parent_impersonation_denied,
+            proof.lpac_all_packages_denied
+        ))
     }
 }
 
@@ -391,8 +411,8 @@ mod lifecycle_tests {
         let temp = tempfile::tempdir().unwrap();
         for (index,header) in [
             serde_json::json!({"type":"failed","message":"Synthetic refusal; no document expected."}),
-            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true}}),
-            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true}}),
+            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true}}),
+            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true}}),
         ].into_iter().enumerate(){
             let file=temp.path().join(format!("fake-helper-{index}"));let marker=temp.path().join(format!("received-{index}"));
             let script=format!("#!/usr/bin/python3\nimport sys,os,select,struct,json\nbootstrap=os.read(0,1)\nreceived=bootstrap+(os.read(0,65536) if select.select([0],[],[],0.2)[0] else b'')\nopen({},'wb').write(received)\nbody=json.dumps(json.loads({})).encode()\nsys.stdout.buffer.write(struct.pack('<I',len(body))+body)\nsys.stdout.buffer.flush()\n",serde_json::to_string(marker.to_str().unwrap()).unwrap(),serde_json::to_string(&header.to_string()).unwrap());

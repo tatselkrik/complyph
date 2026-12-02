@@ -95,9 +95,15 @@ fn owner_sid() -> Result<String, String> {
 fn grant_runtime(path: &Path, container: PSID) -> Result<(), String> {
     let user = owner_sid()?;
     let container = text_sid(container)?;
-    let sddl = wide(format!(
-        "O:{user}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{user})(A;OICI;GRGX;;;{container})"
-    ));
+    set_access_policy(
+        path,
+        &format!(
+            "O:{user}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{user})(A;OICI;GRGX;;;{container})"
+        ),
+    )
+}
+fn set_access_policy(path: &Path, policy: &str) -> Result<(), String> {
+    let sddl = wide(policy);
     let mut descriptor = std::ptr::null_mut();
     if unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -258,6 +264,19 @@ fn prepare_ocr(source_exe: &Path, runtime: &Path, sid: PSID) -> Result<(), Strin
 pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process, String> {
     let profile = profile()?;
     grant_runtime(runtime, profile.sid.0)?;
+    // This readable-by-AAP canary distinguishes LPAC from ordinary AppContainer.
+    // The protected DACL intentionally has no per-container or restricted-package grant.
+    let package_canary = runtime.join("all-packages-only.txt");
+    fs::write(
+        &package_canary,
+        b"SYNTHETIC ALL APPLICATION PACKAGES CONTROL",
+    )
+    .map_err(|_| "The LPAC control file could not be created.")?;
+    let user = owner_sid()?;
+    set_access_policy(
+        &package_canary,
+        &format!("O:{user}D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{user})(A;;GR;;;S-1-15-2-1)"),
+    )?;
     let executable = runtime.join("complyph-reader.exe");
     verified_copy(source, &executable)?;
     grant_runtime(&executable, profile.sid.0)?;
@@ -506,22 +525,24 @@ fn job(ocr: bool) -> Result<OwnedHandle, String> {
 
 pub fn require_isolation() -> Result<(), String> {
     let token = token()?;
-    for kind in [TokenIsAppContainer, TokenIsLessPrivilegedAppContainer] {
-        let mut value = 0u32;
-        let mut size = 0;
-        if unsafe {
-            GetTokenInformation(
-                token.as_raw_handle(),
-                kind,
-                (&mut value as *mut u32).cast(),
-                4,
-                &mut size,
-            )
-        } == 0
-            || value != 1
-        {
-            return Err("The document reader requires Windows LPAC before receiving input.".into());
-        }
+    // Class 46 is not a supported GetTokenInformation query on current Windows.
+    // Mandatory LPAC creation attributes plus the AAP-only access probe enforce LPAC.
+    let mut value = 0u32;
+    let mut size = 0;
+    if unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenIsAppContainer,
+            (&mut value as *mut u32).cast(),
+            4,
+            &mut size,
+        )
+    } == 0
+        || value != 1
+    {
+        return Err(
+            "The document reader requires Windows AppContainer before receiving input.".into(),
+        );
     }
     let mut needed = 0;
     unsafe {
@@ -558,4 +579,15 @@ pub fn require_isolation() -> Result<(), String> {
         windows_sys::Win32::System::Diagnostics::Debug::SetErrorMode(0x0001 | 0x0002 | 0x8000);
     }
     Ok(())
+}
+
+/// The same directory permits this container's code access, while an AAP-only
+/// protected file must be denied. An ordinary AppContainer would receive that grant.
+pub fn all_packages_grant_denied(private_canary: &Path) -> bool {
+    let Some(runtime) = private_canary.parent().and_then(Path::parent) else {
+        return false;
+    };
+    fs::File::open(runtime.join("complyph-reader.exe")).is_ok()
+        && fs::File::open(runtime.join("all-packages-only.txt"))
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
 }

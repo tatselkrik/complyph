@@ -150,14 +150,14 @@ jobs:
               assert proof['all_files_denied'] is True and proof['files_tested'] == manifest['reader_private_file_probes'] == 4
               assert proof['proof']['mechanism'] == 'windows_lpac_no_capabilities'
               assert proof['proof']['ocr_prepared'] is (case['mode'] == 'ocr') and proof['proof']['additional_landlock'] is False
-              assert all(proof['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied'))
+              assert all(proof['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied'))
           for mode in ('text','ocr'):
               proof = json.loads(Path('reader-linux', mode + '.json').read_text())
               assert proof['profile'] == 'document-reader-isolation-v1' and proof['version'] == version
               assert proof['all_files_denied'] is True and proof['files_tested'] == 4
               assert proof['proof']['mechanism'] == 'linux_seccomp_offline'
               assert proof['proof']['ocr_prepared'] is (mode == 'ocr')
-              assert all(proof['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied'))
+              assert all(proof['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied'))
           assert manifest['reader_engine'] == 'complyph-text-2'
           assert manifest['desktop_quality'] is True and check['installed_desktop_quality_passed'] is True
           desktop = check['desktop_quality']
