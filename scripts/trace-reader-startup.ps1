@@ -19,11 +19,12 @@ try {
     cargo test -p complyph-reader --test isolation canaries_are_denied --locked
     $readerResult = $LASTEXITCODE
 } finally {
-    & $monitor '/Terminate'
-    $process.WaitForExit(15000) | Out-Null
+    $stop = Start-Process -FilePath $monitor -ArgumentList '/Terminate' -Wait -PassThru
+    if (!$process.WaitForExit(15000)) { throw 'Process Monitor did not finish its synthetic trace.' }
 }
-& $monitor '/AcceptEula' '/Quiet' '/OpenLog' $pml '/SaveAs' $csv
-if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $csv)) { throw 'Startup trace conversion failed.' }
+$convert = Start-Process -FilePath $monitor -ArgumentList '/AcceptEula','/Quiet','/OpenLog',$pml,'/SaveAs',$csv -Wait -PassThru
+Write-Output ('Trace conversion exit: ' + $convert.ExitCode + '; capture exists: ' + (Test-Path -LiteralPath $pml) + '; CSV exists: ' + (Test-Path -LiteralPath $csv))
+if ($convert.ExitCode -ne 0 -or !(Test-Path -LiteralPath $csv)) { throw 'Startup trace conversion failed.' }
 try {
     # Only this synthetic helper's operation/path/result metadata. No value data,
     # command lines, unrelated processes or raw capture are printed or uploaded.
