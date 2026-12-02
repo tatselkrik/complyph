@@ -1,4 +1,5 @@
 //! Ephemeral capability-free LPAC, explicit inherited pipes and a kill-on-close job.
+mod desktop;
 use crate::{
     process::{Control, Process},
     protocol::Startup,
@@ -289,6 +290,13 @@ fn prepare_ocr(source_exe: &Path, runtime: &Path, sid: PSID) -> Result<(), Strin
     }
     Ok(())
 }
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrokerStart {
+    startup: Startup,
+    runtime: PathBuf,
+    profile_sid: String,
+}
 pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process, String> {
     let profile = profile()?;
     grant_runtime(runtime, profile.sid.0)?;
@@ -326,27 +334,82 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
             return Err(error("limit inherited handles"));
         }
     }
+    let metadata = serde_json::to_string(&BrokerStart {
+        startup: startup.clone(),
+        runtime: runtime.to_owned(),
+        profile_sid: text_sid(profile.sid.0)?,
+    })
+    .map_err(|_| "The reader launcher metadata could not be encoded.")?;
+    let child = suspended(Launch {
+        executable: &executable,
+        runtime,
+        mode: "--broker",
+        metadata: &metadata,
+        handles: [
+            read_in.as_raw_handle(),
+            write_out.as_raw_handle(),
+            stderr.as_raw_handle(),
+        ],
+        container: None,
+        desktop: None,
+        ocr: startup.settings.is_some(),
+    })?;
+    resume(&child)?;
+    drop(read_in);
+    drop(write_out);
+    drop(stderr);
+    Ok(Process {
+        input: Some(Box::new(write_in)),
+        output: Some(Box::new(read_out)),
+        control: Box::new(WindowsControl {
+            process: child.process,
+            job: child.job,
+            _profile: profile,
+        }),
+    })
+}
+struct Launch<'a> {
+    executable: &'a Path,
+    runtime: &'a Path,
+    mode: &'a str,
+    metadata: &'a str,
+    handles: [HANDLE; 3],
+    container: Option<PSID>,
+    desktop: Option<&'a [u16]>,
+    ocr: bool,
+}
+struct Spawned {
+    process: OwnedHandle,
+    job: OwnedHandle,
+    thread: OwnedHandle,
+}
+fn resume(child: &Spawned) -> Result<(), String> {
+    if unsafe { ResumeThread(child.thread.as_raw_handle()) } == u32::MAX {
+        unsafe {
+            TerminateJobObject(child.job.as_raw_handle(), 1);
+        }
+        return Err(error("resume its protected process"));
+    }
+    Ok(())
+}
+fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
     let mut capabilities = SECURITY_CAPABILITIES {
-        AppContainerSid: profile.sid.0,
+        AppContainerSid: launch.container.unwrap_or(std::ptr::null_mut()),
         Capabilities: std::ptr::null_mut(),
         CapabilityCount: 0,
         Reserved: 0,
     };
-    // LPAC opts out of the broad ALL APPLICATION PACKAGES file grants.
     let mut opt_out = 1u32;
-    let mut child_process_policy = 1u32; // PROCESS_CREATION_CHILD_PROCESS_RESTRICTED
-    let mut handles = [
-        read_in.as_raw_handle(),
-        write_out.as_raw_handle(),
-        stderr.as_raw_handle(),
-    ];
+    let mut child_policy = 1u32;
+    let mut handles = launch.handles;
+    let count = if launch.container.is_some() { 4 } else { 1 };
     let mut size = 0;
     unsafe {
-        InitializeProcThreadAttributeList(std::ptr::null_mut(), 4, 0, &mut size);
+        InitializeProcThreadAttributeList(std::ptr::null_mut(), count, 0, &mut size);
     }
     let mut storage = vec![0usize; size.div_ceil(std::mem::size_of::<usize>())];
     let list = storage.as_mut_ptr().cast();
-    if unsafe { InitializeProcThreadAttributeList(list, 4, 0, &mut size) } == 0 {
+    if unsafe { InitializeProcThreadAttributeList(list, count, 0, &mut size) } == 0 {
         return Err(error("initialize process attributes"));
     }
     struct Attributes(LPPROC_THREAD_ATTRIBUTE_LIST);
@@ -358,28 +421,31 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         }
     }
     let _attributes = Attributes(list);
-    for (kind, data, length) in [
-        (
-            PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
-            (&mut capabilities as *mut SECURITY_CAPABILITIES).cast::<std::ffi::c_void>(),
-            std::mem::size_of_val(&capabilities),
-        ),
-        (
-            PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-            handles.as_mut_ptr().cast(),
-            std::mem::size_of_val(&handles),
-        ),
-        (
-            PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
-            (&mut child_process_policy as *mut u32).cast(),
-            std::mem::size_of_val(&child_process_policy),
-        ),
-        (
-            PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY,
-            (&mut opt_out as *mut u32).cast(),
-            std::mem::size_of_val(&opt_out),
-        ),
-    ] {
+    let mut values = vec![(
+        PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+        handles.as_mut_ptr().cast(),
+        std::mem::size_of_val(&handles),
+    )];
+    if launch.container.is_some() {
+        values.extend([
+            (
+                PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+                (&mut capabilities as *mut SECURITY_CAPABILITIES).cast(),
+                std::mem::size_of_val(&capabilities),
+            ),
+            (
+                PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY,
+                (&mut opt_out as *mut u32).cast(),
+                4,
+            ),
+            (
+                PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
+                (&mut child_policy as *mut u32).cast(),
+                4,
+            ),
+        ]);
+    }
+    for (kind, data, length) in values {
         if unsafe {
             UpdateProcThreadAttribute(
                 list,
@@ -392,25 +458,24 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
             )
         } == 0
         {
-            return Err(error(
-                "apply capability-free LPAC and explicit handle policy",
-            ));
+            return Err(error("apply its required process policy"));
         }
     }
     let mut start: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
     start.StartupInfo.cb = std::mem::size_of_val(&start) as u32;
     start.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    start.StartupInfo.hStdInput = read_in.as_raw_handle();
-    start.StartupInfo.hStdOutput = write_out.as_raw_handle();
-    start.StartupInfo.hStdError = stderr.as_raw_handle();
+    start.StartupInfo.hStdInput = handles[0];
+    start.StartupInfo.hStdOutput = handles[1];
+    start.StartupInfo.hStdError = handles[2];
+    start.StartupInfo.lpDesktop = launch
+        .desktop
+        .map_or(std::ptr::null_mut(), |value| value.as_ptr().cast_mut());
     start.lpAttributeList = list;
-    let metadata =
-        serde_json::to_string(startup).map_err(|_| "The reader startup could not be encoded.")?;
-    // JSON is one explicitly quoted Windows argv item; no shell is invoked.
     let mut command = wide(format!(
-        "{} --worker {}",
-        crate::protocol::windows_quote(&executable.to_string_lossy()),
-        crate::protocol::windows_quote(&metadata)
+        "{} {} {}",
+        crate::protocol::windows_quote(&launch.executable.to_string_lossy()),
+        launch.mode,
+        crate::protocol::windows_quote(launch.metadata)
     ));
     let mut environment = Vec::new();
     for name in [
@@ -438,11 +503,11 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         }
     }
     environment.push(0);
-    let job = job(startup.settings.is_some())?;
+    let job = job(launch.ocr, if launch.container.is_some() { 1 } else { 2 })?;
     let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
-    let created = unsafe {
+    if unsafe {
         CreateProcessW(
-            wide(&executable).as_ptr(),
+            wide(launch.executable).as_ptr(),
             command.as_mut_ptr(),
             std::ptr::null(),
             std::ptr::null(),
@@ -452,41 +517,109 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
                 | CREATE_NO_WINDOW
                 | CREATE_UNICODE_ENVIRONMENT,
             environment.as_ptr().cast(),
-            wide(runtime).as_ptr(),
+            wide(launch.runtime).as_ptr(),
             &start.StartupInfo,
             &mut info,
         )
-    };
-    if created == 0 {
-        return Err(error("create its capability-free LPAC process"));
+    } == 0
+    {
+        return Err(error("create its protected process"));
     }
     let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
     let thread = unsafe { OwnedHandle::from_raw_handle(info.hThread) };
     if unsafe { AssignProcessToJobObject(job.as_raw_handle(), process.as_raw_handle()) } == 0 {
         unsafe {
             TerminateProcess(process.as_raw_handle(), 1);
+            WaitForSingleObject(process.as_raw_handle(), 5000);
         }
-        return Err(error("attach reader limits before execution"));
+        return Err(error("attach limits before execution"));
     }
-    if unsafe { ResumeThread(thread.as_raw_handle()) } == u32::MAX {
-        unsafe {
-            TerminateJobObject(job.as_raw_handle(), 1);
-        }
-        return Err(error("resume the confined reader"));
-    }
-    drop(read_in);
-    drop(write_out);
-    drop(stderr);
-    drop(thread);
-    Ok(Process {
-        input: Some(Box::new(write_in)),
-        output: Some(Box::new(read_out)),
-        control: Box::new(WindowsControl {
-            process,
-            job,
-            _profile: profile,
-        }),
+    Ok(Spawned {
+        process,
+        thread,
+        job,
     })
+}
+/// Trusted launcher only: accepts public startup metadata, never reads a document.
+pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
+    let encoded = encoded
+        .to_str()
+        .filter(|s| s.len() <= 24000)
+        .ok_or("Invalid reader launcher metadata.")?;
+    let metadata: BrokerStart =
+        serde_json::from_str(encoded).map_err(|_| "Invalid typed reader launcher metadata.")?;
+    let executable =
+        std::env::current_exe().map_err(|_| "The reader launcher path is unavailable.")?;
+    if executable.parent() != Some(metadata.runtime.as_path())
+        || !metadata.runtime.is_absolute()
+        || metadata.startup.canary.parent().and_then(Path::parent)
+            != Some(metadata.runtime.as_path())
+        || !metadata.profile_sid.starts_with("S-1-15-2-")
+    {
+        return Err("The reader launcher requires its private prepared runtime.".into());
+    }
+    let mut sid = std::ptr::null_mut();
+    if unsafe { ConvertStringSidToSidW(wide(&metadata.profile_sid).as_ptr(), &mut sid) } == 0 {
+        return Err(error("read its container identity"));
+    }
+    let sid_guard = Local(sid);
+    let desktop = desktop::PrivateDesktop::new(&metadata.profile_sid)?;
+    let mut startup = metadata.startup;
+    startup.windows_desktop = Some(crate::protocol::WindowsDesktop {
+        station: desktop.name.clone(),
+        foreign_station: desktop.original_name.clone(),
+    });
+    let encoded =
+        serde_json::to_string(&startup).map_err(|_| "The worker metadata could not be encoded.")?;
+    let kinds = [
+        windows_sys::Win32::System::Console::STD_INPUT_HANDLE,
+        windows_sys::Win32::System::Console::STD_OUTPUT_HANDLE,
+        windows_sys::Win32::System::Console::STD_ERROR_HANDLE,
+    ];
+    let mut handles = [std::ptr::null_mut(); 3];
+    for (index, kind) in kinds.iter().enumerate() {
+        handles[index] = unsafe { windows_sys::Win32::System::Console::GetStdHandle(*kind) };
+        if handles[index].is_null()
+            || handles[index] == INVALID_HANDLE_VALUE
+            || unsafe {
+                SetHandleInformation(handles[index], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)
+            } == 0
+        {
+            return Err(error("prepare its inherited pipe handles"));
+        }
+    }
+    let desktop_path = wide(format!("{}\\Reader", desktop.name));
+    let child = suspended(Launch {
+        executable: &executable,
+        runtime: &metadata.runtime,
+        mode: "--worker",
+        metadata: &encoded,
+        handles,
+        container: Some(sid_guard.0),
+        desktop: Some(&desktop_path),
+        ocr: startup.settings.is_some(),
+    })?;
+    // Close all launcher copies BEFORE the lowbox runs or can send readiness.
+    // The launcher never reads the public bootstrap or any document frame.
+    for (index, kind) in kinds.iter().enumerate() {
+        if unsafe { windows_sys::Win32::System::Console::SetStdHandle(*kind, std::ptr::null_mut()) }
+            == 0
+            || unsafe { CloseHandle(handles[index]) } == 0
+        {
+            return Err(error("close its document pipe copies"));
+        }
+    }
+    resume(&child)?;
+    if unsafe { WaitForSingleObject(child.process.as_raw_handle(), INFINITE) } != WAIT_OBJECT_0 {
+        return Err(error("wait for the confined worker"));
+    }
+    let mut code = 1;
+    if unsafe { GetExitCodeProcess(child.process.as_raw_handle(), &mut code) } == 0 {
+        return Err(error("read the confined worker exit status"));
+    }
+    drop(child);
+    drop(desktop);
+    Ok(code)
 }
 struct WindowsControl {
     process: OwnedHandle,
@@ -534,7 +667,7 @@ fn pipe() -> Result<(fs::File, fs::File), String> {
         .map_err(|error| format!("The protected local pipe could not be created: {error}"))
 }
 
-fn job(ocr: bool) -> Result<OwnedHandle, String> {
+fn job(ocr: bool, process_limit: u32) -> Result<OwnedHandle, String> {
     let raw = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
     if raw.is_null() {
         return Err(error("create its process limits"));
@@ -545,7 +678,7 @@ fn job(ocr: bool) -> Result<OwnedHandle, String> {
         | JOB_OBJECT_LIMIT_ACTIVE_PROCESS
         | JOB_OBJECT_LIMIT_PROCESS_MEMORY
         | JOB_OBJECT_LIMIT_PROCESS_TIME;
-    limits.BasicLimitInformation.ActiveProcessLimit = 1;
+    limits.BasicLimitInformation.ActiveProcessLimit = process_limit;
     limits.BasicLimitInformation.PerProcessUserTimeLimit = (if ocr { 90 } else { 12 }) * 10_000_000;
     limits.ProcessMemoryLimit = 512 * 1024 * 1024;
     if unsafe {
@@ -629,4 +762,8 @@ pub fn all_packages_grant_denied(private_canary: &Path) -> bool {
     fs::File::open(runtime.join("complyph-reader.exe")).is_ok()
         && fs::File::open(runtime.join("all-packages-only.txt"))
             .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+}
+
+pub fn private_desktop_verified(expected: Option<&crate::protocol::WindowsDesktop>) -> bool {
+    desktop::verified(expected)
 }

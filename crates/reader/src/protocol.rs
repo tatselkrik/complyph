@@ -18,6 +18,14 @@ pub struct Startup {
     pub canary: PathBuf,
     pub tcp_port: u16,
     pub udp_port: u16,
+    #[serde(default)]
+    pub windows_desktop: Option<WindowsDesktop>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindowsDesktop {
+    pub station: String,
+    pub foreign_station: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,6 +43,7 @@ pub struct Ready {
     pub additional_landlock: bool,
     pub parent_impersonation_denied: bool,
     pub lpac_all_packages_denied: bool,
+    pub private_desktop_verified: bool,
 }
 impl Ready {
     pub fn valid(&self, ocr: bool) -> bool {
@@ -46,6 +55,7 @@ impl Ready {
                 } else {
                     "linux_seccomp_offline"
                 }
+            && self.private_desktop_verified
             && self.lpac_all_packages_denied
             && self.parent_impersonation_denied
             && self.private_read_denied
@@ -69,6 +79,7 @@ pub enum Stage {
     Udp,
     ChildProcess,
     PackageAccess,
+    Desktop,
     PipeIdentity,
 }
 pub fn stage(stage: Stage) -> Result<(), String> {
@@ -88,7 +99,8 @@ pub fn stage_label(value: u8) -> &'static str {
         6 => "UDP denial",
         7 => "child-process denial",
         8 => "LPAC access control",
-        9 => "pipe identity",
+        9 => "private desktop",
+        10 => "pipe identity",
         _ => "startup",
     }
 }

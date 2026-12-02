@@ -58,6 +58,7 @@ impl Session {
             settings,
             probe,
             canary,
+            windows_desktop: None,
             tcp_port: tcp
                 .local_addr()
                 .map_err(|_| "The reader check address is unavailable.")?
@@ -380,6 +381,12 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
     let lpac_all_packages_denied = windows::all_packages_grant_denied(&startup.canary);
     #[cfg(not(windows))]
     let lpac_all_packages_denied = true;
+    protocol::stage(protocol::Stage::Desktop)?;
+    #[cfg(windows)]
+    let private_desktop_verified =
+        windows::private_desktop_verified(startup.windows_desktop.as_ref());
+    #[cfg(not(windows))]
+    let private_desktop_verified = true;
     protocol::stage(protocol::Stage::PipeIdentity)?;
     #[cfg(windows)]
     let parent_impersonation_denied =
@@ -403,6 +410,7 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         child_process_denied,
         ocr_prepared: startup.settings.is_some(),
         lpac_all_packages_denied,
+        private_desktop_verified,
         parent_impersonation_denied,
         additional_landlock: {
             #[cfg(target_os = "linux")]
@@ -419,7 +427,7 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         Ok(proof)
     } else {
         Err(format!(
-            "The reader could not verify its protection checks (read={}, write={}, create={}, TCP={}, UDP={}, child={}, pipe={}, LPAC={}). No document was sent to a parser.",
+            "The reader could not verify its protection checks (read={}, write={}, create={}, TCP={}, UDP={}, child={}, pipe={}, LPAC={}, desktop={}). No document was sent to a parser.",
             proof.private_read_denied,
             proof.private_write_denied,
             proof.file_creation_denied,
@@ -427,7 +435,8 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
             proof.udp_denied,
             proof.child_process_denied,
             proof.parent_impersonation_denied,
-            proof.lpac_all_packages_denied
+            proof.lpac_all_packages_denied,
+            proof.private_desktop_verified
         ))
     }
 }
@@ -446,8 +455,8 @@ mod lifecycle_tests {
         for (index,header) in [
             serde_json::json!({"type":"stage","stage":"token"}),
             serde_json::json!({"type":"failed","message":"Synthetic refusal; no document expected."}),
-            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true}}),
-            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true}}),
+            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true}}),
+            serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true}}),
         ].into_iter().enumerate(){
             let file=temp.path().join(format!("fake-helper-{index}"));let marker=temp.path().join(format!("received-{index}"));
             let script=format!("#!/usr/bin/python3\nimport sys,os,select,struct,json\nbootstrap=os.read(0,1)\nreceived=bootstrap+(os.read(0,65536) if select.select([0],[],[],0.2)[0] else b'')\nopen({},'wb').write(received)\nbody=json.dumps(json.loads({})).encode()\nsys.stdout.buffer.write(struct.pack('<I',len(body))+body)\nsys.stdout.buffer.flush()\n",serde_json::to_string(marker.to_str().unwrap()).unwrap(),serde_json::to_string(&header.to_string()).unwrap());
@@ -499,4 +508,10 @@ mod lifecycle_tests {
         assert!(result.unwrap_err().contains("cancelled"));
         assert!(started.elapsed() < Duration::from_secs(3));
     }
+}
+
+/// Internal Windows launcher entry. Public metadata only; closes pipes before child resume.
+#[cfg(windows)]
+pub fn windows_broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
+    windows::broker(encoded)
 }

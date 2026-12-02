@@ -10,6 +10,20 @@ use std::{
 };
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(windows)]
+    if args.len() == 2 && args[0] == "--broker" {
+        match windows_broker(&args[1]) {
+            Ok(code) => std::process::exit(code as i32),
+            Err(message) => {
+                let _ = protocol::write_json(
+                    &Handshake::Failed { message },
+                    protocol::MAX_READY,
+                    std::io::stdout().lock(),
+                );
+                std::process::exit(2);
+            }
+        }
+    }
     if args.len() == 2 && args[0] == "--worker" {
         let result = worker(&args[1]);
         if let Err(message) = result {
