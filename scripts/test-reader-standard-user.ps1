@@ -17,19 +17,33 @@ public static class ComplyPHStandardUser {
  [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr h,out uint code);
  [DllImport("advapi32.dll",SetLastError=true)] static extern bool OpenProcessToken(IntPtr p,uint access,out IntPtr token);
  [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool ConvertStringSidToSidW(string s,out IntPtr sid);
+ [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string text,uint revision,out IntPtr descriptor,out uint size);
+ [DllImport("advapi32.dll",SetLastError=true)] static extern bool GetSecurityDescriptorDacl(IntPtr descriptor,out bool present,out IntPtr dacl,out bool defaulted);
  [DllImport("advapi32.dll")] static extern uint GetLengthSid(IntPtr sid);
  [DllImport("advapi32.dll",SetLastError=true)] static extern bool CopySid(uint n,IntPtr target,IntPtr source);
  [DllImport("advapi32.dll",SetLastError=true)] static extern bool CreateRestrictedToken(IntPtr token,uint flags,uint disabled,[In]SA[] groups,uint privileges,IntPtr privilegeList,uint restricted,IntPtr restrictions,out IntPtr result);
  [DllImport("advapi32.dll",SetLastError=true)] static extern bool SetTokenInformation(IntPtr token,int kind,IntPtr data,uint length);
  [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool CreateProcessAsUserW(IntPtr token,string app,StringBuilder command,IntPtr psec,IntPtr tsec,bool inherit,uint flags,IntPtr environment,string directory,ref SI startup,out PI process);
  static void Check(bool ok) { if(!ok) throw new Win32Exception(Marshal.GetLastWin32Error()); }
- public static int Run(string app,string encoded,string directory,string environment) {
-  IntPtr source=IntPtr.Zero,token=IntPtr.Zero,admin=IntPtr.Zero,medium=IntPtr.Zero,label=IntPtr.Zero,env=IntPtr.Zero;
+ public static int Run(string app,string encoded,string directory,string environment,string userSid) {
+  IntPtr source=IntPtr.Zero,token=IntPtr.Zero,admin=IntPtr.Zero,medium=IntPtr.Zero,label=IntPtr.Zero,env=IntPtr.Zero,user=IntPtr.Zero,descriptor=IntPtr.Zero,defaultInfo=IntPtr.Zero;
   PI process=new PI();
   try {
    Check(OpenProcessToken(GetCurrentProcess(),0x008B,out source));
    Check(ConvertStringSidToSidW("S-1-5-32-544",out admin));
    Check(CreateRestrictedToken(source,1,1,new SA[]{new SA{Sid=admin,Attributes=0}},0,IntPtr.Zero,0,IntPtr.Zero,out token));
+   // Standard-user object ownership/default DACL; inherited administrator-only
+   // defaults would make this artificial restricted token fail before the test.
+   Check(ConvertStringSidToSidW(userSid,out user));
+   defaultInfo=Marshal.AllocHGlobal(IntPtr.Size);
+   Marshal.WriteIntPtr(defaultInfo,user);
+   Check(SetTokenInformation(token,4,defaultInfo,(uint)IntPtr.Size));
+   uint descriptorSize;bool present,defaulted;IntPtr dacl;
+   Check(ConvertStringSecurityDescriptorToSecurityDescriptorW("D:(A;;GA;;;SY)(A;;GA;;;"+userSid+")",1,out descriptor,out descriptorSize));
+   Check(GetSecurityDescriptorDacl(descriptor,out present,out dacl,out defaulted));
+   if(!present || dacl==IntPtr.Zero) throw new Exception("Missing standard-user token DACL.");
+   Marshal.WriteIntPtr(defaultInfo,dacl);
+   Check(SetTokenInformation(token,6,defaultInfo,(uint)IntPtr.Size));
    Check(ConvertStringSidToSidW("S-1-16-8192",out medium));
    uint length=(uint)Marshal.SizeOf<SA>()+GetLengthSid(medium);
    label=Marshal.AllocHGlobal((int)length);
@@ -48,6 +62,8 @@ public static class ComplyPHStandardUser {
    if(source!=IntPtr.Zero)CloseHandle(source);if(token!=IntPtr.Zero)CloseHandle(token);
    if(admin!=IntPtr.Zero)LocalFree(admin);if(medium!=IntPtr.Zero)LocalFree(medium);
    if(label!=IntPtr.Zero)Marshal.FreeHGlobal(label);if(env!=IntPtr.Zero)Marshal.FreeHGlobal(env);
+   if(user!=IntPtr.Zero)LocalFree(user);if(descriptor!=IntPtr.Zero)LocalFree(descriptor);
+   if(defaultInfo!=IntPtr.Zero)Marshal.FreeHGlobal(defaultInfo);
   }
  }
 }
@@ -86,8 +102,8 @@ try {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
     $environment = @('APPDATA','LOCALAPPDATA','SystemRoot','USERPROFILE','WINDIR') | Sort-Object | ForEach-Object { if ([Environment]::GetEnvironmentVariable($_)) { $_ + '=' + [Environment]::GetEnvironmentVariable($_) } }
     $environment = ($environment -join [char]0) + [char]0 + [char]0
-    $exit = [ComplyPHStandardUser]::Run((Join-Path $PSHOME 'pwsh.exe'),$encoded,$root,$environment)
-    if ($exit -ne 0) { if (Test-Path $result) { Write-Output (Get-Content $result -Raw) }; throw 'Standard-user reader test failed.' }
+    $exit = [ComplyPHStandardUser]::Run((Join-Path $PSHOME 'pwsh.exe'),$encoded,$root,$environment,[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+    if ($exit -ne 0) { if (Test-Path $result) { Write-Output (Get-Content $result -Raw) }; throw ('Standard-user reader test failed with exit status 0x{0:X8}.' -f $exit) }
     $proof = Get-Content -LiteralPath $result -Raw | ConvertFrom-Json
     if ($proof.profile -ne 'standard-user-reader-v1' -or $proof.administrator -ne $false -or $proof.evidence.all_files_denied -ne $true -or $proof.evidence.files_tested -ne 4) { throw 'Invalid standard-user reader evidence.' }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent ([IO.Path]::GetFullPath($Output))) | Out-Null
