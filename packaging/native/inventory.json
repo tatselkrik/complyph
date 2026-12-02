@@ -65,7 +65,11 @@
         "cpe:2.3:a:leptonica:leptonica:1.87.0:*:*:*:*:*:*:*"
       ],
       "github_repository": "DanBloomberg/leptonica",
-      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/leptonica/portfile.cmake"
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/leptonica/portfile.cmake",
+      "upstream_commit": "13275a278eb55b5746e33f95fbf5a2c8f604b3ab",
+      "patches": [
+        "c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd"
+      ]
     },
     {
       "id": "ocr-zlib",
@@ -137,7 +141,12 @@
         "cpe:2.3:a:openjpeg:openjpeg:2.5.4:*:*:*:*:*:*:*"
       ],
       "github_repository": "uclouvain/openjpeg",
-      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/openjpeg/portfile.cmake"
+      "metadata_url": "https://github.com/microsoft/vcpkg/blob/74f5ea45ca78988784b810ad9bbb148ea7ff76d8/ports/openjpeg/portfile.cmake",
+      "upstream_commit": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
+      "patches": [
+        "91d08b11a72764f6d199f32fa0c1b1abd4edc2ad",
+        "839936aa33eb8899bbbd80fda02796bb65068951"
+      ]
     },
     {
       "id": "ocr-liblzma",
@@ -187,7 +196,11 @@
       ],
       "github_repository": "uclouvain/openjpeg",
       "upstream_commit": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
-      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/README.pdfium"
+      "metadata_url": "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/README.pdfium",
+      "patches": [
+        "PDFium/0047-opj_j2k_read_sod.patch",
+        "PDFium/0050-opj_pi_initialise_encode_overflow.patch"
+      ]
     },
     {
       "id": "pdfium-lcms",
@@ -377,5 +390,36 @@
     "Components without a reviewed CPE have narrower commit/upstream-advisory coverage; an empty query is not proof of safety.",
     "Linux system Leptonica and its codecs are maintained by the Linux distributor and are outside this Windows release inventory.",
     "Host build tools, Windows system DLLs and the Rust dependency graph are not covered by this native inventory."
-  ]
+  ],
+  "overlay_sha256": {
+    "packaging/native/ports/leptonica/c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd.patch": "3c7b28e8019adeb4377ba5d4e1d9106a25ccd39270bca2210e28ba8021069bf5",
+    "packaging/native/ports/leptonica/fix-cmake-target-includes.patch": "99195c579ca908a3274581aee4e8e2a21f2b3a9f079f32d380bae8d1fec9d7a0",
+    "packaging/native/ports/leptonica/fix-pc-and-config.patch": "d6e9cacc69e8f365d3c13d9fba8c6fc92ce553bffaad2cf7426329303190c84e",
+    "packaging/native/ports/leptonica/portfile.cmake": "fe8f3d9c4612280fd8fc074767f4f52cb002aa7e7754dd504ed483cfde9cfc2a",
+    "packaging/native/ports/leptonica/vcpkg.json": "9790908e6e7f10a563a9f9182f613a6d872d59d66733a1f70279539f7000f2c3",
+    "packaging/native/ports/openjpeg/839936aa33eb8899bbbd80fda02796bb65068951.patch": "11629189432e52a0325b047ad0b8aa396434d0088ff8f545039121751b88f0fc",
+    "packaging/native/ports/openjpeg/91d08b11a72764f6d199f32fa0c1b1abd4edc2ad.patch": "233bf4c149d7740dd802c36c3e78e80352454b27d5579c1a4ef3260c2f4e90a1",
+    "packaging/native/ports/openjpeg/pkgconfig.diff": "87963609b0e08264369b76cf1cc49615af3e4e6c88c85f1516a69164ce16947b",
+    "packaging/native/ports/openjpeg/portfile.cmake": "713d5787fe29bc85fc47e0f8bbceef63b6a8ae6c3b18553bb1d7cc316a74ef63",
+    "packaging/native/ports/openjpeg/third-party.diff": "e887a4d4708d4f5522e3eec688d5d1c9f82b2b85ef03265ccd94de2772b4651c",
+    "packaging/native/ports/openjpeg/usage": "b8d0b895b9a31fef55a4d9ff8b622d5c96fbf7336a56842db76b6b1b3157b6a6",
+    "packaging/native/ports/openjpeg/vcpkg.json": "2c620abe42eaabf6a9ab7627c684cdf76a6840dbef89e77dd8938b1c27d25710",
+    "packaging/native/ports/tesseract/fix-link-include-path.patch": "208f18ab819f3c6a555b36addcbe63c1050243b77875ee5d9ef37ce8655d83e9",
+    "packaging/native/ports/tesseract/fix_static_link_icu.patch": "8303814bc61f309a8e9090d03e515247cc18e7d166e3c6c75dc5ff6dde128d18",
+    "packaging/native/ports/tesseract/portfile.cmake": "9d8f487f2ff002627ca6487a738d4c6f3afe8c543483248d91815602c4d5f8da",
+    "packaging/native/ports/tesseract/target-curl.diff": "da8dd8bb2c34ac768130b59af21de161d040f6905bd15394e34c68614b551320",
+    "packaging/native/ports/tesseract/vcpkg.json": "850bd007d0744594c2986b439f827cb82e0b6f279971197e67247b8559b54aaa"
+  },
+  "vcpkg_runtime_port_versions": {
+    "tesseract": 0,
+    "leptonica": 2,
+    "zlib": 0,
+    "libpng": 1,
+    "tiff": 0,
+    "libwebp": 3,
+    "giflib": 0,
+    "openjpeg": 1,
+    "liblzma": 0,
+    "libjpeg-turbo": 1
+  }
 }

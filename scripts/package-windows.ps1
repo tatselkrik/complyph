@@ -16,10 +16,14 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.17.0'
+$version = '0.17.1'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v1' -or $security.vulnerabilities.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains known vulnerabilities.' }
+$nativePath = Join-Path $root 'target/security/native-audit.json'
+python (Join-Path $root 'scripts/verify_native_report.py') --directory (Join-Path $root 'target/security')
+if ($LASTEXITCODE -ne 0) { throw 'The native dependency assessment does not qualify this package.' }
+$native = Get-Content -LiteralPath $nativePath -Raw | ConvertFrom-Json
 $stage = Join-Path $root 'target/windows-package/ComplyPH'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $output, $stage, (Join-Path $stage 'Samples') | Out-Null
@@ -31,6 +35,11 @@ Copy-Item -LiteralPath (Join-Path $root 'assets/icon.ico') -Destination (Join-Pa
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'SECURITY.md') -Destination (Join-Path $stage 'Security.md')
 Copy-Item -LiteralPath $securityPath -Destination (Join-Path $stage 'Security-audit.json')
+Copy-Item -LiteralPath $nativePath -Destination (Join-Path $stage 'Native-audit.json')
+Copy-Item -LiteralPath (Join-Path $root 'target/security/native-components.spdx.json') -Destination (Join-Path $stage 'Native-components.spdx.json')
+Copy-Item -LiteralPath (Join-Path $root 'packaging/native/inventory.json') -Destination (Join-Path $stage 'Native-inventory.json')
+Copy-Item -LiteralPath (Join-Path $root 'packaging/native/reviews.json') -Destination (Join-Path $stage 'Native-reviews.json')
+Copy-Item -LiteralPath (Join-Path $root 'docs/NATIVE_SECURITY.md') -Destination (Join-Path $stage 'Native-security.md')
 Copy-Item -LiteralPath (Join-Path $root 'assets/fonts/OFL.txt') -Destination (Join-Path $stage 'Lato-OFL.txt')
 Copy-Item -LiteralPath (Join-Path $root 'packaging/windows/THIRD_PARTY_NOTICES.txt') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'packaging/windows/Read-me.txt') -Destination $stage
@@ -79,7 +88,12 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'OS-isolated document and OCR processing'
+    project = 'ComplyPH'; version = $version; milestone = 'Native dependency security assessment and patched OCR'
+    native_advisory_gate = $true; native_audit_profile = $native.profile; native_components = $native.components
+    native_inventory_sha256 = $native.inventory_sha256; native_sbom_sha256 = $native.sbom_sha256
+    native_audit_sha256 = (Get-FileHash -LiteralPath $nativePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    native_reviews_sha256 = $native.reviews_sha256; native_reviewed_matches = $native.reviewed_matches.Count
+    native_unresolved_matches = $native.vulnerabilities.Count; native_tesseract_version = '5.5.5'
     reader_isolation = $true; reader_isolation_profile = 'document-reader-isolation-v1'
     reader_windows_policy = 'ephemeral capability-free LPAC'; reader_ready_before_input = $true
     reader_standard_user_tested = $true; reader_standard_user_profile = 'standard-user-reader-v1'

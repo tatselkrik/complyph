@@ -15,6 +15,19 @@ INVENTORY = Path('packaging/native/inventory.json')
 CONFIG = Path('packaging/native/grype.yaml')
 SCANNER_VERSION = '0.122.1'
 MAX_RESPONSE = 16 * 1024 * 1024
+REVIEWS = Path('packaging/native/reviews.json')
+
+
+def canonical_digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def validate_overlays(inventory):
+    expected = inventory['overlay_sha256']
+    actual = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in Path('packaging/native/ports').glob('*/*') if p.is_file()}
+    if not expected or actual != expected:
+        raise ValueError('Native overlay files do not match the reviewed inventory.')
 
 
 def json_request(url, payload=None, token=None):
@@ -141,7 +154,8 @@ def upstream_findings(components, fetch=json_request):
                     if in_range(c['version'], entry.get('vulnerable_version_range', '')):
                         findings.append({'component': c['id'], 'advisory': advisory['ghsa_id'],
                                          'source': 'upstream-github', 'summary': advisory.get('summary', ''),
-                                         'url': advisory['html_url'], 'severity': advisory.get('severity')})
+                                         'url': advisory['html_url'], 'severity': advisory.get('severity'),
+                                         'advisory_sha256': canonical_digest(advisory)})
         assessed.append({'repository': repo, 'published_advisories': len(advisories),
                          'components': [c['id'] for c in packages]})
     return findings, assessed
@@ -166,7 +180,8 @@ def commit_findings(components, fetch=json_request):
                 raise ValueError('Invalid source advisory identity.')
             findings.append({'component': c['id'], 'advisory': id, 'source': 'osv-commit',
                              'summary': advisory.get('summary', ''),
-                             'url': 'https://osv.dev/vulnerability/' + id})
+                             'url': 'https://osv.dev/vulnerability/' + id,
+                             'advisory_sha256': canonical_digest(advisory)})
         assessed.append({'component': c['id'], 'commit': commit})
     return findings, assessed
 
@@ -191,10 +206,73 @@ def grype_findings(result, components):
         for c in candidates:
             finding = {'component': c['id'], 'advisory': vulnerability['id'],
                        'source': 'grype-cpe', 'severity': vulnerability['severity'],
-                       'url': vulnerability.get('dataSource'), 'fix': vulnerability.get('fix', {})}
+                       'url': vulnerability.get('dataSource'), 'fix': vulnerability.get('fix', {}),
+                       'advisory_sha256': canonical_digest(vulnerability)}
             if finding not in findings:
                 findings.append(finding)
     return findings
+
+
+def validate_database(result, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    status = result['descriptor']['db']['status']
+    built = dt.datetime.fromisoformat(status['built'].replace('Z', '+00:00'))
+    if status['valid'] is not True or not dt.timedelta() <= now - built <= dt.timedelta(hours=120):
+        raise ValueError('Native advisory database is invalid, stale or from the future.')
+    configuration = result['descriptor']['configuration']
+    # Grype adds four kernel-header defaults after loading even an empty ignore
+    # list. They only target deb/rpm indirect matches, never generic native SBOMs.
+    kernel_defaults = {('kernel-headers', 'rpm', 'kernel'),
+                       ('linux(-.*)?-headers-.*', 'deb', 'linux.*'),
+                       ('linux-libc-dev', 'deb', 'linux'), ('linux-kbuild-.*', 'deb', 'linux.*')}
+    for rule in configuration.get('ignore', []):
+        package = rule.get('package', {})
+        identity = tuple(package.get(k) for k in ('name', 'type', 'upstream-name'))
+        if identity not in kernel_defaults or rule.get('match-type') != 'exact-indirect-match':
+            raise ValueError('Native scanner configuration contains an unreviewed ignore rule.')
+        if any(rule.get(k) for k in ('vulnerability', 'include-aliases', 'namespace', 'fix-state',
+                                     'vex-status', 'vex-justification')):
+            raise ValueError('Native scanner default ignore was broadened.')
+    if configuration.get('only-fixed') or configuration.get('only-notfixed') or configuration.get('vex-documents'):
+        raise ValueError('Native scanner configuration suppresses vulnerability matches.')
+    if configuration.get('match', {}).get('stock', {}).get('using-cpes') is not True:
+        raise ValueError('Native CPE matching was not enabled.')
+
+
+def apply_reviews(findings, reviews, digest, read_file=lambda p: Path(p).read_bytes(), now=None):
+    now = now or dt.datetime.now(dt.timezone.utc).date()
+    if reviews['profile'] != 'complyph-native-reviews-1' or reviews['inventory_sha256'] != digest:
+        raise ValueError('Native match reviews do not match the current inventory.')
+    expiry = dt.date.fromisoformat(reviews['valid_until'])
+    reviewed = dt.date.fromisoformat(reviews['reviewed_at'])
+    if not reviewed <= now <= expiry or (expiry - reviewed).days > 90:
+        raise ValueError('Native match reviews have expired or have an invalid review period.')
+    if not reviews['bindings']:
+        raise ValueError('Native match reviews need source bindings.')
+    for path, expected in reviews['bindings'].items():
+        if path not in ('crates/ocr/src/native.rs', 'scripts/prepare-ocr-windows.ps1'):
+            raise ValueError('Unexpected native review source binding.')
+        if hashlib.sha256(read_file(path)).hexdigest() != expected:
+            raise ValueError('Native call surface or build policy changed; revalidate its reviews.')
+    allowed = {}
+    for r in reviews['matches']:
+        key = (r['component'], r['advisory'], r['source'], r['advisory_sha256'])
+        if key in allowed or r['disposition'] != 'not_affected' or not r['reason'] or not r['evidence']:
+            raise ValueError('Invalid or duplicate native match review.')
+        if r['basis'] not in ('patched_code', 'vulnerable_code_not_in_execute_path',
+                              'vulnerable_code_cannot_be_controlled_by_adversary', 'component_not_present'):
+            raise ValueError('Unknown native match review basis.')
+        allowed[key] = r
+    unresolved, assessed = [], []
+    for finding in findings:
+        key = tuple(finding[k] for k in ('component', 'advisory', 'source', 'advisory_sha256'))
+        review = allowed.get(key)
+        if review is None:
+            unresolved.append(finding)
+        else:
+            assessed.append({**finding, 'disposition': review['disposition'], 'basis': review['basis'],
+                             'reason': review['reason'], 'evidence': review['evidence']})
+    return unresolved, assessed
 
 
 def write_new(path, data):
@@ -218,6 +296,7 @@ def main():
     args = parser.parse_args()
     raw = INVENTORY.read_bytes()
     inventory = load_inventory(raw)
+    validate_overlays(inventory)
     digest = hashlib.sha256(raw).hexdigest()
     output = args.output_directory
     output.mkdir(parents=True, exist_ok=True)
@@ -233,10 +312,13 @@ def main():
     if not any(f['advisory'] == 'CVE-2022-37434' for f in grype_findings(control_result, control['components'])):
         raise ValueError('Known-vulnerable native positive control was not detected.')
     result = run_scanner(args.grype, bom, output / 'native-grype.json')
+    validate_database(result)
     findings = grype_findings(result, inventory['components'])
     upstream, repos = upstream_findings(inventory['components'])
     commits, queries = commit_findings(inventory['components'])
     findings += upstream + commits
+    reviews_raw = REVIEWS.read_bytes()
+    unresolved, reviewed = apply_reviews(findings, json.loads(reviews_raw), digest)
     report = {'profile': PROFILE, 'checked_at': dt.datetime.now(dt.timezone.utc).isoformat(),
               'inventory_sha256': digest, 'sbom_sha256': hashlib.sha256(bom.read_bytes()).hexdigest(),
               'scope': inventory['scope'], 'components': len(inventory['components']),
@@ -246,13 +328,16 @@ def main():
                           'config_sha256': hashlib.sha256(CONFIG.read_bytes()).hexdigest()},
               'positive_control': 'CVE-2022-37434 detected in synthetic zlib 1.2.11',
               'upstream_repositories': repos, 'source_commit_queries': queries,
-              'vulnerabilities': findings, 'diagnostic_only': args.report_only,
+              'raw_advisory_matches': len(findings), 'reviewed_matches': reviewed,
+              'reviews_sha256': hashlib.sha256(reviews_raw).hexdigest(),
+              'vulnerabilities': unresolved, 'diagnostic_only': args.report_only,
               'coverage_limits': inventory['coverage_limits'], 'private_data_read': False}
     write_new(output / 'native-audit.json', report)
-    print(f"Assessed {report['components']} native components: {len(findings)} advisory matches.")
-    for f in findings:
+    print(f"Assessed {report['components']} native components: {len(unresolved)} unresolved matches, "
+          f"{len(reviewed)} source-bound reviews (visible in report).")
+    for f in unresolved:
         print(f"{f['source']}: {f['component']} {f['advisory']}")
-    return 1 if findings and not args.report_only else 0
+    return 1 if unresolved and not args.report_only else 0
 
 
 if __name__ == '__main__':

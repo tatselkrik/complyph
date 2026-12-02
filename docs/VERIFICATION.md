@@ -1,4 +1,4 @@
-# Verification — ComplyPH 0.17.0
+# Verification — ComplyPH 0.17.1
 
 ## Automated Rust checks
 
@@ -160,3 +160,23 @@ The dedicated `complyph-reader` helper is required for every new extraction/OCR 
 Windows validates capability-free LPAC, a private noninteractive desktop, separate foreign-station clipboard/screen denials, explicit handles and identification-only pipe clients. A pipe unit test and installed reader/updater/AI canaries check that client impersonation cannot open the writer's protected file. Linux CI uses real native OCR and records text/OCR denial proofs from its default-deny syscall policy, with additional Landlock where supported. Windows tests LPAC early, repeats the proof with a medium-integrity primary token without administrator rights, reruns the full reading/OCR/quality/revision suite and repeats both denial modes through the installed helper. Publication requires all OS/advisory jobs, validates both platform proofs and inspects the fourth executable and sandbox guide. See [scope and limits](DOCUMENT_SANDBOX.md).
 
 Old retained readings/caches and their hashes are preserved, without retroactive sandbox claims. The legal rules, source bundle and schemas remain unchanged. This verifies technical boundaries with fictional data, not independent penetration-test coverage, native-library vulnerability status or legal accuracy.
+
+## Native dependency assessment (0.17.1)
+
+The native gate inventories 26 Windows components, including static codecs and
+PDFium's source-associated vendors. It tests the nine-advisory Tesseract
+5.5.4/5.5.5 boundary, malformed/partial feeds, unknown version ranges, scanner
+suppressions, shared codec versions, expired reviews, changed source/patches,
+new advisory metadata and stale databases. Runtime-manifest cases reject older
+engines, unreviewed patch revisions, changed DLLs, duplicate entries and extra
+libraries. A real Grype scan must detect CVE-2022-37434 in its synthetic zlib
+positive control; no private documents or application accounts are used.
+
+The native assessment artifact contains the SPDX inventory, raw scanner/control
+reports and upstream/source query results. Packaging and publication bind the
+report to source inventory, patches, review policy and the included runtime.
+Windows verifies actual installed target package versions/port revisions and
+records Tesseract 5.5.5 in the installed OCR fixtures. The normal installed
+text/OCR isolation, upgrade and history-preservation tests remain mandatory.
+Publication repeats current Rust and native advisory checks. See
+[the exact dispositions and limits](NATIVE_SECURITY.md).

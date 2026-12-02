@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       native_only:
-        description: Assess native dependencies only (diagnostic; cannot publish a release)
+        description: Check dependencies only (cannot publish a release)
         type: boolean
         default: false
 
@@ -38,12 +38,9 @@ jobs:
       - name: Prepare hash-pinned native advisory scanner
         run: bash scripts/prepare-native-audit.sh "$RUNNER_TEMP/complyph-native-tools"
       - name: Assess native dependencies
-        env:
-          NATIVE_DIAGNOSTIC_ONLY: ${{ inputs.native_only }}
         run: |
-          options=()
-          if [ "$NATIVE_DIAGNOSTIC_ONLY" = true ]; then options+=(--report-only); fi
-          python3 scripts/audit-native.py --grype "$RUNNER_TEMP/complyph-native-tools/grype" --output-directory dist/security "${options[@]}"
+          python3 scripts/audit-native.py --grype "$RUNNER_TEMP/complyph-native-tools/grype" --output-directory dist/security
+          python3 scripts/verify_native_report.py --directory dist/security
       - name: Preserve advisory evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -6,6 +6,9 @@ $commit = '74f5ea45ca78988784b810ad9bbb148ea7ff76d8'
 $inventoryPath = Join-Path $root 'packaging/native/inventory.json'
 $inventory = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
 if ($inventory.vcpkg_commit -ne $commit) { throw 'Native inventory does not match the pinned build tools.' }
+foreach ($entry in $inventory.overlay_sha256.PSObject.Properties) {
+    if ((Get-FileHash -LiteralPath (Join-Path $root $entry.Name) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) { throw 'Native overlay changed; update its assessment first.' }
+}
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $output, (Join-Path $output 'licenses') | Out-Null
 if (!(Test-Path (Join-Path $vcpkgRoot '.git'))) {
@@ -42,16 +45,21 @@ $installed = Join-Path $vcpkgRoot 'installed/x64-complyph-ocr'
 # statically linked JPEG codec. Host-only build tools are outside this closure.
 $status = Get-Content -LiteralPath (Join-Path $vcpkgRoot 'installed/vcpkg/status') -Raw
 $actual = @{}
+$actualPorts = @{}
 foreach ($paragraph in ($status -split '(?:\r?\n){2,}')) {
     if ($paragraph -match '(?m)^Architecture: x64-complyph-ocr\r?$' -and $paragraph -notmatch '(?m)^Feature:') {
         $packageName = [regex]::Match($paragraph, '(?m)^Package: (\S+)').Groups[1].Value
         $packageVersion = [regex]::Match($paragraph, '(?m)^Version: (\S+)').Groups[1].Value
-        if ($packageName -and $packageVersion -and $packageName -notmatch '^vcpkg-') { $actual[$packageName] = $packageVersion }
+        if ($packageName -and $packageVersion -and $packageName -notmatch '^vcpkg-') {
+            $actual[$packageName] = $packageVersion
+            $portVersion = [regex]::Match($paragraph, '(?m)^Port-Version: (\d+)').Groups[1].Value
+            $actualPorts[$packageName] = if ($portVersion) { [int]$portVersion } else { 0 }
+        }
     }
 }
 if ($actual.Count -ne @($inventory.vcpkg_runtime_versions.PSObject.Properties).Count) { throw 'Native dependency closure changed; review the inventory before packaging.' }
 foreach ($entry in $inventory.vcpkg_runtime_versions.PSObject.Properties) {
-    if ($actual[$entry.Name] -ne $entry.Value) { throw ('Unreviewed native dependency: ' + $entry.Name) }
+    if ($actual[$entry.Name] -ne $entry.Value -or $actualPorts[$entry.Name] -ne $inventory.vcpkg_runtime_port_versions.($entry.Name)) { throw ('Unreviewed native dependency: ' + $entry.Name) }
 }
 Get-ChildItem (Join-Path $installed 'bin') -Filter '*.dll' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $output -Force }
 $tesseract = @(Get-ChildItem $output -Filter '*tesseract*.dll')
@@ -76,7 +84,7 @@ if ((Get-FileHash (Join-Path $output 'eng.traineddata') -Algorithm SHA256).Hash.
 Invoke-WebRequest 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/LICENSE' -OutFile (Join-Path $output 'licenses/tessdata-fast-LICENSE.txt')
 # Runtime files can be reused without any downloader or setup command on the user's PC.
 $files = @(Get-ChildItem $output -File | ForEach-Object { [ordered]@{ name=$_.Name; sha256=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
-[ordered]@{ tesseract='5.5.5'; vcpkg_commit=$commit; native_inventory_sha256=(Get-FileHash $inventoryPath -Algorithm SHA256).Hash.ToLowerInvariant(); native_runtime_versions=$actual; pdfium='8165'; language='eng'; model_sha256='7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'; network_features=$false; legacy_engine=$false; dll_manifest_resources=$false; files=$files } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-manifest.json') -Encoding utf8
+[ordered]@{ tesseract='5.5.5'; vcpkg_commit=$commit; native_inventory_sha256=(Get-FileHash $inventoryPath -Algorithm SHA256).Hash.ToLowerInvariant(); native_runtime_versions=$actual; native_runtime_port_versions=$actualPorts; pdfium='8165'; language='eng'; model_sha256='7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'; network_features=$false; legacy_engine=$false; dll_manifest_resources=$false; files=$files } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-manifest.json') -Encoding utf8
 if ($env:GITHUB_ENV) { "COMPLYPH_OCR_DIR=$output" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append }
 python (Join-Path $PSScriptRoot 'verify_ocr_runtime.py') $output
 if ($LASTEXITCODE -ne 0) { throw 'The OCR runtime has an unbundled dependency.' }

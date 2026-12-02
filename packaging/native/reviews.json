@@ -1,0 +1,218 @@
+{
+  "profile": "complyph-native-reviews-1",
+  "reviewed_at": "2026-12-02",
+  "valid_until": "2027-01-01",
+  "inventory_sha256": "ef21f70fb8398181167ac77ed3282170a3715f8e0214da4c0af2cad4c94cbfdc",
+  "bindings": {
+    "crates/ocr/src/native.rs": "03bfbcb1e6336beffc16ef7dcac75eecdf5c7faa0299d7146f336bdd98da8413",
+    "scripts/prepare-ocr-windows.ps1": "59cd907f8b8bb4ebac4479a3ffdccff982c193af14ee491166d0819e5caabcf3"
+  },
+  "matches": [
+    {
+      "component": "pdfium-zlib",
+      "advisory": "CVE-2026-85091",
+      "source": "grype-cpe",
+      "advisory_sha256": "b78bd05348fd64b039eb96af2ce4dd37af5c87970d243fa3e1050453b8ae5e0e",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "The defect requires the gz* file-writing API, an underlying failed write and a subsequent write using the same gzip state. ComplyPH uses PDFium only to render a memory buffer into bitmaps; it exposes no PDF/font/gzip file-output API. Confined workers also cannot open output files. The bundled upstream zlib base remains affected in that unused writer path; this is a bounded call-surface assessment, not a claim that all zlib code is patched.",
+      "evidence": [
+        "https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148",
+        "https://github.com/tatselkrik/complyph/blob/35b876cb482e0ae1eb6007537615f76ae15c5e16/crates/ocr/src/native.rs"
+      ]
+    },
+    {
+      "component": "pdfium-zlib",
+      "advisory": "GHSA-g857-hhfv-j68w",
+      "source": "grype-cpe",
+      "advisory_sha256": "75aa86438c6762ffad52a4902b706ba83059a9470af58aa69b1ac93b524c54cf",
+      "disposition": "not_affected",
+      "basis": "component_not_present",
+      "reason": "This advisory concerns the Ruby zlib gem and Zlib::GzipReader/zstream_buffer_ungets. The bundle contains the C zlib library, no Ruby runtime or gem. The generic CPE match confuses these different packages.",
+      "evidence": [
+        "https://github.com/advisories/GHSA-g857-hhfv-j68w",
+        "https://github.com/ruby/zlib"
+      ]
+    },
+    {
+      "component": "ocr-zlib",
+      "advisory": "GHSA-g857-hhfv-j68w",
+      "source": "grype-cpe",
+      "advisory_sha256": "75aa86438c6762ffad52a4902b706ba83059a9470af58aa69b1ac93b524c54cf",
+      "disposition": "not_affected",
+      "basis": "component_not_present",
+      "reason": "This advisory concerns the Ruby zlib gem and Zlib::GzipReader/zstream_buffer_ungets. The bundle contains the C zlib library, no Ruby runtime or gem. The generic CPE match confuses these different packages.",
+      "evidence": [
+        "https://github.com/advisories/GHSA-g857-hhfv-j68w",
+        "https://github.com/ruby/zlib"
+      ]
+    },
+    {
+      "component": "ocr-leptonica",
+      "advisory": "CVE-2026-137063",
+      "source": "grype-cpe",
+      "advisory_sha256": "c28f46b84814cf719a7ec25667c0dac23c88e81efb763fba2293139d4e2ed64c",
+      "disposition": "not_affected",
+      "basis": "patched_code",
+      "reason": "The source-pinned Leptonica 1.87.0 overlay applies upstream c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd, rejecting streams larger than MaxArraySize before l_byteaCreate/memcpy. The installed target port revision and patch bytes are checked against the inventory.",
+      "evidence": [
+        "https://github.com/DanBloomberg/leptonica/commit/c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd"
+      ]
+    },
+    {
+      "component": "pdfium-harfbuzz",
+      "advisory": "CVE-2026-113679",
+      "source": "grype-cpe",
+      "advisory_sha256": "d087baf7e2732dce22ace1a2bce321c4bad72859030f0786fd75263094f6f64c",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "These advisories require the experimental WebAssembly font shaper and WAMR host imports. HAVE_WASM is not enabled in the pinned PDFium HarfBuzz GN build; the vulnerable code is guarded by HAVE_WASM. ComplyPH uses the memory-only PDF rendering C API and loads no shaper plugins.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/harfbuzz/BUILD.gn",
+        "https://github.com/harfbuzz/harfbuzz/blob/ff36703b95013ec1d437e6038e1aa7c881275f4e/src/hb-wasm-shape.cc"
+      ]
+    },
+    {
+      "component": "pdfium-harfbuzz",
+      "advisory": "CVE-2026-113680",
+      "source": "grype-cpe",
+      "advisory_sha256": "65fa9a9ffee1b47d63f0ac38e9ecd5b82251717a981f43ef654b0d157a951318",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "These advisories require the experimental WebAssembly font shaper and WAMR host imports. HAVE_WASM is not enabled in the pinned PDFium HarfBuzz GN build; the vulnerable code is guarded by HAVE_WASM. ComplyPH uses the memory-only PDF rendering C API and loads no shaper plugins.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/harfbuzz/BUILD.gn",
+        "https://github.com/harfbuzz/harfbuzz/blob/ff36703b95013ec1d437e6038e1aa7c881275f4e/src/hb-wasm-shape.cc"
+      ]
+    },
+    {
+      "component": "pdfium-harfbuzz",
+      "advisory": "GHSA-r62p-jr5f-3mjm",
+      "source": "upstream-github",
+      "advisory_sha256": "290464f273583c77f11f559f1a9984ce1a278793a39c808dc8e879087f30340a",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "The reported memory read occurs when copying substitute feature parameters during layout-table font subsetting/instancing. PDFium GN defines HB_NO_SUBSET_LAYOUT; ComplyPH exposes rendering only, with no font subsetting, instancing or generated-font output. Upstream has not demonstrated ordinary shaping as an exploitation path. Reassess if the PDF API or build flags change.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/harfbuzz/BUILD.gn",
+        "https://github.com/harfbuzz/harfbuzz/security/advisories/GHSA-r62p-jr5f-3mjm"
+      ]
+    },
+    {
+      "component": "pdfium-simdutf",
+      "advisory": "GHSA-2hcf-vh97-g9vq",
+      "source": "upstream-github",
+      "advisory_sha256": "0976af1b1adfe8ba7ea65dc7676abdc638468dab331e012e232612942c8a88f3",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "The advisory is specific to the LoongArch64 LASX UTF-8-to-Latin-1 implementation. This release and the pinned PDFium archive are Windows x64; LASX instructions cannot execute on this architecture. Do not reuse this disposition for a LoongArch build.",
+      "evidence": [
+        "https://github.com/simdutf/simdutf/security/advisories/GHSA-2hcf-vh97-g9vq"
+      ]
+    },
+    {
+      "component": "ocr-leptonica",
+      "advisory": "CVE-2026-137063",
+      "source": "osv-commit",
+      "advisory_sha256": "57181bedbf8a726db25d827d91b9ddc4ad480cb88d8b0b393deaa7bfd1f9a2e5",
+      "disposition": "not_affected",
+      "basis": "patched_code",
+      "reason": "The source-pinned Leptonica 1.87.0 overlay applies upstream c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd, rejecting streams larger than MaxArraySize before l_byteaCreate/memcpy. The installed target port revision and patch bytes are checked against the inventory.",
+      "evidence": [
+        "https://github.com/DanBloomberg/leptonica/commit/c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd"
+      ]
+    },
+    {
+      "component": "ocr-openjpeg",
+      "advisory": "CVE-2026-6192",
+      "source": "osv-commit",
+      "advisory_sha256": "7053eac2f8cbd7130663552292746841dff4a36cb935da18cd9982dc7f8ccd16",
+      "disposition": "not_affected",
+      "basis": "patched_code",
+      "reason": "The source-pinned OpenJPEG 2.5.4 overlay applies upstream 91d08b11a72764f6d199f32fa0c1b1abd4edc2ad (tile-part index bounds) and 839936aa33eb8899bbbd80fda02796bb65068951 (encoder allocation overflow). The port revision and all patch bytes are inventory-bound.",
+      "evidence": [
+        "https://github.com/uclouvain/openjpeg/commit/91d08b11a72764f6d199f32fa0c1b1abd4edc2ad",
+        "https://github.com/uclouvain/openjpeg/commit/839936aa33eb8899bbbd80fda02796bb65068951"
+      ]
+    },
+    {
+      "component": "ocr-openjpeg",
+      "advisory": "OSV-2025-219",
+      "source": "osv-commit",
+      "advisory_sha256": "85116fdde551093338327a068c5c3bdaf5021803c1e8bc9ca8e88f83577bf593",
+      "disposition": "not_affected",
+      "basis": "patched_code",
+      "reason": "The source-pinned OpenJPEG 2.5.4 overlay applies upstream 91d08b11a72764f6d199f32fa0c1b1abd4edc2ad (tile-part index bounds) and 839936aa33eb8899bbbd80fda02796bb65068951 (encoder allocation overflow). The port revision and all patch bytes are inventory-bound.",
+      "evidence": [
+        "https://github.com/uclouvain/openjpeg/commit/91d08b11a72764f6d199f32fa0c1b1abd4edc2ad",
+        "https://github.com/uclouvain/openjpeg/commit/839936aa33eb8899bbbd80fda02796bb65068951"
+      ]
+    },
+    {
+      "component": "pdfium-openjpeg",
+      "advisory": "CVE-2026-6192",
+      "source": "osv-commit",
+      "advisory_sha256": "7053eac2f8cbd7130663552292746841dff4a36cb935da18cd9982dc7f8ccd16",
+      "disposition": "not_affected",
+      "basis": "patched_code",
+      "reason": "The pinned PDFium source includes these fixes in libopenjpeg patches 0047 and0050. Source j2k.c guards tp_index and l_current_tile_part < nb_tps; pi.c checks l_step_l <= UINT_MAX / numlayers. A query of the unpatched upstream base commit does not account for these downstream fixes. Binary association relies on the pinned producer/archive, not reproducible attestation.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/patches/0047-opj_j2k_read_sod.patch",
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/patches/0050-opj_pi_initialise_encode_overflow.patch"
+      ]
+    },
+    {
+      "component": "pdfium-openjpeg",
+      "advisory": "OSV-2025-219",
+      "source": "osv-commit",
+      "advisory_sha256": "85116fdde551093338327a068c5c3bdaf5021803c1e8bc9ca8e88f83577bf593",
+      "disposition": "not_affected",
+      "basis": "patched_code",
+      "reason": "The pinned PDFium source includes these fixes in libopenjpeg patches 0047 and0050. Source j2k.c guards tp_index and l_current_tile_part < nb_tps; pi.c checks l_step_l <= UINT_MAX / numlayers. A query of the unpatched upstream base commit does not account for these downstream fixes. Binary association relies on the pinned producer/archive, not reproducible attestation.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/patches/0047-opj_j2k_read_sod.patch",
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/libopenjpeg/patches/0050-opj_pi_initialise_encode_overflow.patch"
+      ]
+    },
+    {
+      "component": "pdfium-harfbuzz",
+      "advisory": "CVE-2026-113679",
+      "source": "osv-commit",
+      "advisory_sha256": "46085165f0d760c9b7089ca41685be36f5a07c4b25155259e427f74e13bd783a",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "These advisories require the experimental WebAssembly font shaper and WAMR host imports. HAVE_WASM is not enabled in the pinned PDFium HarfBuzz GN build; the vulnerable code is guarded by HAVE_WASM. ComplyPH uses the memory-only PDF rendering C API and loads no shaper plugins.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/harfbuzz/BUILD.gn",
+        "https://github.com/harfbuzz/harfbuzz/blob/ff36703b95013ec1d437e6038e1aa7c881275f4e/src/hb-wasm-shape.cc"
+      ]
+    },
+    {
+      "component": "pdfium-harfbuzz",
+      "advisory": "CVE-2026-113680",
+      "source": "osv-commit",
+      "advisory_sha256": "7868b43e22c3055325642caba36fff3e07de21225e64e3222d342a8294687d1e",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "These advisories require the experimental WebAssembly font shaper and WAMR host imports. HAVE_WASM is not enabled in the pinned PDFium HarfBuzz GN build; the vulnerable code is guarded by HAVE_WASM. ComplyPH uses the memory-only PDF rendering C API and loads no shaper plugins.",
+      "evidence": [
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/harfbuzz/BUILD.gn",
+        "https://github.com/harfbuzz/harfbuzz/blob/ff36703b95013ec1d437e6038e1aa7c881275f4e/src/hb-wasm-shape.cc"
+      ]
+    },
+    {
+      "component": "pdfium-zlib",
+      "advisory": "CVE-2026-85091",
+      "source": "osv-commit",
+      "advisory_sha256": "6b88086e84e0a814068ec6fe926107f141295b779082a8b6b6ad730adf7caddb",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "The defect requires the gz* file-writing API, an underlying failed write and a subsequent write using the same gzip state. ComplyPH uses PDFium only to render a memory buffer into bitmaps; it exposes no PDF/font/gzip file-output API. Confined workers also cannot open output files. The bundled upstream zlib base remains affected in that unused writer path; this is a bounded call-surface assessment, not a claim that all zlib code is patched.",
+      "evidence": [
+        "https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148",
+        "https://github.com/tatselkrik/complyph/blob/35b876cb482e0ae1eb6007537615f76ae15c5e16/crates/ocr/src/native.rs"
+      ]
+    }
+  ],
+  "limitations": "Source and enabled-feature assessment by the project; no independent exploit verification or reproducible PDFium attestation. New advisory metadata, dependency changes, call-surface/build changes or expiry require renewed review."
+}

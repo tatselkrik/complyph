@@ -20,7 +20,7 @@ cmake -S "$runtime_dir/tesseract-5.5.5" -B "$runtime_dir/tesseract-build" -G Nin
   -DDISABLE_CURL=ON -DDISABLE_ARCHIVE=ON -DOPENMP_BUILD=OFF -DENABLE_NATIVE=OFF \
   -DENABLE_LTO=OFF -DENABLE_CCACHE=OFF -DENABLE_PRECOMPILED_HEADERS=OFF
 cmake --build "$runtime_dir/tesseract-build" --target libtesseract --parallel 2
-ln -sfn tesseract-build/libtesseract.so.5 "$runtime_dir/libtesseract.so.5"
+ln -sfn tesseract-build/libtesseract.so.5.5.5 "$runtime_dir/libtesseract.so.5"
 curl --fail --location --silent --show-error https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata -o "$runtime_dir/eng.traineddata"
 printf '%s  %s\n' 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2 "$runtime_dir/eng.traineddata" | sha256sum -c -
 printf 'For development: export COMPLYPH_OCR_DIR=%q\n' "$runtime_dir"

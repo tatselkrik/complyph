@@ -1,5 +1,6 @@
 """Verify the packaged x64 OCR dependency closure without running any library."""
 import json
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -73,10 +74,32 @@ def verify(files):
             assert dependency in names, f'{name} requires unbundled {dependency}'
 
 
+def verify_manifest(manifest, files, inventory_bytes):
+    inventory = json.loads(inventory_bytes)
+    assert manifest['native_inventory_sha256'] == hashlib.sha256(inventory_bytes).hexdigest()
+    assert manifest['native_runtime_versions'] == inventory['vcpkg_runtime_versions']
+    assert manifest['native_runtime_port_versions'] == inventory['vcpkg_runtime_port_versions']
+    assert manifest['vcpkg_commit'] == inventory['vcpkg_commit']
+    assert manifest['tesseract'] == '5.5.5' and manifest['pdfium'] == inventory['pdfium']['build']
+    assert manifest['model_sha256'] == inventory['model_sha256']
+    assert manifest['network_features'] is manifest['legacy_engine'] is manifest['dll_manifest_resources'] is False
+    expected = set(inventory['runtime_dlls']) | {'eng.traineddata'}
+    assert set(files) == expected, 'Unreviewed native file closure'
+    assert len(manifest['files']) == len(expected), 'Duplicate native manifest entry'
+    for entry in manifest['files']:
+        assert entry['name'] in expected, 'Unexpected native file name'
+        assert entry['sha256'] == hashlib.sha256(files[entry['name']]).hexdigest(), 'Native file hash mismatch'
+    assert hashlib.sha256(files['eng.traineddata']).hexdigest() == inventory['model_sha256']
+
+
 if __name__ == '__main__':
     root = Path(sys.argv[1])
     manifest = json.loads((root / 'runtime-manifest.json').read_text(encoding='utf-8-sig'))
-    assert manifest['dll_manifest_resources'] is False
+    inventory_bytes = (Path(__file__).resolve().parents[1] / 'packaging/native/inventory.json').read_bytes()
+    expected = set(json.loads(inventory_bytes)['runtime_dlls']) | {'eng.traineddata'}
+    assert {item['name'] for item in manifest['files']} == expected
+    assert {p.name for p in root.glob('*.dll')} == expected - {'eng.traineddata'}
     files = {item['name']: (root / item['name']).read_bytes() for item in manifest['files']}
+    verify_manifest(manifest, files, inventory_bytes)
     verify(files)
     print('Verified self-contained x64 OCR libraries; only Windows system DLLs remain external.')

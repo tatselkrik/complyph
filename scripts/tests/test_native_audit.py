@@ -1,5 +1,7 @@
 """Failure cases for public native-advisory assessment. No network or documents."""
 import copy
+import datetime as dt
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -93,6 +95,53 @@ class NativeAuditTests(unittest.TestCase):
         for result in ([], {'error': 'unavailable'}, {'next_page_token': 'more'}):
             with self.assertRaises(ValueError):
                 native.commit_findings([c], lambda *a: result)
+
+    def test_reviews_are_bound_to_source_inventory_advisory_and_date(self):
+        data = b'fixed source'
+        source_hash = hashlib.sha256(data).hexdigest()
+        finding = {'component': 'ocr-codec', 'advisory': 'CVE-2026-12345',
+                   'source': 'grype-cpe', 'advisory_sha256': 'a' * 64}
+        review = {'profile': 'complyph-native-reviews-1', 'inventory_sha256': 'b' * 64,
+                  'reviewed_at': '2026-12-02', 'valid_until': '2027-01-01',
+                  'bindings': {'crates/ocr/src/native.rs': source_hash},
+                  'matches': [{**finding, 'disposition': 'not_affected', 'basis': 'patched_code',
+                               'reason': 'Pinned upstream bounds-check backport.',
+                               'evidence': ['https://example.org/pinned-commit']}]}
+        read = lambda path: data
+        today = dt.date(2026, 12, 2)
+        unresolved, assessed = native.apply_reviews([finding], review, 'b' * 64, read, today)
+        self.assertEqual((len(unresolved), len(assessed)), (0, 1))
+        for digest, content, date in [('c' * 64, data, today),
+                                       ('b' * 64, b'different source', today),
+                                       ('b' * 64, data, dt.date(2027, 1, 2))]:
+            with self.assertRaises(ValueError):
+                native.apply_reviews([finding], review, digest, lambda p: content, date)
+        changed = {**finding, 'advisory_sha256': 'c' * 64}
+        self.assertEqual(native.apply_reviews([changed], review, 'b' * 64, read, today)[0], [changed])
+        added = {**finding, 'advisory': 'CVE-2026-54321'}
+        self.assertEqual(native.apply_reviews([finding, added], review, 'b' * 64, read, today)[0], [added])
+
+    def test_database_freshness_and_actual_cpe_configuration(self):
+        now = dt.datetime(2026, 12, 2, tzinfo=dt.timezone.utc)
+        report = {'descriptor': {'db': {'status': {'valid': True, 'built': '2026-12-01T00:00:00Z'}},
+                                 'configuration': {'match': {'stock': {'using-cpes': True}}}}}
+        native.validate_database(report, now)
+        for mutate in ('stale', 'future', 'invalid', 'cpe_disabled', 'ignore'):
+            changed = copy.deepcopy(report)
+            status = changed['descriptor']['db']['status']
+            config = changed['descriptor']['configuration']
+            if mutate == 'stale':
+                status['built'] = '2026-11-01T00:00:00Z'
+            elif mutate == 'future':
+                status['built'] = '2026-12-03T00:00:00Z'
+            elif mutate == 'invalid':
+                status['valid'] = False
+            elif mutate == 'cpe_disabled':
+                config['match']['stock']['using-cpes'] = False
+            else:
+                config['ignore'] = [{'vulnerability': '*'}]
+            with self.assertRaises(ValueError):
+                native.validate_database(changed, now)
 
 
 if __name__ == '__main__':

@@ -19,6 +19,12 @@ engine, graphics and OpenMP. The rest of the vcpkg source remains pinned.
 Tesseract's curl/archive features remain disabled, and the Windows C-ABI DLLs
 are still built without optional activation manifests for capability-free LPAC.
 
+Leptonica and OpenJPEG overlays retain their original pinned vcpkg ports and
+apply the upstream fixes listed in `inventory.json`. Every overlay file is
+hash-bound to the inventory; installed target versions and port revisions must
+match. `reviews.json` records time-limited, exact-advisory match dispositions.
+See [native security](../../docs/NATIVE_SECURITY.md) for their evidence and scope.
+
 Public sources:
 
 - [Tesseract 5.5.5](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5)
