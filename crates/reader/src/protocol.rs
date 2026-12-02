@@ -57,9 +57,45 @@ impl Ready {
             && self.ocr_prepared == ocr
     }
 }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum Stage {
+    Token = 1,
+    Preparation,
+    Confinement,
+    Filesystem,
+    Tcp,
+    Udp,
+    ChildProcess,
+    PackageAccess,
+    PipeIdentity,
+}
+pub fn stage(stage: Stage) -> Result<(), String> {
+    write_json(
+        &Handshake::Stage { stage },
+        MAX_READY,
+        std::io::stdout().lock(),
+    )
+}
+pub fn stage_label(value: u8) -> &'static str {
+    match value {
+        1 => "security token",
+        2 => "public OCR preparation",
+        3 => "OS confinement",
+        4 => "filesystem checks",
+        5 => "TCP denial",
+        6 => "UDP denial",
+        7 => "child-process denial",
+        8 => "LPAC access control",
+        9 => "pipe identity",
+        _ => "startup",
+    }
+}
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Handshake {
+    Stage { stage: Stage },
     Ready { proof: Ready },
     Failed { message: String },
 }

@@ -38,6 +38,7 @@ fn worker(startup: &std::ffi::OsStr) -> Result<(), String> {
     if startup.tcp_port == 0 || startup.udp_port == 0 {
         return Err("The reader protection probe is missing.".into());
     }
+    protocol::stage(protocol::Stage::Token)?;
     enter_worker(startup.settings.is_some())?;
     let mut broker = [0u8];
     std::io::stdin()
@@ -48,6 +49,7 @@ fn worker(startup: &std::ffi::OsStr) -> Result<(), String> {
     }
 
     // This trusted preparation accepts no document. Native parsing begins only below.
+    protocol::stage(protocol::Stage::Preparation)?;
     let mut ocr = if startup.settings.is_some() {
         Some(complyph_ocr::Runtime::prepare(
             &complyph_ocr::runtime_directory()?,
@@ -55,6 +57,7 @@ fn worker(startup: &std::ffi::OsStr) -> Result<(), String> {
     } else {
         None
     };
+    protocol::stage(protocol::Stage::Confinement)?;
     confine_worker()?;
     let proof = check_worker(&startup)?;
     protocol::write_json(

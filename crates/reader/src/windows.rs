@@ -306,6 +306,7 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
     };
     // LPAC opts out of the broad ALL APPLICATION PACKAGES file grants.
     let mut opt_out = 1u32;
+    let mut child_process_policy = 1u32; // PROCESS_CREATION_CHILD_PROCESS_RESTRICTED
     let mut handles = [
         read_in.as_raw_handle(),
         write_out.as_raw_handle(),
@@ -313,11 +314,11 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
     ];
     let mut size = 0;
     unsafe {
-        InitializeProcThreadAttributeList(std::ptr::null_mut(), 3, 0, &mut size);
+        InitializeProcThreadAttributeList(std::ptr::null_mut(), 4, 0, &mut size);
     }
     let mut storage = vec![0usize; size.div_ceil(std::mem::size_of::<usize>())];
     let list = storage.as_mut_ptr().cast();
-    if unsafe { InitializeProcThreadAttributeList(list, 3, 0, &mut size) } == 0 {
+    if unsafe { InitializeProcThreadAttributeList(list, 4, 0, &mut size) } == 0 {
         return Err(error("initialize process attributes"));
     }
     struct Attributes(LPPROC_THREAD_ATTRIBUTE_LIST);
@@ -339,6 +340,11 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
             PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
             handles.as_mut_ptr().cast(),
             std::mem::size_of_val(&handles),
+        ),
+        (
+            PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
+            (&mut child_process_policy as *mut u32).cast(),
+            std::mem::size_of_val(&child_process_policy),
         ),
         (
             PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY,
@@ -472,7 +478,12 @@ impl Control for WindowsControl {
         if unsafe { GetExitCodeProcess(self.process.as_raw_handle(), &mut code) } == 0 {
             return Err(error("read its exit status"));
         }
-        Ok(Some(code == 0))
+        if code != 0 {
+            return Err(format!(
+                "The reader exited with Windows status 0x{code:08X}."
+            ));
+        }
+        Ok(Some(true))
     }
     fn stop(&mut self) {
         if self.status().ok().flatten().is_none() {

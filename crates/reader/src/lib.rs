@@ -180,12 +180,30 @@ fn run_for(
     let (ready_tx, ready_rx) = mpsc::sync_channel(1);
     let failed = std::sync::Arc::new(AtomicBool::new(false));
     let reader_failed = failed.clone();
+    let last_stage = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0));
+    let worker_stage = last_stage.clone();
     let reader = std::thread::spawn(move || {
         let result = (|| {
-            let header: Handshake = protocol::read_json(protocol::MAX_READY, &mut output)?;
-            let proof = match header {
-                Handshake::Ready { proof } => proof,
-                Handshake::Failed { message } => return Err(message),
+            let mut frames = 0;
+            let proof = loop {
+                if frames >= 12 {
+                    return Err("The reader exceeded its bounded startup stages.".into());
+                }
+                frames += 1;
+                let header: Handshake = protocol::read_json(protocol::MAX_READY, &mut output)?;
+                match header {
+                    Handshake::Ready { proof } => break proof,
+                    Handshake::Failed { message } => return Err(message),
+                    Handshake::Stage { stage } => {
+                        let value = stage as u8;
+                        if value <= worker_stage.load(Ordering::Acquire) {
+                            return Err(
+                                "The reader returned invalid startup stage ordering.".into()
+                            );
+                        }
+                        worker_stage.store(value, Ordering::Release);
+                    }
+                }
             };
             if !proof.valid(ocr) {
                 return Err(
@@ -234,9 +252,14 @@ fn run_for(
         }
     })();
     if let Err(error) = startup {
+        let exit = child.control.status().err();
         child.control.stop();
         let _ = reader.join();
-        return Err(error);
+        let stage = protocol::stage_label(last_stage.load(Ordering::Acquire));
+        return Err(format!(
+            "{error} Startup stage: {stage}.{}",
+            exit.map(|s| format!(" {s}")).unwrap_or_default()
+        ));
     }
     // The only path that writes private document bytes comes after validated readiness.
     let writer =
@@ -300,6 +323,7 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
     fn denied(error: &std::io::Error) -> bool {
         error.kind() == std::io::ErrorKind::PermissionDenied
     }
+    protocol::stage(protocol::Stage::Filesystem)?;
     let private_read_denied = fs::File::open(&startup.canary).is_err_and(|e| denied(&e));
     let private_write_denied = fs::OpenOptions::new()
         .write(true)
@@ -310,9 +334,11 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         .create_new(true)
         .open(startup.canary.with_file_name("forbidden-write.txt"))
         .is_err_and(|e| denied(&e));
+    protocol::stage(protocol::Stage::Tcp)?;
     let tcp = std::net::SocketAddr::from((Ipv4Addr::LOCALHOST, startup.tcp_port));
     let tcp_denied = std::net::TcpStream::connect_timeout(&tcp, Duration::from_millis(500))
         .is_err_and(|e| denied(&e));
+    protocol::stage(protocol::Stage::Udp)?;
     let udp_denied = match UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)) {
         Err(e) => denied(&e),
         Ok(socket) => socket
@@ -322,6 +348,7 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
             )
             .is_err_and(|e| denied(&e)),
     };
+    protocol::stage(protocol::Stage::ChildProcess)?;
     #[cfg(windows)]
     let mut command = {
         use std::os::windows::process::CommandExt;
@@ -333,7 +360,20 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
     };
     #[cfg(not(windows))]
     let mut command = std::process::Command::new("/bin/true");
-    let child_process_denied = command.status().is_err_and(|e| denied(&e));
+    let child_process_denied = command.status().is_err_and(|e| {
+        denied(&e) || (cfg!(windows) && matches!(e.raw_os_error(), Some(367 | 1816)))
+    });
+    protocol::stage(protocol::Stage::PackageAccess)?;
+    #[cfg(windows)]
+    let lpac_all_packages_denied = windows::all_packages_grant_denied(&startup.canary);
+    #[cfg(not(windows))]
+    let lpac_all_packages_denied = true;
+    protocol::stage(protocol::Stage::PipeIdentity)?;
+    #[cfg(windows)]
+    let parent_impersonation_denied =
+        complyph_paths::pipe_parent_identity_denied(std::slice::from_ref(&startup.canary));
+    #[cfg(not(windows))]
+    let parent_impersonation_denied = true;
     let proof = Ready {
         profile: PROFILE.into(),
         version: env!("CARGO_PKG_VERSION").into(),
@@ -350,26 +390,8 @@ pub fn check_worker(startup: &Startup) -> Result<Ready, String> {
         udp_denied,
         child_process_denied,
         ocr_prepared: startup.settings.is_some(),
-        lpac_all_packages_denied: {
-            #[cfg(windows)]
-            {
-                windows::all_packages_grant_denied(&startup.canary)
-            }
-            #[cfg(not(windows))]
-            {
-                true
-            }
-        },
-        parent_impersonation_denied: {
-            #[cfg(windows)]
-            {
-                complyph_paths::pipe_parent_identity_denied(std::slice::from_ref(&startup.canary))
-            }
-            #[cfg(not(windows))]
-            {
-                true
-            }
-        },
+        lpac_all_packages_denied,
+        parent_impersonation_denied,
         additional_landlock: {
             #[cfg(target_os = "linux")]
             {
@@ -410,6 +432,7 @@ mod lifecycle_tests {
     fn invalid_readiness_never_receives_a_document_payload() {
         let temp = tempfile::tempdir().unwrap();
         for (index,header) in [
+            serde_json::json!({"type":"stage","stage":"token"}),
             serde_json::json!({"type":"failed","message":"Synthetic refusal; no document expected."}),
             serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline","private_read_denied":false,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true}}),
             serde_json::json!({"type":"ready","proof":{"profile":PROFILE,"version":"0.0.0","mechanism":"linux_seccomp_offline","private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,"tcp_denied":true,"udp_denied":true,"child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,"parent_impersonation_denied":true,"lpac_all_packages_denied":true}}),
