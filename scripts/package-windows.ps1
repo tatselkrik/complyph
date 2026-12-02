@@ -5,6 +5,8 @@ $output = [IO.Path]::GetFullPath((Join-Path $root $OutputDirectory))
 $application = Join-Path $root 'target/release/complyph.exe'
 $updater = Join-Path $root 'target/release/complyph-updater.exe'
 $aiNetwork = Join-Path $root 'target/release/complyph-ai-network.exe'
+$reader = Join-Path $root 'target/release/complyph-reader.exe'
+if (!(Test-Path -LiteralPath $reader)) { throw 'Build the complete workspace so the isolated document reader is included.' }
 if (!(Test-Path -LiteralPath $application)) { throw 'Build the Windows release with cargo first.' }
 if (!(Test-Path -LiteralPath $updater)) { throw 'Build the complete workspace so the isolated updater is included.' }
 if (!(Test-Path -LiteralPath $aiNetwork)) { throw 'Build the complete workspace so the isolated AI transport is included.' }
@@ -14,7 +16,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.16.2'
+$version = '0.17.0'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v1' -or $security.vulnerabilities.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains known vulnerabilities.' }
@@ -24,6 +26,7 @@ New-Item -ItemType Directory -Force -Path $output, $stage, (Join-Path $stage 'Sa
 Copy-Item -LiteralPath $application -Destination (Join-Path $stage 'ComplyPH.exe')
 Copy-Item -LiteralPath $updater -Destination (Join-Path $stage 'complyph-updater.exe')
 Copy-Item -LiteralPath $aiNetwork -Destination (Join-Path $stage 'complyph-ai-network.exe')
+Copy-Item -LiteralPath $reader -Destination (Join-Path $stage 'complyph-reader.exe')
 Copy-Item -LiteralPath (Join-Path $root 'assets/icon.ico') -Destination (Join-Path $stage 'ComplyPH.ico')
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'SECURITY.md') -Destination (Join-Path $stage 'Security.md')
@@ -41,6 +44,7 @@ Copy-Item -LiteralPath (Join-Path $root 'docs/READING_QUALITY.md') -Destination 
 Copy-Item -LiteralPath (Join-Path $root 'docs/DESKTOP_QUALITY.md') -Destination (Join-Path $stage 'Desktop-quality.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/AI_REVIEW.md') -Destination (Join-Path $stage 'AI-review.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/AI_VALIDATION.md') -Destination (Join-Path $stage 'AI-validation.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs/DOCUMENT_SANDBOX.md') -Destination (Join-Path $stage 'Document-sandbox.md')
 Copy-Item -LiteralPath (Join-Path $root 'library/starter/manifest.json') -Destination (Join-Path $output 'starter-library-manifest.json')
 $ocr = Join-Path $root 'target/ocr-runtime'
 foreach ($required in @('pdfium.dll','tesseract.dll','eng.traineddata','runtime-manifest.json','licenses')) {
@@ -62,7 +66,7 @@ $commands += 'RMDir "$INSTDIR\OCR"'
 $commands | Set-Content -LiteralPath $uninstallOcr -Encoding utf8NoBOM
 $installer = Join-Path $output "ComplyPH-Setup-$version.exe"
 $notices = Join-Path $root 'packaging/windows/THIRD_PARTY_NOTICES.txt'
-& $makensis '/V2' "/DAPP_EXE=$application" "/DUPDATER_EXE=$updater" "/DAI_NETWORK_EXE=$aiNetwork" "/DOUTPUT_FILE=$installer" "/DNOTICES_FILE=$notices" "/DOCR_UNINSTALL=$uninstallOcr" (Join-Path $root 'packaging/windows/installer.nsi')
+& $makensis '/V2' "/DAPP_EXE=$application" "/DUPDATER_EXE=$updater" "/DAI_NETWORK_EXE=$aiNetwork" "/DREADER_EXE=$reader" "/DOUTPUT_FILE=$installer" "/DNOTICES_FILE=$notices" "/DOCR_UNINSTALL=$uninstallOcr" (Join-Path $root 'packaging/windows/installer.nsi')
 if ($LASTEXITCODE -ne 0) { throw 'Installer packaging failed.' }
 $zip = Join-Path $output "ComplyPH-Windows-x64-$version.zip"
 Compress-Archive -LiteralPath $stage -DestinationPath $zip -Force
@@ -75,7 +79,10 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Dependency security and private storage hardening'
+    project = 'ComplyPH'; version = $version; milestone = 'OS-isolated document and OCR processing'
+    reader_isolation = $true; reader_isolation_profile = 'document-reader-isolation-v1'
+    reader_windows_policy = 'ephemeral capability-free LPAC'; reader_ready_before_input = $true
+    reader_isolation_modes = 2; reader_private_file_probes = 4; reader_original_paths_sent = $false
     security_profile = 'initial-security-hardening-v1'; url_dependency = '2.5.9'
     linked_private_directories_rejected = $true; dependency_advisory_gate = $true
     dependency_audit_lock_sha256 = $security.lock_sha256; dependency_audit_sha256 = (Get-FileHash -LiteralPath $securityPath -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -1,0 +1,41 @@
+# Isolated document processing
+
+ComplyPH 0.17.0 runs every new PDF/DOCX extraction and PDF OCR operation in the dedicated `complyph-reader` helper. Ordinary use needs no command prompt, sign-in or sandbox setup. Keep the helper and OCR directory with the installed/portable app.
+
+## Document handoff
+
+The desktop opens the selected local original and keeps its bytes in memory. It starts the helper with typed format/OCR options and synthetic protection-test metadata, without the original filename, path or hash. The pipe begins with one fixed public bootstrap byte; this carries no document information.
+
+Before receiving a document frame, the helper must establish OS confinement and demonstrate protected-file read/write/creation denial, denied TCP/UDP access and denied child-process creation. On Windows it also tests the input pipe's client-impersonation boundary. Only a bounded readiness frame with the expected profile/version and successful checks allows the broker to send document bytes.
+
+The helper returns a bounded typed result through local pipes. Missing protection, unsupported kernels/platforms, invalid readiness, cancellation and timeouts stop the operation. There is no resource-limits-only parser fallback. Private document bytes are not written into the temporary runtime directory.
+
+## Windows
+
+The broker creates an ephemeral **less-privileged AppContainer (LPAC)** with **zero capabilities**. It opts out of broad ALL APPLICATION PACKAGES access. Only the selected standard pipe handles are inherited; private workspace/credential/document handles are not inherited. A kill-on-close job is attached before the suspended process starts, limiting memory, CPU time and child-process count.
+
+A private temporary runtime contains a hash-verified copy of the trusted helper and, for OCR, the public model/DLL files. The container receives read/execute access to these resources. Other private files remain subject to LPAC access checks; system DLLs and OS-approved public resources are distinct from private documents. Windows LPAC is required; unsupported Windows versions fail closed.
+
+Local IPC uses a single-instance, remote-client-rejecting byte pipe whose client SQOS is limited to identification. This prevents lending usable parent impersonation authority through an inherited server-side stdin handle. The reader's readiness checks test a protected canary during an impersonation attempt and revert before parsing. The source-updater and AI transports use the same hardened pipe creation; their existing Internet capabilities and approval rules remain separate.
+
+The process and its temporary profile/runtime are cleaned up when the broker finishes. Application crashes, power loss or OS cleanup failures may leave public runtime/profile remnants; the app does not intentionally store document bytes there. OS privileges, a compromised account, administrator changes and kernel vulnerabilities remain outside this guarantee.
+
+## Linux
+
+After trusted OCR preparation, only the standard input/output/error descriptors remain. A **default-deny seccomp allowlist** permits reviewed memory, clock, signal, thread and standard-I/O operations. File-opening/metadata mutation, sockets/networking, executable launches, process-memory/handle access, namespace changes and unreviewed syscalls are denied. New threads inherit the restrictions; process creation is denied. An empty Landlock ruleset adds another filesystem boundary when ABI 3+ is available. Landlock is optional here because the mandatory syscall policy itself denies file opening; it remains mandatory for the separate downloader's narrower filesystem policy.
+
+The trusted model is hash-checked and native code initialized before any document is accepted. Parsing, PDF loading/rendering and recognition happen after confinement. Public model/code preparation accepts no document input. No document-dependent fonts, configuration files or external resources can be opened on Linux; unsupported content still needs manual review. Native libraries are not fetched at runtime.
+
+The reviewed policy targets Linux x86-64/AArch64; CI exercises x86-64. Seccomp/descriptor isolation must be supported. Unsupported architectures or unavailable enforcement stop reading; the interface can still show retained reports/readings.
+
+## Limits and preserved history
+
+Input remains limited to 32 MiB, ordinary PDF reading to 300 pages, extracted text to 4 MiB and OCR to 20 pages. Worker CPU/memory bounds and 20-second ordinary / 120-second OCR elapsed deadlines remain. The original is rehashed after processing before saving a new reading. Cancellation, crashes and malformed output preserve originals and earlier reviews.
+
+Text/OCR engine identifiers, model/renderer pins, private schema 7 and public schema 5 are unchanged. Old retained readings/caches remain available; they are not retroactively described as sandboxed. Reusing a valid cached reading does not execute a new parser. OCR accuracy confirmation and legal applicability gates remain required.
+
+## Verification
+
+Tests use fictional canaries/documents. Both text and OCR modes deny access to private-store, public-catalog, original-document and connection-store canaries. New reader tests compare sandboxed PDF/DOCX results with the pure reader, recognize the three existing OCR fixtures, reject incomplete/oversized frames and invalid readiness, and terminate cancelled/stalled startup without sending a document payload.
+
+Linux CI prepares real native OCR and records both denial proofs. Windows CI tests LPAC startup early, repeats the full reader/OCR/quality/revision workflows, and runs both denial modes through the actual installed helper before publication. Publication requires every OS/advisory gate and validates these proofs and packaged helper/guide. These are technical boundary checks, not an independent penetration test, native-library vulnerability assessment or legal certification.

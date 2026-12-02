@@ -1,0 +1,561 @@
+//! Ephemeral capability-free LPAC, explicit inherited pipes and a kill-on-close job.
+use crate::{
+    process::{Control, Process},
+    protocol::Startup,
+};
+use std::{
+    fs,
+    io::Read,
+    os::windows::{
+        ffi::OsStrExt,
+        fs::MetadataExt,
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    },
+    path::{Path, PathBuf},
+};
+use windows_sys::Win32::{
+    Foundation::*,
+    Security::{Authorization::*, Isolation::*, *},
+    System::{JobObjects::*, Threading::*},
+};
+fn wide(value: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+    value.as_ref().encode_wide().chain(Some(0)).collect()
+}
+fn error(stage: &str) -> String {
+    format!(
+        "The isolated reader could not {stage} (Windows error {}).",
+        unsafe { GetLastError() }
+    )
+}
+struct Sid(PSID);
+impl Drop for Sid {
+    fn drop(&mut self) {
+        unsafe {
+            FreeSid(self.0);
+        }
+    }
+}
+struct Local(*mut std::ffi::c_void);
+impl Drop for Local {
+    fn drop(&mut self) {
+        unsafe {
+            LocalFree(self.0);
+        }
+    }
+}
+fn text_sid(sid: PSID) -> Result<String, String> {
+    let mut text = std::ptr::null_mut();
+    // SAFETY: sid is a valid OS-provided SID. The returned allocation is released by Local.
+    if unsafe { ConvertSidToStringSidW(sid, &mut text) } == 0 {
+        return Err(error("format its security identity"));
+    }
+    let _guard = Local(text.cast());
+    let mut length = 0;
+    while unsafe { *text.add(length) } != 0 {
+        length += 1;
+    }
+    String::from_utf16(unsafe { std::slice::from_raw_parts(text, length) })
+        .map_err(|_| "The reader security identity was invalid UTF-16.".into())
+}
+fn token() -> Result<OwnedHandle, String> {
+    let mut raw = std::ptr::null_mut();
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut raw) } == 0 {
+        return Err(error("open its security token"));
+    }
+    Ok(unsafe { OwnedHandle::from_raw_handle(raw) })
+}
+fn owner_sid() -> Result<String, String> {
+    let token = token()?;
+    let mut needed = 0;
+    unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenUser,
+            std::ptr::null_mut(),
+            0,
+            &mut needed,
+        );
+    }
+    let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
+    if unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenUser,
+            buffer.as_mut_ptr().cast(),
+            needed,
+            &mut needed,
+        )
+    } == 0
+    {
+        return Err(error("read its owner identity"));
+    }
+    let user = unsafe { &*buffer.as_ptr().cast::<TOKEN_USER>() };
+    text_sid(user.User.Sid)
+}
+fn grant_runtime(path: &Path, container: PSID) -> Result<(), String> {
+    let user = owner_sid()?;
+    let container = text_sid(container)?;
+    let sddl = wide(format!(
+        "O:{user}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{user})(A;OICI;GRGX;;;{container})"
+    ));
+    let mut descriptor = std::ptr::null_mut();
+    if unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            1,
+            &mut descriptor,
+            std::ptr::null_mut(),
+        )
+    } == 0
+    {
+        return Err(error("prepare its access policy"));
+    }
+    let guard = Local(descriptor);
+    let (mut present, mut defaulted) = (0, 0);
+    let mut dacl = std::ptr::null_mut();
+    if unsafe { GetSecurityDescriptorDacl(guard.0, &mut present, &mut dacl, &mut defaulted) } == 0 {
+        return Err(error("read its access policy"));
+    }
+    let result = unsafe {
+        SetNamedSecurityInfoW(
+            wide(path).as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            dacl,
+            std::ptr::null_mut(),
+        )
+    };
+    if result != 0 {
+        return Err(format!(
+            "The reader directory could not be protected (Windows error {result})."
+        ));
+    }
+    Ok(())
+}
+
+struct Profile {
+    name: Vec<u16>,
+    sid: Sid,
+}
+impl Drop for Profile {
+    fn drop(&mut self) {
+        unsafe {
+            DeleteAppContainerProfile(self.name.as_ptr());
+        }
+    }
+}
+fn profile() -> Result<Profile, String> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| "The reader clock is unavailable.")?
+        .as_nanos();
+    let name = wide(format!(
+        "ComplyPH.DocumentReader.{}.{stamp}",
+        std::process::id()
+    ));
+    let mut sid = std::ptr::null_mut();
+    let code = unsafe {
+        CreateAppContainerProfile(
+            name.as_ptr(),
+            name.as_ptr(),
+            name.as_ptr(),
+            std::ptr::null(),
+            0,
+            &mut sid,
+        )
+    };
+    if code < 0 || sid.is_null() {
+        return Err(format!(
+            "Windows could not create the offline reader container (HRESULT 0x{:08X}). No document was sent.",
+            code as u32
+        ));
+    }
+    Ok(Profile {
+        name,
+        sid: Sid(sid),
+    })
+}
+fn verified_copy(source: &Path, target: &Path) -> Result<(), String> {
+    if fs::symlink_metadata(source)
+        .map_err(|_| "A reader runtime file is missing.")?
+        .file_attributes()
+        & 0x400
+        != 0
+    {
+        return Err("The reader runtime cannot use reparse-point code/model files.".into());
+    }
+    fs::copy(source, target).map_err(|_| "A public reader runtime file could not be copied.")?;
+    use sha2::{Digest, Sha256};
+    fn digest(path: &Path) -> Result<Vec<u8>, String> {
+        let mut file =
+            fs::File::open(path).map_err(|_| "A reader runtime file could not be verified.")?;
+        let mut hash = Sha256::new();
+        let mut buffer = [0; 64 * 1024];
+        loop {
+            let size = file
+                .read(&mut buffer)
+                .map_err(|_| "A reader runtime file could not be verified.")?;
+            if size == 0 {
+                break;
+            }
+            hash.update(&buffer[..size]);
+        }
+        Ok(hash.finalize().to_vec())
+    }
+    if digest(source)? != digest(target)? {
+        return Err("The public reader runtime copy failed its integrity check.".into());
+    }
+    Ok(())
+}
+fn prepare_ocr(source_exe: &Path, runtime: &Path, sid: PSID) -> Result<(), String> {
+    let source = source_exe
+        .parent()
+        .ok_or("The reader package directory is unavailable.")?
+        .join("OCR");
+    #[cfg(debug_assertions)]
+    let source = std::env::var_os("COMPLYPH_OCR_DIR")
+        .map(PathBuf::from)
+        .unwrap_or(source);
+    let target = runtime.join("OCR");
+    complyph_paths::secure_directory(&target)
+        .map_err(|_| "The OCR runtime could not be protected.")?;
+    grant_runtime(&target, sid)?;
+    let mut count = 0;
+    let mut bytes = 0u64;
+    for item in fs::read_dir(&source).map_err(|_| "The packaged OCR directory is missing.")? {
+        let item = item.map_err(|_| "An OCR runtime entry could not be inspected.")?;
+        let name = item.file_name();
+        let Some(text) = name.to_str() else {
+            continue;
+        };
+        if !(text.eq_ignore_ascii_case("eng.traineddata")
+            || text.to_ascii_lowercase().ends_with(".dll"))
+        {
+            continue;
+        }
+        let metadata = fs::symlink_metadata(item.path())
+            .map_err(|_| "An OCR runtime file could not be inspected.")?;
+        count += 1;
+        bytes = bytes
+            .checked_add(metadata.len())
+            .ok_or("The OCR runtime exceeded its limit.")?;
+        if !metadata.is_file() || count > 64 || bytes > 256 * 1024 * 1024 {
+            return Err("The public OCR runtime is invalid or too large.".into());
+        }
+        let destination = target.join(name);
+        verified_copy(&item.path(), &destination)?;
+        grant_runtime(&destination, sid)?;
+    }
+    for file in ["pdfium.dll", "tesseract.dll", "eng.traineddata"] {
+        if !target.join(file).is_file() {
+            return Err("A required public OCR runtime file is missing.".into());
+        }
+    }
+    Ok(())
+}
+pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process, String> {
+    let profile = profile()?;
+    grant_runtime(runtime, profile.sid.0)?;
+    let executable = runtime.join("complyph-reader.exe");
+    verified_copy(source, &executable)?;
+    grant_runtime(&executable, profile.sid.0)?;
+    if startup.settings.is_some() {
+        prepare_ocr(source, runtime, profile.sid.0)?;
+    }
+    let (read_in, write_in) = pipe()?;
+    let (read_out, write_out) = pipe()?;
+    let stderr = fs::OpenOptions::new()
+        .write(true)
+        .open("NUL")
+        .map_err(|_| "The reader error stream could not be opened.")?;
+    for (handle, flags) in [
+        (write_in.as_raw_handle(), 0),
+        (read_out.as_raw_handle(), 0),
+        (stderr.as_raw_handle(), HANDLE_FLAG_INHERIT),
+    ] {
+        if unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, flags) } == 0 {
+            return Err(error("limit inherited handles"));
+        }
+    }
+    let mut capabilities = SECURITY_CAPABILITIES {
+        AppContainerSid: profile.sid.0,
+        Capabilities: std::ptr::null_mut(),
+        CapabilityCount: 0,
+        Reserved: 0,
+    };
+    // LPAC opts out of the broad ALL APPLICATION PACKAGES file grants.
+    let mut opt_out = 1u32;
+    let mut handles = [
+        read_in.as_raw_handle(),
+        write_out.as_raw_handle(),
+        stderr.as_raw_handle(),
+    ];
+    let mut size = 0;
+    unsafe {
+        InitializeProcThreadAttributeList(std::ptr::null_mut(), 3, 0, &mut size);
+    }
+    let mut storage = vec![0usize; size.div_ceil(std::mem::size_of::<usize>())];
+    let list = storage.as_mut_ptr().cast();
+    if unsafe { InitializeProcThreadAttributeList(list, 3, 0, &mut size) } == 0 {
+        return Err(error("initialize process attributes"));
+    }
+    struct Attributes(LPPROC_THREAD_ATTRIBUTE_LIST);
+    impl Drop for Attributes {
+        fn drop(&mut self) {
+            unsafe {
+                DeleteProcThreadAttributeList(self.0);
+            }
+        }
+    }
+    let _attributes = Attributes(list);
+    for (kind, data, length) in [
+        (
+            PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+            (&mut capabilities as *mut SECURITY_CAPABILITIES).cast::<std::ffi::c_void>(),
+            std::mem::size_of_val(&capabilities),
+        ),
+        (
+            PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+            handles.as_mut_ptr().cast(),
+            std::mem::size_of_val(&handles),
+        ),
+        (
+            PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY,
+            (&mut opt_out as *mut u32).cast(),
+            std::mem::size_of_val(&opt_out),
+        ),
+    ] {
+        if unsafe {
+            UpdateProcThreadAttribute(
+                list,
+                0,
+                kind as usize,
+                data,
+                length,
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            )
+        } == 0
+        {
+            return Err(error(
+                "apply capability-free LPAC and explicit handle policy",
+            ));
+        }
+    }
+    let mut start: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
+    start.StartupInfo.cb = std::mem::size_of_val(&start) as u32;
+    start.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    start.StartupInfo.hStdInput = read_in.as_raw_handle();
+    start.StartupInfo.hStdOutput = write_out.as_raw_handle();
+    start.StartupInfo.hStdError = stderr.as_raw_handle();
+    start.lpAttributeList = list;
+    let metadata =
+        serde_json::to_string(startup).map_err(|_| "The reader startup could not be encoded.")?;
+    // JSON is one explicitly quoted Windows argv item; no shell is invoked.
+    let mut command = wide(format!(
+        "{} --worker {}",
+        crate::protocol::windows_quote(&executable.to_string_lossy()),
+        crate::protocol::windows_quote(&metadata)
+    ));
+    let mut environment = Vec::new();
+    for name in [
+        "APPDATA",
+        "LOCALAPPDATA",
+        "OMP_NUM_THREADS",
+        "OMP_THREAD_LIMIT",
+        "SystemDrive",
+        "SystemRoot",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "WINDIR",
+    ] {
+        let value = if name.starts_with("OMP_") {
+            Some(std::ffi::OsString::from("1"))
+        } else {
+            std::env::var_os(name)
+        };
+        if let Some(value) = value {
+            let mut text = std::ffi::OsString::from(name);
+            text.push("=");
+            text.push(value);
+            environment.extend(wide(text));
+        }
+    }
+    environment.push(0);
+    let job = job(startup.settings.is_some())?;
+    let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+    let created = unsafe {
+        CreateProcessW(
+            wide(&executable).as_ptr(),
+            command.as_mut_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+            EXTENDED_STARTUPINFO_PRESENT
+                | CREATE_SUSPENDED
+                | CREATE_NO_WINDOW
+                | CREATE_UNICODE_ENVIRONMENT,
+            environment.as_ptr().cast(),
+            wide(runtime).as_ptr(),
+            &start.StartupInfo,
+            &mut info,
+        )
+    };
+    if created == 0 {
+        return Err(error("create its capability-free LPAC process"));
+    }
+    let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
+    let thread = unsafe { OwnedHandle::from_raw_handle(info.hThread) };
+    if unsafe { AssignProcessToJobObject(job.as_raw_handle(), process.as_raw_handle()) } == 0 {
+        unsafe {
+            TerminateProcess(process.as_raw_handle(), 1);
+        }
+        return Err(error("attach reader limits before execution"));
+    }
+    if unsafe { ResumeThread(thread.as_raw_handle()) } == u32::MAX {
+        unsafe {
+            TerminateJobObject(job.as_raw_handle(), 1);
+        }
+        return Err(error("resume the confined reader"));
+    }
+    drop(read_in);
+    drop(write_out);
+    drop(stderr);
+    drop(thread);
+    Ok(Process {
+        input: Some(Box::new(write_in)),
+        output: Some(Box::new(read_out)),
+        control: Box::new(WindowsControl {
+            process,
+            job,
+            _profile: profile,
+        }),
+    })
+}
+struct WindowsControl {
+    process: OwnedHandle,
+    job: OwnedHandle,
+    _profile: Profile,
+}
+impl Control for WindowsControl {
+    fn status(&mut self) -> Result<Option<bool>, String> {
+        let wait = unsafe { WaitForSingleObject(self.process.as_raw_handle(), 0) };
+        if wait == WAIT_TIMEOUT {
+            return Ok(None);
+        }
+        if wait != WAIT_OBJECT_0 {
+            return Err(error("monitor its worker"));
+        }
+        let mut code = 1;
+        if unsafe { GetExitCodeProcess(self.process.as_raw_handle(), &mut code) } == 0 {
+            return Err(error("read its exit status"));
+        }
+        Ok(Some(code == 0))
+    }
+    fn stop(&mut self) {
+        if self.status().ok().flatten().is_none() {
+            unsafe {
+                TerminateJobObject(self.job.as_raw_handle(), 1);
+            }
+        }
+        unsafe {
+            WaitForSingleObject(self.process.as_raw_handle(), 5000);
+        }
+    }
+}
+impl Drop for WindowsControl {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+fn pipe() -> Result<(fs::File, fs::File), String> {
+    complyph_paths::private_pipe()
+        .map_err(|error| format!("The protected local pipe could not be created: {error}"))
+}
+
+fn job(ocr: bool) -> Result<OwnedHandle, String> {
+    let raw = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+    if raw.is_null() {
+        return Err(error("create its process limits"));
+    }
+    let handle = unsafe { OwnedHandle::from_raw_handle(raw) };
+    let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        | JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+        | JOB_OBJECT_LIMIT_PROCESS_MEMORY
+        | JOB_OBJECT_LIMIT_PROCESS_TIME;
+    limits.BasicLimitInformation.ActiveProcessLimit = 1;
+    limits.BasicLimitInformation.PerProcessUserTimeLimit = (if ocr { 90 } else { 12 }) * 10_000_000;
+    limits.ProcessMemoryLimit = 512 * 1024 * 1024;
+    if unsafe {
+        SetInformationJobObject(
+            raw,
+            JobObjectExtendedLimitInformation,
+            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            std::mem::size_of_val(&limits) as u32,
+        )
+    } == 0
+    {
+        return Err(error("configure its process limits"));
+    }
+    Ok(handle)
+}
+
+pub fn require_isolation() -> Result<(), String> {
+    let token = token()?;
+    for kind in [TokenIsAppContainer, TokenIsLessPrivilegedAppContainer] {
+        let mut value = 0u32;
+        let mut size = 0;
+        if unsafe {
+            GetTokenInformation(
+                token.as_raw_handle(),
+                kind,
+                (&mut value as *mut u32).cast(),
+                4,
+                &mut size,
+            )
+        } == 0
+            || value != 1
+        {
+            return Err("The document reader requires Windows LPAC before receiving input.".into());
+        }
+    }
+    let mut needed = 0;
+    unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenCapabilities,
+            std::ptr::null_mut(),
+            0,
+            &mut needed,
+        );
+    }
+    if !(4..=65536).contains(&needed) {
+        return Err("The reader capabilities could not be verified.".into());
+    }
+    let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
+    if unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenCapabilities,
+            buffer.as_mut_ptr().cast(),
+            needed,
+            &mut needed,
+        )
+    } == 0
+    {
+        return Err(error("verify zero capabilities"));
+    }
+    let count = unsafe { *buffer.as_ptr().cast::<u32>() };
+    if count != 0 {
+        return Err("The document reader refuses network or other capabilities.".into());
+    }
+    // Suppress OS crash dialogs for this bounded worker only.
+    unsafe {
+        windows_sys::Win32::System::Diagnostics::Debug::SetErrorMode(0x0001 | 0x0002 | 0x8000);
+    }
+    Ok(())
+}

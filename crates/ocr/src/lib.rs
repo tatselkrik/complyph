@@ -26,12 +26,49 @@ pub fn runtime_directory() -> Result<PathBuf, String> {
         })
 }
 
+/// Trusted code/model prepared before the worker receives any document input.
+pub struct Runtime {
+    native: native::Runtime,
+    model: Vec<u8>,
+}
+impl Runtime {
+    pub fn prepare(directory: &Path) -> Result<Self, String> {
+        use std::io::Read;
+        let mut model = Vec::new();
+        std::fs::File::open(directory.join("eng.traineddata"))
+            .map_err(|_| "The bundled English OCR data is missing. Reinstall the complete app; no data is downloaded automatically.")?
+            .take(16 * 1024 * 1024 + 1).read_to_end(&mut model)
+            .map_err(|_| "The bundled OCR model could not be read.")?;
+        if model.len() > 16 * 1024 * 1024 || format!("{:x}", Sha256::digest(&model)) != MODEL_SHA256
+        {
+            return Err(
+                "The OCR model does not match the packaged version. Reinstall the complete app."
+                    .into(),
+            );
+        }
+        let native = native::Runtime::prepare(directory, &model)?;
+        Ok(Self { native, model })
+    }
+    pub fn recognize(&mut self, bytes: &[u8], settings: &complyph_extract::OcrSettings) -> Report {
+        recognize_prepared(bytes, self, settings)
+    }
+}
 pub fn recognize(bytes: &[u8], directory: &Path) -> Report {
     recognize_with_settings(bytes, directory, &complyph_extract::OcrSettings::default())
 }
 pub fn recognize_with_settings(
     bytes: &[u8],
     directory: &Path,
+    settings: &complyph_extract::OcrSettings,
+) -> Report {
+    match Runtime::prepare(directory) {
+        Ok(mut runtime) => runtime.recognize(bytes, settings),
+        Err(error) => Report::failure(Format::Pdf, Status::Unreadable, &error),
+    }
+}
+fn recognize_prepared(
+    bytes: &[u8],
+    runtime: &mut Runtime,
     settings: &complyph_extract::OcrSettings,
 ) -> Report {
     // Rendering must remain available when a selectable-text font/parser is unsupported.
@@ -67,7 +104,7 @@ pub fn recognize_with_settings(
     }
     let cautions = complyph_extract::pdf_content_cautions(&document);
     drop(document);
-    let result = recognize_inner(bytes, directory, settings);
+    let result = recognize_inner(bytes, runtime, settings);
     match result {
         Ok(mut report) => {
             report.warnings.extend(cautions);
@@ -78,17 +115,10 @@ pub fn recognize_with_settings(
 }
 fn recognize_inner(
     bytes: &[u8],
-    directory: &Path,
+    runtime: &mut Runtime,
     settings: &complyph_extract::OcrSettings,
 ) -> Result<Report, String> {
-    let model = std::fs::read(directory.join("eng.traineddata"))
-        .map_err(|_| "The bundled English OCR data is missing. Reinstall the complete app; no data is downloaded automatically.")?;
-    if format!("{:x}", Sha256::digest(&model)) != MODEL_SHA256 {
-        return Err(
-            "The OCR model does not match the packaged version. Reinstall the complete app.".into(),
-        );
-    }
-    let mut engine = native::Engine::new(directory, bytes, &model)?;
+    let mut engine = native::Engine::new(&mut runtime.native, bytes, &runtime.model)?;
     let count = engine.pages();
     if count == 0 || count > MAX_PAGES {
         return Ok(Report::failure(

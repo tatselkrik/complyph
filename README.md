@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.16.2"><img src="https://img.shields.io/badge/version-0.16.2-142B49?style=flat-square" alt="Version 0.16.2"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.0"><img src="https://img.shields.io/badge/version-0.17.0-142B49?style=flat-square" alt="Version 0.17.0"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -35,6 +35,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Local OCR:** bundled English recognition with rotation, layout and faint-scan enhancement controls; page references, low-confidence flags and separate accuracy confirmation.
 - **Difficult document reading:** spatial PDF paragraphs/two-column text, labelled Word text boxes, Unicode font mapping and visible manual-review warnings for unsupported relationships or omitted content.
 - **Watched folder:** opt into local PDF/DOCX intake with a quiet interval, completion/lock checks, duplicate detection and pause/resume controls.
+- **OS-isolated parsing:** PDF, DOCX and OCR run in a dedicated helper. A verified confinement handshake precedes document transfer; filesystem, network and process-denial checks are required. [Sandbox design and limits](docs/DOCUMENT_SANDBOX.md).
 - **Private document reader:** local extraction, text search, location navigation and content-hash-validated caching. Original files remain in place.
 - **Document versions:** explicitly link revisions, retain complete extracted readings, compare text changes and reopen each version’s own reviews and follow-up history.
 - **Finding comparison:** compare selected reviews with visible scope/source/method differences; corrected numeric results never inherit earlier resolved statuses. Export comparison PDF or full JSON locally.
@@ -56,9 +57,9 @@ Download the [latest Windows release](https://github.com/tatselkrik/complyph/rel
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.16.2/ComplyPH-Setup-0.16.2.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.16.2/ComplyPH-Windows-x64-0.16.2.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.16.2/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.0/ComplyPH-Setup-0.17.0.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.0/ComplyPH-Windows-x64-0.17.0.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.0/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -144,6 +145,8 @@ Offline review keeps documents, findings and reviewer history in the private wor
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
+New extraction/OCR uses a dedicated helper with OS confinement. Windows requires capability-free LPAC; Linux uses a mandatory default-deny seccomp policy with additional Landlock protection when available. Missing protection stops reading. Existing cached/historical text remains available. See [document sandboxing](docs/DOCUMENT_SANDBOX.md).
+
 Reader limits are 32 MiB input, 300 PDF pages, 4 MiB extracted text and a 20-second worker timeout. PDF OCR is available for up to 20 pages per run, with a 120-second elapsed limit and explicit human confirmation. Recognition estimates do not establish text accuracy. Images, text boxes, layout and revisions can affect coverage. The initial checks are technically tested, not qualified legal certification.
 
 Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule/layout coverage, qualified legal review, independent AI evaluation, assistive-technology and physical Windows-device checks remain future work. AI review is an initial integration tested with synthetic fixtures; live account eligibility and sign-in remain to be verified on an eligible installation. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
@@ -170,9 +173,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --release --locked
 ```
 
-The Windows executable is `target/release/complyph.exe`. Install the free NSIS 3 tools to reproduce the Windows installer and app ZIP:
+The Windows interface is `target/release/complyph.exe`. Keep `complyph-reader.exe`, `complyph-updater.exe`, `complyph-ai-network.exe` and the OCR folder alongside it; build the complete workspace. Install the free NSIS 3 tools and Python 3.11+ to reproduce the Windows installer and app ZIP. Prepare OCR as above, then generate a new public dependency report before packaging:
 
 ```powershell
+New-Item -ItemType Directory -Force target/security | Out-Null
+python scripts/audit-dependencies.py --output target/security/dependency-audit.json
 .\scripts\package-windows.ps1
 ```
 
@@ -180,7 +185,8 @@ Developers can use `--data-dir PATH` for isolated storage. The Windows CI workfl
 
 | Component | Purpose |
 | --- | --- |
-| `crates/desktop` | Native interface, reader process and connected review |
+| `crates/desktop` | Native interface, reader broker and connected review |
+| `crates/reader` | Dedicated parser/OCR helper, readiness protocol and OS confinement |
 | `crates/core` | Private workspace, text cache, reports and migrations |
 | `crates/extract` | Memory-only PDF/DOCX parsing |
 | `crates/reports` | Offline PDF layout, bundled-font embedding and new-file export |
