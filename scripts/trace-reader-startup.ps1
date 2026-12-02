@@ -14,6 +14,12 @@ cargo build -p complyph-reader --locked
 if ($LASTEXITCODE -ne 0) { throw 'Reader preparation failed.' }
 $pml = Join-Path $traceRoot 'startup.pml'
 $csv = Join-Path $traceRoot 'startup.csv'
+$etl = Join-Path $traceRoot 'activation.etl'
+$activation = Join-Path $traceRoot 'activation.txt'
+# Distinguish manifest activation from file mapping without changing any LPAC
+# policy. This system diagnostic runs only on this disposable synthetic CI test.
+& "$env:SystemRoot/System32/sxstrace.exe" Trace "-logfile:$etl" -nostop
+if ($LASTEXITCODE -ne 0) { throw 'Synthetic activation tracing could not start.' }
 $process = Start-Process -FilePath $monitor -ArgumentList '/AcceptEula','/Quiet','/Minimized','/BackingFile',$pml -PassThru
 try {
     $idle = Start-Process -FilePath $monitor -ArgumentList '/WaitForIdle' -PassThru
@@ -24,8 +30,15 @@ try {
     Start-Sleep -Milliseconds 750
 } finally {
     $stop = Start-Process -FilePath $monitor -ArgumentList '/Terminate' -Wait -PassThru
+    & "$env:SystemRoot/System32/sxstrace.exe" StopTrace
     if (!$process.WaitForExit(15000)) { throw 'Process Monitor did not finish its synthetic trace.' }
 }
+& "$env:SystemRoot/System32/sxstrace.exe" Parse "-logfile:$etl" "-outfile:$activation"
+if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $activation)) {
+    # Only records naming our generated public runtime; no unrelated captures.
+    (Get-Content -LiteralPath $activation -Raw) -split '(?m)^={10,}\s*$' | Where-Object { $_ -match 'ComplyPH-Reader-[^\\]+\\runtime\\OCR\\' } | Select-Object -First 16 | ForEach-Object { $_ -split '\r?\n' | Select-Object -First 50 | Write-Output }
+}
+Remove-Item -LiteralPath $etl,$activation -Force -ErrorAction SilentlyContinue
 $convert = Start-Process -FilePath $monitor -ArgumentList '/AcceptEula','/Quiet','/OpenLog',$pml,'/SaveAs',$csv -Wait -PassThru
 Write-Output ('Trace conversion exit: ' + $convert.ExitCode + '; capture exists: ' + (Test-Path -LiteralPath $pml) + '; CSV exists: ' + (Test-Path -LiteralPath $csv))
 if ($convert.ExitCode -ne 0 -or !(Test-Path -LiteralPath $csv)) { throw 'Startup trace conversion failed.' }
