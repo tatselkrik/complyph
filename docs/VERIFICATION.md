@@ -1,4 +1,4 @@
-# Verification — ComplyPH 0.16.1
+# Verification — ComplyPH 0.16.2
 
 ## Automated Rust checks
 
@@ -146,3 +146,9 @@ The `ai-safeguards-v1` profile exercises 24 named fictional cases using the actu
 The twelve headless desktop combinations additionally exercise long synthetic account/model labels, matched and invented-quote simulated histories, and running/copying the Settings report. Tests confirm no submission starts automatically. Three reproducible fictional DOCX files have independently stated expected behavior and exact locally extracted text. The release includes their guide and expectations. See [AI validation](AI_VALIDATION.md).
 
 The new cases exposed a response-parser gap: completed responses with empty/whitespace-only or control-character response/model identifiers are now rejected. The Settings and packaged privacy copy now consistently disclose optional approved-text sharing. No rule thresholds, legal interpretations or schema versions changed. Live Plus access, actual model results, physical Windows displays/assistive technology and qualified legal review remain unverified.
+
+## Initial security hardening (0.16.2)
+
+See [security scope and findings](../SECURITY.md). URL 2.5.9 addresses RUSTSEC-2026-0592; a nested-blob regression verifies that source-origin handling rejects unapproved inputs. Unix synthetic cases require linked workspace/connection roots to fail without changing target permissions or contents. The installed Windows executable must reject a directory-junction workspace before changing its target ACL, marker or contents, while retaining the normal ProgramData workspace.
+
+Six offline Python cases verify advisory-gate public-only request fields, incomplete results, unknown classifications, package mismatches, invalid identifiers and unassessed source refusal. A separate CI job scans the exact lockfile against current OSV/RustSec records and preserves a dated hash-bound report. Windows packaging includes that report and the security policy; publication requires the security job and repeats the online scan before release. These checks assess Rust registry advisories, not native-library vulnerabilities, unpublished flaws, legal reliability or full penetration-test coverage.

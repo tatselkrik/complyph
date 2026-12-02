@@ -1,4 +1,4 @@
-ComplyPH 0.16.1 - AI safeguards and validation samples
+ComplyPH 0.16.2 - Dependency security and storage hardening
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -170,3 +170,10 @@ safeguard report copies technical results only. Samples contains Synthetic AI
 review baseline, issues and ambiguous Word files and expected-ai-review.json.
 See AI-validation.md for the separate, explicit live-account procedure and its
 expected behavior. These tests do not establish model accuracy or legal reliability.
+
+Security hardening
+This version updates the URL dependency to address RUSTSEC-2026-0592 and rejects
+linked private-directory roots. Security.md records the reviewed boundaries, five
+unmaintained-dependency notices and remaining hardening work. Security-audit.json
+is the dated public-lockfile advisory report from CI. The installed app does not
+run that online audit or send document/workspace content to it.

@@ -1,4 +1,4 @@
-ComplyPH 0.16.1 - third-party notices
+ComplyPH 0.16.2 - third-party notices
 
 Application source: MIT license.
 This file includes notices for dependencies in the locked cross-platform source graph. Some are platform-specific or build-only.
@@ -74299,7 +74299,7 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-form_urlencoded 1.2.2
+form_urlencoded 1.2.3
 License: MIT OR Apache-2.0
 Source: https://github.com/servo/rust-url
 
@@ -75797,7 +75797,7 @@ ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation a
 
 
 ========================================================================
-url 2.5.8
+url 2.5.9
 License: MIT OR Apache-2.0
 Source: https://github.com/servo/rust-url
 

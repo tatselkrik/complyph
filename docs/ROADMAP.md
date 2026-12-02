@@ -84,12 +84,14 @@ The complete maintenance workflow is available in 0.12.0. See [library maintenan
 
 Discovery is a bounded official-page link inventory, not an exhaustive legal search or automatic effectivity determination. A changed requirement still needs a newly implemented and tested rule profile; source adoption does not rewrite thresholds. Qualified Philippine legal review remains under item 6. Private document data never becomes source-updater input.
 
-### 6. Validation and desktop quality — partly implemented
+### 6. Validation, desktop quality and security — partly implemented
 
 - [x] Complete the finite [initial desktop-quality profile](DESKTOP_QUALITY.md): twelve size/scaling combinations, compact review, bounded dialogs, keyboard focus/shortcuts, safe removal defaults and labelled edits.
 - [x] Add actual-application missing/malformed-file retry and history-preservation cases, plus late-reader-reply and palette-contrast regressions. Require the installed Windows executable to pass the headless UI profile before publication.
 
 - [x] Add the initial 24-case local AI safeguard profile, Settings check/copy action, three fictional evaluation documents with expected behavior, and installed Windows acceptance. Expand headless AI layouts to synthetic long account/model labels and matched/unmatched results; no live account is used.
+- [x] Add the initial [security pass](../SECURITY.md): patched URL dependency, stricter source-origin checks, rejection of linked private-directory roots, CI/publication dependency-advisory gates and installed Windows junction refusal.
+- [ ] Migrate unmaintained dependencies, assess native parser advisories, strengthen OS confinement of document/OCR workers, and broaden malicious-document/fuzz cases.
 - [ ] Broaden representative synthetic cases, including paraphrases, exceptions, ambiguous wording, missing evidence and extraction failures; investigate missed issues and false flags.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
 - [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.

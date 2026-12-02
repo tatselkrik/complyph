@@ -36,9 +36,37 @@ pub fn approved_update_url(value: &str) -> Result<String> {
 }
 
 pub fn same_origin(first: &str, second: &str) -> bool {
-    match (Url::parse(first), Url::parse(second)) {
-        (Ok(a), Ok(b)) => a.origin() == b.origin(),
+    // This boundary compares approved HTTPS publications only. Reject other
+    // schemes before origin handling, including recursively nested blob URLs.
+    match (approved_update_url(first), approved_update_url(second)) {
+        (Ok(a), Ok(b)) => match (Url::parse(&a), Url::parse(&b)) {
+            (Ok(a), Ok(b)) => a.origin() == b.origin(),
+            _ => false,
+        },
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+    #[test]
+    fn publication_origins_reject_nested_blobs_and_unapproved_inputs() {
+        let official = "https://dole.gov.ph/publications/a.pdf";
+        assert!(same_origin(official, "https://dole.gov.ph:443/new.pdf"));
+        for other in [
+            "http://dole.gov.ph/new.pdf",
+            "https://dole.gov.ph:8443/a",
+            "https://privacy.gov.ph/a",
+            "https://user:secret@dole.gov.ph/a",
+            "blob:https://dole.gov.ph/a",
+            "https://dole.gov.ph.attacker.invalid/a",
+        ] {
+            assert!(!same_origin(official, other));
+        }
+        let nested = format!("{}https://dole.gov.ph/", "blob:".repeat(10_000));
+        assert!(!same_origin(official, &nested));
+        assert!(!same_origin(&nested, official));
     }
 }
 

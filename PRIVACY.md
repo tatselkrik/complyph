@@ -1,6 +1,6 @@
 # Privacy
 
-## ComplyPH 0.16.1
+## ComplyPH 0.16.2
 
 ComplyPH runs locally. Selecting a PDF/DOCX registers its filename, canonical path, size, and modification time, then reads supported text in a local child process. Extracted text, paragraph/page/table locations, the original’s SHA-256 hash, reading state, and read date are saved in the private SQLite workspace. Preferences use the same workspace. The private workspace also stores human-confirmed scope and review reports containing passages, outcomes, source/rule identifiers and hashes. Private schema 4 also stores append-only document-review/finding notes, self-reported reviewer names, timestamps, status transitions and fingerprints binding them to the original saved review. Names are not authenticated identities or digital signatures. SIL employee coverage, qualifying service, exception assertions and the reviewer-provided eligibility basis are stored with each new review and included in requested exports. The twenty numeric checks are local and do not certify compliance.
 
@@ -77,3 +77,7 @@ The app uses eligible ChatGPT plan usage with OAuth PKCE. Account tokens stay in
 Approved requests, account labels, model/source versions, completed AI responses and failure/cancellation records are kept locally in private schema 7. Removing a document cascades its local AI history; it cannot retract content already received by OpenAI or erase external copies/backups. Sign-out clears tokens locally and attempts revocation, reporting any unconfirmed remote outcome. Uninstall preserves data. AI history is separate from numeric reports and does not change their findings or statuses.
 
 OpenAI/account data policies, plan limits and optional credit settings apply. `store:false` does not guarantee zero retention or anonymity. This integration does not post to an existing ChatGPT/Codex conversation, inherit its memory or silently use paid API billing. See the [AI review guide](docs/AI_REVIEW.md), [OpenAI privacy policy](https://openai.com/policies/privacy-policy/) and [usage settings](https://chatgpt.com/settings/usage). Live eligible-account access and physical Windows sign-in are not established by synthetic tests.
+
+## Dependency security checks
+
+The development/release pipeline can send public crate names and versions from the repository lockfile to OSV. This maintainer check is not an installed-app feature and opens no private workspace. The package includes a dated report of its scope and maintenance warnings. Private directory roots reject symbolic links/Windows reparse points before permission changes; this is additional local hardening, not a complete filesystem-race or compromised-account defense. See [security](SECURITY.md).

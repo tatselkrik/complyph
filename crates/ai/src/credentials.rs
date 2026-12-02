@@ -366,6 +366,23 @@ mod tests {
             );
         }
     }
+    #[cfg(unix)]
+    #[test]
+    fn linked_connection_root_does_not_read_write_or_chmod_its_target() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("unrelated");
+        fs::create_dir(&target).unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).unwrap();
+        let link = temp.path().join("connections");
+        symlink(&target, &link).unwrap();
+        assert!(Store::under(link).lock().is_err());
+        assert_eq!(
+            fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+    }
     #[test]
     fn model_choices_use_account_order_and_reject_hidden_or_invalid_entries() {
         let models=models(&serde_json::json!({"models":[{"slug":"fixture-b","display_name":"B","visibility":"list"},{"slug":"hidden","display_name":"Hidden","visibility":"hidden"},{"slug":"fixture-a","display_name":"A","visibility":"list"}]})).unwrap();

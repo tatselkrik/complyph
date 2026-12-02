@@ -19,3 +19,7 @@ target/
 local-data/
 .local/
 artifacts/
+
+# Python maintenance-tool caches
+__pycache__/
+*.pyc

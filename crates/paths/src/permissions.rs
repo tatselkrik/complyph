@@ -1,14 +1,41 @@
 use std::{io, path::Path};
 
+fn reject_redirected_directory(path: &Path) -> io::Result<()> {
+    // A trailing slash or `/.` must not turn a link check into a target check.
+    let normalized: std::path::PathBuf = path.components().collect();
+    let metadata = match std::fs::symlink_metadata(normalized) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    #[cfg(windows)]
+    let redirected = {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0 // FILE_ATTRIBUTE_REPARSE_POINT
+    };
+    #[cfg(not(windows))]
+    let redirected = metadata.file_type().is_symlink();
+    if redirected || !metadata.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Private storage cannot use a linked directory or reparse point. Choose its actual local directory.",
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(not(windows))]
 pub fn secure_directory(path: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
+    reject_redirected_directory(path)?;
     std::fs::create_dir_all(path)?;
+    reject_redirected_directory(path)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
 }
 
 #[cfg(windows)]
 pub fn secure_directory(path: &Path) -> io::Result<()> {
+    reject_redirected_directory(path)?;
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::{
         Foundation::*,
@@ -101,6 +128,7 @@ pub fn secure_directory(path: &Path) -> io::Result<()> {
     if error != ERROR_ALREADY_EXISTS {
         return Err(io::Error::from_raw_os_error(error as i32));
     }
+    reject_redirected_directory(path)?;
     if !path.is_dir() {
         return Err(io::Error::other("The workspace path is not a directory."));
     }
@@ -151,4 +179,30 @@ pub fn secure_directory(path: &Path) -> io::Result<()> {
         return Err(io::Error::from_raw_os_error(status as i32));
     }
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    #[test]
+    fn linked_private_directories_are_refused_without_changing_the_target() {
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("unrelated");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let link = temp.path().join("private");
+        symlink(&target, &link).unwrap();
+        for path in [link.clone(), link.join(".")] {
+            assert_eq!(
+                secure_directory(&path).unwrap_err().kind(),
+                io::ErrorKind::PermissionDenied
+            );
+        }
+        assert_eq!(
+            std::fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
+        assert_eq!(std::fs::read_dir(&target).unwrap().count(), 0);
+    }
 }

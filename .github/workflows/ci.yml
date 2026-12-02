@@ -8,8 +8,30 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  security:
+    name: Audit dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out public source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test and run the advisory gate
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_security_audit.py
+          mkdir -p dist/security
+          python3 scripts/audit-dependencies.py --output dist/security/dependency-audit.json
+      - name: Preserve advisory evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: complyph-security
+          path: dist/security/dependency-audit.json
+          if-no-files-found: error
+          retention-days: 14
   linux:
     name: Verify Linux downloader isolation
     runs-on: ubuntu-24.04
@@ -50,6 +72,7 @@ jobs:
         run: cargo clippy -p complyph-ai -p complyph-ai-network -p complyph-extract -p complyph-ocr -p complyph-library -p complyph-checks -p complyph-core -p complyph-reports -p complyph-updater --all-targets --locked -- -D warnings
   windows:
     name: Test, build, and install
+    needs: security
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -88,6 +111,13 @@ jobs:
             choco install nsis --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed.' }
           }
+      - name: Get the checked dependency report
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY --name complyph-security --dir target/security
+          if ($LASTEXITCODE -ne 0) { throw 'The checked dependency report could not be obtained.' }
       - name: Package the installer and app ZIP
         shell: pwsh
         run: ./scripts/package-windows.ps1

@@ -14,7 +14,10 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.16.1'
+$version = '0.16.2'
+$securityPath = Join-Path $root 'target/security/dependency-audit.json'
+$security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
+if ($security.profile -ne 'dependency-advisories-v1' -or $security.vulnerabilities.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains known vulnerabilities.' }
 $stage = Join-Path $root 'target/windows-package/ComplyPH'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $output, $stage, (Join-Path $stage 'Samples') | Out-Null
@@ -23,6 +26,8 @@ Copy-Item -LiteralPath $updater -Destination (Join-Path $stage 'complyph-updater
 Copy-Item -LiteralPath $aiNetwork -Destination (Join-Path $stage 'complyph-ai-network.exe')
 Copy-Item -LiteralPath (Join-Path $root 'assets/icon.ico') -Destination (Join-Path $stage 'ComplyPH.ico')
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $root 'SECURITY.md') -Destination (Join-Path $stage 'Security.md')
+Copy-Item -LiteralPath $securityPath -Destination (Join-Path $stage 'Security-audit.json')
 Copy-Item -LiteralPath (Join-Path $root 'assets/fonts/OFL.txt') -Destination (Join-Path $stage 'Lato-OFL.txt')
 Copy-Item -LiteralPath (Join-Path $root 'packaging/windows/THIRD_PARTY_NOTICES.txt') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'packaging/windows/Read-me.txt') -Destination $stage
@@ -70,7 +75,11 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Local AI safeguards and synthetic validation cases'
+    project = 'ComplyPH'; version = $version; milestone = 'Dependency security and private storage hardening'
+    security_profile = 'initial-security-hardening-v1'; url_dependency = '2.5.9'
+    linked_private_directories_rejected = $true; dependency_advisory_gate = $true
+    dependency_audit_lock_sha256 = $security.lock_sha256; dependency_audit_sha256 = (Get-FileHash -LiteralPath $securityPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    known_dependency_vulnerabilities = 0; dependency_maintenance_warnings = $security.maintenance_warnings.Count
     optional_ai_review = $true; ai_review_profile = 'complyph-ai-review-1'; ai_offline_default = $true
     ai_explicit_preview_send = $true; ai_local_redaction = $true; ai_local_audit_history = $true
     ai_plan_auth = 'Sign in with ChatGPT OAuth PKCE'; ai_api_key_fallback = $false

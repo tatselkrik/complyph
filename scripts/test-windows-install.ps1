@@ -53,7 +53,7 @@ $privateDatabase = Join-Path $legacyData 'private/workspace.sqlite3'
 $privateHash = (Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash
 $sentinel = Join-Path $legacyData 'private/preserve.fixture'
 'Synthetic preservation fixture.' | Set-Content -LiteralPath $sentinel
-$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.16.1.exe'
+$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.16.2.exe'
 $process = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "ComplyPH upgrade exit code: $($process.ExitCode)" }
 $application = Join-Path $installDirectory 'ComplyPH.exe'
@@ -487,7 +487,7 @@ $desktopErrors = $desktopProcess.StandardError.ReadToEndAsync()
 if (!$desktopProcess.WaitForExit(300000)) { $desktopProcess.Kill($true); throw 'Installed desktop-quality diagnostic timed out.' }
 if ($desktopProcess.ExitCode -ne 0) { throw ('Installed desktop-quality workflows failed: ' + $desktopErrors.GetAwaiter().GetResult()) }
 $desktopQuality = Get-Content -LiteralPath $desktopOutput -Raw | ConvertFrom-Json
-if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.16.1' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
+if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.16.2' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
 foreach ($case in $desktopQuality.layout_cases) { if ($case.passed -ne $true -or $case.scenarios -ne 14) { throw 'A desktop layout scenario failed.' } }
 foreach ($case in @($desktopQuality.keyboard_cases) + @($desktopQuality.recovery_cases)) { if ($case.passed -ne $true) { throw "Failed desktop workflow: $($case.name)" } }
 if ($desktopQuality.interactive_windows_display_tested -ne $false -or $desktopQuality.qualified_legal_review -ne $false) { throw 'Desktop evidence misrepresents its verification scope.' }
@@ -499,7 +499,7 @@ if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $pri
 $aiSafetyPrivateHash = (Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash
 $aiSafetyCatalogHash = (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash
 $aiSafetyOutput = Join-Path $fixtureRoot 'ai-safeguards.json'
-function Invoke-AiSafetyDiagnostic([string[]]$Arguments) {
+function Invoke-InstalledDiagnostic([string[]]$Arguments) {
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $application; $start.UseShellExecute = $false; $start.RedirectStandardError = $true
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
@@ -509,16 +509,16 @@ function Invoke-AiSafetyDiagnostic([string[]]$Arguments) {
     $null = $errors.GetAwaiter().GetResult()
     return $process.ExitCode
 }
-if ((Invoke-AiSafetyDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -ne 0) { throw 'Installed local AI safeguards failed.' }
+if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -ne 0) { throw 'Installed local AI safeguards failed.' }
 $aiSafety = Get-Content -LiteralPath $aiSafetyOutput -Raw | ConvertFrom-Json
 $expectedAiSafetyIds = @('redact_names','redact_contacts','redact_identifiers','redact_manual_unicode','preserve_numeric_terms','wire_allowlist','wire_unknown_fields','wire_instruction_edit','wire_source_edit','wire_size_bound','wire_duplicate_sources','citation_exact','citation_unknown_id','citation_invented_quote','citation_unapproved_quote','citation_edited_law','answer_malformed','stream_partial','stream_late_failure','stream_completed','stream_invalid_metadata','catalog_visibility_order','scope_identity_only','oauth_state_binding')
-if ($aiSafety.profile -ne 'ai-safeguards-v1' -or $aiSafety.version -ne '0.16.1' -or $aiSafety.synthetic_only -ne $true -or $aiSafety.network_requests -ne 0 -or $aiSafety.live_account_tested -ne $false -or $aiSafety.legal_accuracy_evaluated -ne $false) { throw 'Local AI safeguards misrepresent their scope.' }
+if ($aiSafety.profile -ne 'ai-safeguards-v1' -or $aiSafety.version -ne '0.16.2' -or $aiSafety.synthetic_only -ne $true -or $aiSafety.network_requests -ne 0 -or $aiSafety.live_account_tested -ne $false -or $aiSafety.legal_accuracy_evaluated -ne $false) { throw 'Local AI safeguards misrepresent their scope.' }
 if ($aiSafety.checks.Count -ne 24 -or (($aiSafety.checks | ForEach-Object { $_.id }) -join ',') -ne ($expectedAiSafetyIds -join ',') -or @($aiSafety.checks | Where-Object { $_.passed -ne $true }).Count -gt 0) { throw 'Incomplete local AI safeguard evidence.' }
 $aiSafetyHash = (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash
-if ((Invoke-AiSafetyDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -eq 0 -or (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash -ne $aiSafetyHash) { throw 'Local AI diagnostic did not preserve an existing report.' }
+if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -eq 0 -or (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash -ne $aiSafetyHash) { throw 'Local AI diagnostic did not preserve an existing report.' }
 $invalidAiReport = Join-Path $fixtureRoot 'invalid-ai-report.json'
 $invalidAiWorkspace = Join-Path $fixtureRoot 'invalid-ai-workspace'
-if ((Invoke-AiSafetyDiagnostic @('--ai-safety-check','--output',$invalidAiReport,'--data-dir',$invalidAiWorkspace)) -eq 0 -or (Test-Path -LiteralPath $invalidAiReport) -or (Test-Path -LiteralPath $invalidAiWorkspace)) { throw 'Local AI diagnostic accepted workspace arguments.' }
+if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$invalidAiReport,'--data-dir',$invalidAiWorkspace)) -eq 0 -or (Test-Path -LiteralPath $invalidAiReport) -or (Test-Path -LiteralPath $invalidAiWorkspace)) { throw 'Local AI diagnostic accepted workspace arguments.' }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $aiSafetyPrivateHash -or (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash -ne $aiSafetyCatalogHash) { throw 'Local AI diagnostic changed the default workspace.' }
 if (!(Test-Path -LiteralPath (Join-Path $installDirectory 'AI-validation.md'))) { throw 'AI validation guide is missing.' }
 $aiCases = Get-Content -LiteralPath (Join-Path $installDirectory 'Samples/expected-ai-review.json') -Raw | ConvertFrom-Json
@@ -527,6 +527,26 @@ foreach ($case in $aiCases.cases.PSObject.Properties) {
     $packaged = Join-Path $installDirectory ('Samples/' + $case.Name)
     if ((Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root ('examples/' + $case.Name)) -Algorithm SHA256).Hash) { throw 'A packaged AI sample differs from source.' }
 }
+# A junction at a private root must fail before target ACLs or contents change.
+$junctionTarget = Join-Path $fixtureRoot 'unrelated-security-target'
+$junctionRoot = Join-Path $fixtureRoot 'redirected-workspace'
+$junctionOutput = Join-Path $fixtureRoot 'junction-result.json'
+New-Item -ItemType Directory -Path $junctionTarget | Out-Null
+$junctionMarker = Join-Path $junctionTarget 'synthetic-marker.txt'
+'SYNTHETIC SECURITY CHECK ONLY' | Set-Content -LiteralPath $junctionMarker
+$junctionAcl = (Get-Acl -LiteralPath $junctionTarget).Sddl
+$junctionMarkerHash = (Get-FileHash -LiteralPath $junctionMarker -Algorithm SHA256).Hash
+New-Item -ItemType Junction -Path $junctionRoot -Target $junctionTarget | Out-Null
+if ((Invoke-InstalledDiagnostic @('--read-file',$original,'--output',$junctionOutput,'--data-dir',$junctionRoot)) -eq 0) { throw 'A private workspace accepted a directory junction.' }
+$junctionDotOutput = Join-Path $fixtureRoot 'junction-dot-result.json'
+if ((Invoke-InstalledDiagnostic @('--read-file',$original,'--output',$junctionDotOutput,'--data-dir',($junctionRoot + '\.'))) -eq 0) { throw 'A trailing dot bypassed private root rejection.' }
+if ((Get-Acl -LiteralPath $junctionTarget).Sddl -ne $junctionAcl -or (Get-ChildItem -LiteralPath $junctionTarget -Force).Count -ne 1 -or (Get-FileHash -LiteralPath $junctionMarker -Algorithm SHA256).Hash -ne $junctionMarkerHash) { throw 'Private root rejection changed the unrelated target.' }
+[IO.Directory]::Delete($junctionRoot)
+if (!(Test-Path -LiteralPath $junctionMarker)) { throw 'Junction cleanup removed its target.' }
+$installedSecurity = Get-Content -LiteralPath (Join-Path $installDirectory 'Security-audit.json') -Raw | ConvertFrom-Json
+if ($installedSecurity.profile -ne 'dependency-advisories-v1' -or $installedSecurity.vulnerabilities.Count -ne 0 -or $installedSecurity.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The installed dependency evidence does not match this source.' }
+if (!(Test-Path -LiteralPath (Join-Path $installDirectory 'Security.md'))) { throw 'The security scope guide is missing.' }
+if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $aiSafetyPrivateHash -or (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash -ne $aiSafetyCatalogHash) { throw 'Security diagnostics changed the default workspace.' }
 $catalogHash = (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash
 $reinstall = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 if ($reinstall.ExitCode -ne 0 -or !(Test-Path -LiteralPath $application)) { throw 'Reinstallation lost the registered installation location.' }
@@ -630,6 +650,7 @@ $result = [ordered]@{
     uninstalled = $true; private_fixture_preserved = $true; catalog_preserved = $true; original_preserved = $true
     installed_reader_passed = $true; private_schema_upgrade_passed = $true; current_version_upgrade_passed = $true
     private_schema = 7; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
+    installed_private_root_junction_refused = $true
     installed_ai_safeguards_passed = $true; ai_safeguards = $aiSafety; synthetic_ai_fixture_count = 3
     installed_ai_isolation_passed = $true; installed_ai_preview_passed = $true; ai_isolation = $aiIsolation; ai_live_account_tested = $false
     installed_document_revisions_passed = $true; released_v012_history_upgrade_passed = $true; document_revisions = $revisions
