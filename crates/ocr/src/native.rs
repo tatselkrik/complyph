@@ -61,7 +61,14 @@ fn library(path: &Path) -> Result<Library, String> {
     };
     #[cfg(not(windows))]
     let result = unsafe { Library::new(path) };
-    result.map_err(|_| "A bundled local OCR library could not be loaded. Reinstall the complete app and OCR folder.".into())
+    result.map_err(|error| {
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("native OCR library");
+        let code = std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<std::io::Error>())
+            .and_then(std::io::Error::raw_os_error)
+            .map(|code| format!(" (OS error {code})")).unwrap_or_default();
+        format!("The bundled {name} could not be loaded{code}. Reinstall the complete app and OCR folder.")
+    })
 }
 macro_rules! symbol {
     ($lib:expr,$name:literal) => {{
