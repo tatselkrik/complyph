@@ -627,6 +627,12 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
     // Close all launcher copies BEFORE the lowbox runs or can send readiness.
     // The launcher never reads the public bootstrap or any document frame.
     for (index, kind) in kinds.iter().enumerate() {
+        // The temporary public-code-only debugger emits the final bounded
+        // diagnostic after its prepare-only child exits. It retains output
+        // only; its input is closed and that mode cannot emit readiness.
+        if trace && index == 1 {
+            continue;
+        }
         if unsafe { windows_sys::Win32::System::Console::SetStdHandle(*kind, std::ptr::null_mut()) }
             == 0
             || unsafe { CloseHandle(handles[index]) } == 0

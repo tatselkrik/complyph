@@ -153,7 +153,7 @@ pub(super) fn collect(child: &Spawned) -> Result<String, String> {
                             )
                         };
                         messages.push_back(message.trim_matches('\0').to_owned());
-                        while messages.iter().map(String::len).sum::<usize>() > 6200 {
+                        while messages.iter().map(String::len).sum::<usize>() > 5000 {
                             messages.pop_front();
                         }
                     }
