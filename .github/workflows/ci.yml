@@ -139,8 +139,17 @@ jobs:
       - name: Verify capability-free reader startup
         shell: pwsh
         run: |
+          $lpacLogs = @(Get-WinEvent -ListLog '*LessPrivilegedAppContainer*' -ErrorAction SilentlyContinue)
+          foreach ($log in $lpacLogs) { wevtutil sl $log.LogName /e:true }
+          $readerStart = Get-Date
           cargo test -p complyph-reader --test isolation canaries_are_denied --locked
           $readerResult = $LASTEXITCODE
+          foreach ($log in $lpacLogs) {
+            Get-WinEvent -FilterHashtable @{ LogName=$log.LogName; StartTime=$readerStart } -MaxEvents 100 -ErrorAction SilentlyContinue | ForEach-Object {
+              $details = $_.ToXml()
+              if ($details -match 'ComplyPH|DocumentReader') { Write-Output ($details.Substring(0, [Math]::Min(6000, $details.Length))) }
+            }
+          }
           @'
           import pathlib,sys,os
           sys.path.insert(0,'scripts')
