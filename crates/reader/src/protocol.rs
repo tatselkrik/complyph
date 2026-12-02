@@ -71,7 +71,8 @@ impl Ready {
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum Stage {
-    Token = 1,
+    Launcher = 1,
+    Token,
     Preparation,
     Confinement,
     Filesystem,
@@ -91,16 +92,17 @@ pub fn stage(stage: Stage) -> Result<(), String> {
 }
 pub fn stage_label(value: u8) -> &'static str {
     match value {
-        1 => "security token",
-        2 => "public OCR preparation",
-        3 => "OS confinement",
-        4 => "filesystem checks",
-        5 => "TCP denial",
-        6 => "UDP denial",
-        7 => "child-process denial",
-        8 => "LPAC access control",
-        9 => "private desktop",
-        10 => "pipe identity",
+        1 => "trusted launcher",
+        2 => "security token",
+        3 => "public OCR preparation",
+        4 => "OS confinement",
+        5 => "filesystem checks",
+        6 => "TCP denial",
+        7 => "UDP denial",
+        8 => "child-process denial",
+        9 => "LPAC access control",
+        10 => "private desktop",
+        11 => "pipe identity",
         _ => "startup",
     }
 }

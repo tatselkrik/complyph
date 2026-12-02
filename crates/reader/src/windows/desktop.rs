@@ -35,6 +35,11 @@ fn object_name(object: HANDLE) -> Result<String, String> {
         .ok_or("The reader desktop name was invalid.")?;
     String::from_utf16(&value[..end]).map_err(|_| "The reader desktop name was invalid.".into())
 }
+pub(super) fn current_path() -> Result<Vec<u16>, String> {
+    let station = object_name(unsafe { GetProcessWindowStation() })?;
+    let desktop = object_name(unsafe { GetThreadDesktop(GetCurrentThreadId()) })?;
+    Ok(wide(format!("{station}\\{desktop}")))
+}
 impl PrivateDesktop {
     pub fn new(sid: &str) -> Result<Self, String> {
         let original = unsafe { GetProcessWindowStation() };
@@ -69,11 +74,25 @@ impl PrivateDesktop {
             lpSecurityDescriptor: descriptor.0,
             bInheritHandle: 0,
         };
-        let station =
+        let mut station =
             unsafe { CreateWindowStationW(wide(&name).as_ptr(), 1, 0x000f037f, &attributes) };
-        if station.is_null() {
-            return Err(error("create a noninteractive window station"));
+        if station.is_null() && unsafe { GetLastError() } == ERROR_ACCESS_DENIED {
+            // Standard users may request a system-generated name. CREATE_ONLY
+            // rejects any existing station, so an ordinary UI is never reused.
+            station = unsafe { CreateWindowStationW(std::ptr::null(), 1, 0x000f037f, &attributes) };
         }
+        if station.is_null() {
+            return Err(error("create a fresh noninteractive window station"));
+        }
+        let name = match object_name(station) {
+            Ok(name) if name != original_name => name,
+            _ => {
+                unsafe {
+                    CloseWindowStation(station);
+                }
+                return Err("The launcher requires a fresh private window station.".into());
+            }
+        };
         if unsafe { SetProcessWindowStation(station) } == 0 {
             unsafe {
                 CloseWindowStation(station);

@@ -340,6 +340,7 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         profile_sid: text_sid(profile.sid.0)?,
     })
     .map_err(|_| "The reader launcher metadata could not be encoded.")?;
+    let launcher_desktop = desktop::current_path()?;
     let child = suspended(Launch {
         executable: &executable,
         runtime,
@@ -351,7 +352,7 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
             stderr.as_raw_handle(),
         ],
         container: None,
-        desktop: None,
+        desktop: Some(&launcher_desktop),
         ocr: startup.settings.is_some(),
     })?;
     resume(&child)?;
@@ -563,6 +564,7 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
         return Err(error("read its container identity"));
     }
     let sid_guard = Local(sid);
+    crate::protocol::stage(crate::protocol::Stage::Launcher)?;
     let desktop = desktop::PrivateDesktop::new(&metadata.profile_sid)?;
     let mut startup = metadata.startup;
     startup.windows_desktop = Some(crate::protocol::WindowsDesktop {

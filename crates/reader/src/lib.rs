@@ -187,7 +187,7 @@ fn run_for(
         let result = (|| {
             let mut frames = 0;
             let proof = loop {
-                if frames >= 12 {
+                if frames >= 16 {
                     return Err("The reader exceeded its bounded startup stages.".into());
                 }
                 frames += 1;
