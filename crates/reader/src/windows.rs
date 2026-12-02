@@ -515,7 +515,7 @@ fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
             1,
             EXTENDED_STARTUPINFO_PRESENT
                 | CREATE_SUSPENDED
-                | CREATE_NO_WINDOW
+                | DETACHED_PROCESS
                 | CREATE_UNICODE_ENVIRONMENT,
             environment.as_ptr().cast(),
             wide(launch.runtime).as_ptr(),
