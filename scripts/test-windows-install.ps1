@@ -577,6 +577,8 @@ foreach ($name in @('Native-audit.json','Native-components.spdx.json','Native-in
 $installedNative = Get-Content -LiteralPath (Join-Path $installDirectory 'Native-audit.json') -Raw | ConvertFrom-Json
 if ($installedNative.profile -ne 'complyph-native-audit-1' -or $installedNative.vulnerabilities.Count -ne 0 -or $installedNative.diagnostic_only -ne $false -or $installedNative.inventory_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'packaging/native/inventory.json') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'Installed native assessment does not match the reviewed source.' }
 if ((Get-FileHash -LiteralPath (Join-Path $installDirectory 'Native-components.spdx.json') -Algorithm SHA256).Hash.ToLowerInvariant() -ne $installedNative.sbom_sha256) { throw 'Installed native SPDX hash mismatch.' }
+python (Join-Path $root 'scripts/verify_ocr_runtime.py') (Join-Path $installDirectory 'OCR')
+if ($LASTEXITCODE -ne 0) { throw 'Installed native DLLs do not match the assessed runtime.' }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $aiSafetyPrivateHash -or (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash -ne $aiSafetyCatalogHash) { throw 'Security diagnostics changed the default workspace.' }
 $catalogHash = (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash
 $reinstall = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
