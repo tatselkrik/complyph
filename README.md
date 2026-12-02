@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.16.0"><img src="https://img.shields.io/badge/version-0.16.0-142B49?style=flat-square" alt="Version 0.16.0"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.16.1"><img src="https://img.shields.io/badge/version-0.16.1-142B49?style=flat-square" alt="Version 0.16.1"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -28,6 +28,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Checks across seven domains:** a finite initial set with explicit coverage/exception/period/basis gates and exact offline legal provisions.
 - **Service incentive leave:** confirm employee coverage, qualifying service and exceptions; record the basis, inspect the annual paid entitlement and open Article 95 / Book III Rule V offline.
 
+- **Local AI safeguards:** run 24 fictional checks from Settings without a connection or document upload. Three sample documents and an [evaluation guide](docs/AI_VALIDATION.md) support later live testing; model/legal accuracy remains unverified.
 - **Optional AI review:** choose passages and legal excerpts, redact locally, edit the full outgoing preview and explicitly **Send to OpenAI**. Use eligible ChatGPT plans, including Plus where enabled; inspect separate AI suggestions and matched offline citations. [Controls and limits](docs/AI_REVIEW.md).
 - **Connected review:** independently scrolling document and findings panes; click a finding to jump to and highlight its PDF page or Word paragraph/table passage.
 - **Offline legal provisions:** open the complete supporting article, related provisions or full preserved source from the exact version used by a saved review.
@@ -55,9 +56,9 @@ Download the [latest Windows release](https://github.com/tatselkrik/complyph/rel
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.16.0/ComplyPH-Setup-0.16.0.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.16.0/ComplyPH-Windows-x64-0.16.0.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.16.0/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.16.1/ComplyPH-Setup-0.16.1.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.16.1/ComplyPH-Windows-x64-0.16.1.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.16.1/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -82,6 +83,8 @@ On smaller windows the connected review uses **Document text / Findings** tabs; 
 Open **AI review…** on a read document, connect with **Continue with ChatGPT**, and select an available model. Choose relevant passages and legal excerpts, prepare/redact locally, then inspect and edit every outgoing field. Confirm the preview and choose **Send to OpenAI**. Imports, folder intake and sign-in never submit document content. Results and submission history remain separate from numeric checks.
 
 Eligible Plus and other supported ChatGPT plans use the documented plan-usage route, subject to availability and shared limits. Plus is not API credit. Account limits/credit settings and OpenAI data policies apply; `store:false` does not guarantee zero retention. See the [AI review guide](docs/AI_REVIEW.md).
+
+Use **Settings → AI review safeguards → Run local AI checks** for a local diagnostic. It tests preview, redaction, citation and response safeguards with fictional inputs; it does not sign in, invoke a model or read your documents. See [AI validation](docs/AI_VALIDATION.md) for the three packaged samples and their expected behavior.
 
 ## Compare revised documents
 

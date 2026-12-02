@@ -48,6 +48,16 @@ fn compact_layout_keyboard_and_failed_reads_preserve_the_saved_history() {
     }
     assert_eq!(evidence["interactive_windows_display_tested"], false);
     assert_eq!(evidence["qualified_legal_review"], false);
+    for (name, count) in [
+        ("ai_preview_layout_cases", 12),
+        ("ai_connected_layout_cases", 12),
+        ("ai_history_layout_cases", 24),
+        ("ai_safety_settings_cases", 12),
+    ] {
+        assert_eq!(evidence[name], count);
+    }
+    assert_eq!(evidence["ai_safety_settings_passed"], true);
+    assert_eq!(evidence["ai_live_account_tested"], false);
     // Refuse both an existing result and an existing workspace before opening either.
     assert!(!run().status.success());
     assert_eq!(fs::read(&output).unwrap(), bytes);

@@ -1,4 +1,4 @@
-ComplyPH 0.16.0 - Optional AI review
+ComplyPH 0.16.1 - AI safeguards and validation samples
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -85,8 +85,9 @@ it is not a shared multi-user store. SQLite is not encrypted by the app. Removin
 a document entry deletes its cache, reports and tracking history, preserving the original file.
 Uninstall preserves active data, backups and original documents.
 
-The desktop has no HTTP client, AI or document upload feature. The separate
-AppContainer updater checks approved agency URLs only. Settings > Watched
+Offline checking stays local. Optional AI review sends only explicitly approved
+preview text to OpenAI through a separate confined helper. The independent
+AppContainer source updater checks approved agency URLs only. Settings > Watched
 document folder enables local, nonrecursive intake after a quiet interval.
 Folder intake adds entries only; it never runs OCR/reviews automatically.
 Pause or forget intake from Settings. Its local path/hash ledger persists across
@@ -124,7 +125,7 @@ facts stay unresolved. Only one Pag-IBIG employee salary band may be covered.
 Five cross-domain Word/PDF cases are included in Samples. Each new finding saves
 its own public source hashes and offline section locator. Old reports retain their
 original findings; ProgramData storage, source-update isolation and private data
-are preserved. No AI review is included.
+are preserved. Optional AI suggestions remain separate from these numeric checks.
 
 Library maintenance
 Open Legal library > Maintain library to edit version-bound metadata and identity
@@ -161,3 +162,11 @@ See Reading-quality.md for supported layouts, retained method history and limits
 
 OPTIONAL AI REVIEW
 Open AI review on a read document. Continue with ChatGPT, select an available model, choose relevant passages/legal excerpts, redact and edit locally, then approve the full preview and Send to OpenAI. Offline use remains the default. Eligible Plus/other supported plans depend on current availability and shared limits; this is not API credit. Any sensitive text remaining in the preview is sent. OpenAI policies apply; store:false does not guarantee zero retention. AI suggestions and local audit history are separate from numeric checks. See AI-review.md. Real-account access and physical Windows sign-in remain unverified by synthetic acceptance tests.
+
+AI review validation
+Settings > AI review safeguards > Run local AI checks runs 24 fictional checks
+without opening your documents, loading a connection or contacting OpenAI. Copy
+safeguard report copies technical results only. Samples contains Synthetic AI
+review baseline, issues and ambiguous Word files and expected-ai-review.json.
+See AI-validation.md for the separate, explicit live-account procedure and its
+expected behavior. These tests do not establish model accuracy or legal reliability.

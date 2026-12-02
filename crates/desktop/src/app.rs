@@ -98,6 +98,7 @@ pub struct ComplyApp {
     folder_watch: crate::folder_watch::FolderWatch,
     provision_view: crate::provision_view::ProvisionView,
     ai_view: crate::ai_view::AiView,
+    ai_safety: crate::ai_safety::AiSafety,
     workspace_picker: FileDialog,
     import_source: Option<PathBuf>,
     startup_error: Option<String>,
@@ -134,6 +135,7 @@ impl ComplyApp {
             folder_watch: crate::folder_watch::FolderWatch::default(),
             provision_view: crate::provision_view::ProvisionView::default(),
             ai_view: crate::ai_view::AiView::default(),
+            ai_safety: crate::ai_safety::AiSafety::default(),
             workspace_picker: FileDialog::new()
                 .title("Choose existing workspace folder")
                 .as_modal(true),
@@ -1169,6 +1171,8 @@ impl ComplyApp {
             self.save_preferences();
         }
         ui.add_space(18.0);
+        self.ai_safety.show(ui);
+        ui.add_space(18.0);
         widgets::card().show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new("Keyboard navigation").font(heading(19.0)));
@@ -1184,7 +1188,7 @@ impl ComplyApp {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| { widgets::icon(ui,Icon::Lock,22.0,NAVY); ui.label(RichText::new("Stored on this computer").font(heading(19.0))); });
             ui.add_space(8.0);
-            widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place; no document content is uploaded.");
+            widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place. Offline checking stays local; optional AI review shares only the preview you explicitly approve with OpenAI.");
             if widgets::secondary(ui,"Import an existing workspace…").clicked() {self.workspace_picker.pick_directory();}
             widgets::muted(ui,"For a workspace stored elsewhere: choose the folder containing private and library. Import only into an empty workspace; originals and old databases are preserved.");
             if let Some(paths) = &self.paths {
@@ -1202,7 +1206,7 @@ impl ComplyApp {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new("ComplyPH").font(heading(20.0)));
             widgets::muted(ui,"A private workspace for Philippine compliance document review.");
-            ui.label(RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION"), " · Desktop quality improvements")).size(12.5).color(MUTED));
+            ui.label(RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION"), " · Offline review and optional AI")).size(12.5).color(MUTED));
             ui.add_space(8.0);
             ui.label(RichText::new("Twenty source-cited checks across seven domains are available. Each requires confirmed applicability and evidence. Approved source URLs can be checked daily while the app is open.").size(12.5).color(AMBER));
         });

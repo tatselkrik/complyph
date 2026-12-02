@@ -14,7 +14,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.16.0'
+$version = '0.16.1'
 $stage = Join-Path $root 'target/windows-package/ComplyPH'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $output, $stage, (Join-Path $stage 'Samples') | Out-Null
@@ -35,6 +35,7 @@ Copy-Item -LiteralPath (Join-Path $root 'docs/REPORTS.md') -Destination (Join-Pa
 Copy-Item -LiteralPath (Join-Path $root 'docs/READING_QUALITY.md') -Destination (Join-Path $stage 'Reading-quality.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/DESKTOP_QUALITY.md') -Destination (Join-Path $stage 'Desktop-quality.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/AI_REVIEW.md') -Destination (Join-Path $stage 'AI-review.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs/AI_VALIDATION.md') -Destination (Join-Path $stage 'AI-validation.md')
 Copy-Item -LiteralPath (Join-Path $root 'library/starter/manifest.json') -Destination (Join-Path $output 'starter-library-manifest.json')
 $ocr = Join-Path $root 'target/ocr-runtime'
 foreach ($required in @('pdfium.dll','tesseract.dll','eng.traineddata','runtime-manifest.json','licenses')) {
@@ -69,11 +70,14 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Optional AI review with ChatGPT plan usage'
+    project = 'ComplyPH'; version = $version; milestone = 'Local AI safeguards and synthetic validation cases'
     optional_ai_review = $true; ai_review_profile = 'complyph-ai-review-1'; ai_offline_default = $true
     ai_explicit_preview_send = $true; ai_local_redaction = $true; ai_local_audit_history = $true
     ai_plan_auth = 'Sign in with ChatGPT OAuth PKCE'; ai_api_key_fallback = $false
     ai_network_isolation = 'Windows AppContainer ComplyPH.AIReview'; ai_live_account_tested = $false
+    ai_safety_profile = 'ai-safeguards-v1'; ai_safety_case_count = 24; synthetic_ai_fixture_count = 3
+    ai_connected_layout_cases = 12; ai_history_layout_cases = 24; ai_safety_settings_cases = 12
+    ai_legal_accuracy_evaluated = $false
     source_commit = $sourceCommit; target = 'x86_64-pc-windows-msvc'; signing = 'unsigned'
     desktop_quality = $true; desktop_quality_profile = 'initial-desktop-quality-v1'
     desktop_layout_cases = 12; desktop_scenarios_per_layout = 14; desktop_keyboard_cases = 5; desktop_recovery_cases = 3

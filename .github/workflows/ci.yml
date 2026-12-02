@@ -27,6 +27,16 @@ jobs:
       - name: Protect the CI resolver runtime files
         run: |
           set -euo pipefail
+          # systemd-resolved can recreate its own target with a service owner.
+          # Keep this disposable runner's DNS contents in a stable root-owned file.
+          # Production confinement remains unchanged and still rejects unsafe files.
+          if [ -L /etc/resolv.conf ]; then
+            resolver_snapshot="$(mktemp)"
+            cat /etc/resolv.conf > "$resolver_snapshot"
+            sudo install -o root -g root -m 0644 "$resolver_snapshot" /etc/complyph-ci-resolv.conf
+            sudo ln -sfn /etc/complyph-ci-resolv.conf /etc/resolv.conf
+            rm -f "$resolver_snapshot"
+          fi
           for file in /etc/resolv.conf /etc/hosts /etc/nsswitch.conf /etc/gai.conf /etc/host.conf /lib/x86_64-linux-gnu/libnss_dns.so.2 /lib/x86_64-linux-gnu/libnss_files.so.2; do
             if [ -f "$file" ]; then
               stat -Lc '%n %U:%G %a' "$file"

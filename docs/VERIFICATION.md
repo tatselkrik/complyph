@@ -1,4 +1,4 @@
-# Verification — ComplyPH 0.16.0
+# Verification — ComplyPH 0.16.1
 
 ## Automated Rust checks
 
@@ -138,3 +138,11 @@ New tests use a clearly labelled public synthetic RSA key to verify positive sig
 AI audit migration from private schema 6 to 7 preserves existing cache/report bytes, binds exact reading hashes, rejects changed/duplicate completions, survives reopening and cascades on document removal while preserving originals. Source-updater and AI-helper canaries test separate OS confinement; CI requires real Linux isolation and installed Windows AppContainer denial for documents, catalogs and synthetic credentials. The existing desktop-quality executable also renders the local AI preview at its twelve display combinations, applies synthetic local redaction, verifies edit fingerprint invalidation and confirms preparation created no submission.
 
 No real account tokens or private documents are used by these tests. Live eligible ChatGPT plan sign-in/model/inference access, physical Windows interaction and independent legal/AI accuracy evaluation remain unverified. See [AI review limits](AI_REVIEW.md).
+
+## Local AI safeguards and evaluation preparation (0.16.1)
+
+The `ai-safeguards-v1` profile exercises 24 named fictional cases using the actual redaction, request validation/fingerprinting, literal citation comparison, response parser, model catalog filter and OAuth state checks. Settings runs it without loading a connection or document; the real-executable `--ai-safety-check --output NEW-JSON` path starts before workspace initialization and refuses overwrite or workspace arguments. The installed Windows executable must reproduce the exact case list, with no changes to the default private/public data. The reported zero requests describes this local-only profile, not a live-model assessment.
+
+The twelve headless desktop combinations additionally exercise long synthetic account/model labels, matched and invented-quote simulated histories, and running/copying the Settings report. Tests confirm no submission starts automatically. Three reproducible fictional DOCX files have independently stated expected behavior and exact locally extracted text. The release includes their guide and expectations. See [AI validation](AI_VALIDATION.md).
+
+The new cases exposed a response-parser gap: completed responses with empty/whitespace-only or control-character response/model identifiers are now rejected. The Settings and packaged privacy copy now consistently disclose optional approved-text sharing. No rule thresholds, legal interpretations or schema versions changed. Live Plus access, actual model results, physical Windows displays/assistive technology and qualified legal review remain unverified.

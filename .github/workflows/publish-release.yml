@@ -115,12 +115,29 @@ jobs:
           assert manifest['ai_network_isolation'] == 'Windows AppContainer ComplyPH.AIReview'
           assert check['installed_ai_isolation_passed'] is check['installed_ai_preview_passed'] is True
           assert check['ai_isolation']['all_files_denied'] is True and check['ai_isolation']['files_tested'] == 4
+          assert check['installed_ai_safeguards_passed'] is True
+          safeguards = check['ai_safeguards']
+          assert safeguards['profile'] == manifest['ai_safety_profile'] == 'ai-safeguards-v1'
+          assert safeguards['version'] == version
+          assert safeguards['synthetic_only'] is True and safeguards['network_requests'] == 0
+          assert safeguards['live_account_tested'] is safeguards['legal_accuracy_evaluated'] is manifest['ai_legal_accuracy_evaluated'] is False
+          assert manifest['ai_safety_case_count'] == len(safeguards['checks']) == 24
+          assert [c['id'] for c in safeguards['checks']] == ['redact_names', 'redact_contacts', 'redact_identifiers', 'redact_manual_unicode', 'preserve_numeric_terms', 'wire_allowlist', 'wire_unknown_fields', 'wire_instruction_edit', 'wire_source_edit', 'wire_size_bound', 'wire_duplicate_sources', 'citation_exact', 'citation_unknown_id', 'citation_invented_quote', 'citation_unapproved_quote', 'citation_edited_law', 'answer_malformed', 'stream_partial', 'stream_late_failure', 'stream_completed', 'stream_invalid_metadata', 'catalog_visibility_order', 'scope_identity_only', 'oauth_state_binding']
+          assert all(c['passed'] is True for c in safeguards['checks'])
+          expected_ai = json.loads(Path('examples/expected-ai-review.json').read_text())
+          assert expected_ai['profile'] == 'initial-ai-evaluation-cases-v1' and expected_ai['synthetic_only'] is True
+          assert expected_ai['live_model_evaluated'] is expected_ai['qualified_legal_review'] is False
+          assert manifest['synthetic_ai_fixture_count'] == check['synthetic_ai_fixture_count'] == len(expected_ai['cases']) == 3
           assert manifest['reader_engine'] == 'complyph-text-2'
           assert manifest['desktop_quality'] is True and check['installed_desktop_quality_passed'] is True
           desktop = check['desktop_quality']
           assert desktop['profile'] == manifest['desktop_quality_profile'] == 'initial-desktop-quality-v1'
           assert desktop['version'] == version
           assert desktop['ai_preview_layout_cases'] == 12 and desktop['ai_live_account_tested'] is False
+          assert desktop['ai_connected_layout_cases'] == manifest['ai_connected_layout_cases'] == 12
+          assert desktop['ai_history_layout_cases'] == manifest['ai_history_layout_cases'] == 24
+          assert desktop['ai_safety_settings_cases'] == manifest['ai_safety_settings_cases'] == 12
+          assert desktop['ai_safety_settings_passed'] is True
           for flag in ('ai_local_redaction_passed','ai_preview_edit_invalidation_passed','ai_no_automatic_submission_passed'):
               assert desktop[flag] is True, flag
           assert manifest['desktop_layout_cases'] == len(desktop['layout_cases']) == 12
@@ -246,7 +263,7 @@ jobs:
               sys.path.insert(0, 'scripts')
               from verify_ocr_runtime import verify
               verify({item['name']: package.read(prefix + item['name']) for item in runtime['files']})
-              for basename, source in (('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
+              for basename, source in (('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
                   matches = [name for name in package.namelist() if name.endswith('/' + basename)]
                   assert len(matches) == 1 and package.read(matches[0]) == Path(source).read_bytes()
               for sample in [path.name for path in Path('examples').iterdir() if path.is_file()]:
@@ -277,7 +294,7 @@ jobs:
           assert release['targetCommitish'] == os.environ['EXPECTED_COMMIT']
           PY
           else
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$EXPECTED_COMMIT" --draft --title "ComplyPH $RELEASE_VERSION — Optional AI review" --notes-file "docs/releases/$RELEASE_TAG.md"
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$EXPECTED_COMMIT" --draft --title "ComplyPH $RELEASE_VERSION — AI safeguards and validation" --notes-file "docs/releases/$RELEASE_TAG.md"
           fi
       - name: Attach verified packages
         shell: bash

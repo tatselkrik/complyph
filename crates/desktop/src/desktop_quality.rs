@@ -37,6 +37,7 @@ struct Harness {
     screen: Rect,
     scale: f32,
     time: f64,
+    clipboard: Option<String>,
 }
 impl Harness {
     fn new(width: u32, height: u32, scale: f32) -> Self {
@@ -52,6 +53,7 @@ impl Harness {
             ),
             scale,
             time: 0.0,
+            clipboard: None,
         }
     }
     fn frame(&mut self, app: &mut ComplyApp, events: Vec<egui::Event>) -> egui::FullOutput {
@@ -87,6 +89,11 @@ impl Harness {
         });
         // The acceptance assertions inspect actual widget bounds, not raster textures.
         output.textures_delta.clear();
+        for command in &output.platform_output.commands {
+            if let egui::OutputCommand::CopyText(text) = command {
+                self.clipboard = Some(text.clone());
+            }
+        }
         output
     }
     fn settle(&mut self, app: &mut ComplyApp) -> egui::FullOutput {
@@ -703,6 +710,20 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
                 h.inspect(&output, page.label(), true)?;
                 scenarios += 1;
             }
+            app.page = Page::Settings;
+            let output = h.click(&mut app, "Run local AI checks")?;
+            h.inspect(&output, "Local AI safeguard results", true)?;
+            h.click(&mut app, "Copy safeguard report")?;
+            let copied: complyph_ai::validation::Report = serde_json::from_str(
+                h.clipboard
+                    .as_deref()
+                    .ok_or("The local safeguard report was not copied.")?,
+            )
+            .map_err(|_| "The copied local safeguard report was invalid.")?;
+            require(
+                copied.passed(),
+                "The Settings safeguard check did not pass.",
+            )?;
             app.page = Page::Review;
             app.selected = Some(doc.id);
             app.reader_view.open_retained(saved.clone());
@@ -747,6 +768,15 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
             let output = h.settle(&mut app);
             window_present(&output, "AI review · optional sharing")?;
             h.inspect(&output, "AI preview", true)?;
+            app.ai_view.quality_account()?;
+            let output = h.settle(&mut app);
+            h.inspect(&output, "AI account and model labels", true)?;
+            for matched in [true, false] {
+                app.ai_view
+                    .quality_history(app.workspace.as_ref().unwrap(), matched)?;
+                let output = h.settle(&mut app);
+                h.inspect(&output, "AI simulated result", true)?;
+            }
             h.click(&mut app, "Close window")
                 .map_err(|e| format!("AI preview close at scale {scale}: {e}"))?;
             app.page = Page::Library;
@@ -799,7 +829,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         "The original synthetic bytes were not restored.",
     )?;
     Ok(
-        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
+        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
     )
 }
 

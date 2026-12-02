@@ -6,6 +6,7 @@ pub mod protocol;
 pub mod redaction;
 pub mod review;
 pub mod stream;
+pub mod validation;
 
 use sha2::{Digest, Sha256};
 pub fn hash(bytes: &[u8]) -> String {

@@ -118,11 +118,15 @@ fn event(data: &str, text: &mut String, completed: &mut Option<Completed>) -> Re
             }
             let id = response["id"]
                 .as_str()
-                .filter(|s| s.len() <= 200)
+                .filter(|s| {
+                    !s.trim().is_empty() && s.len() <= 200 && !s.chars().any(char::is_control)
+                })
                 .ok_or("The completed AI response has no valid identifier.")?;
             let model = response["model"]
                 .as_str()
-                .filter(|s| s.len() <= 200)
+                .filter(|s| {
+                    !s.trim().is_empty() && s.len() <= 200 && !s.chars().any(char::is_control)
+                })
                 .ok_or("The completed AI response has no valid model.")?;
             let mut final_text = String::new();
             if let Some(outputs) = response["output"].as_array() {

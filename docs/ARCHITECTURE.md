@@ -16,7 +16,7 @@ ComplyPH 0.14.0 is a native Rust desktop application using egui/eframe. It combi
 | `complyph-paths` | Shared current/legacy data-root discovery | File/directory existence and process-name checks; no document/database content reads |
 | `complyph-updater` | Public-catalog coordinator, scheduler inputs and OS-confined HTTP worker | Public catalog only |
 
-The desktop and private-processing crates have no HTTP client or telemetry, AI integration, or runtime downloader. Source acquisition for the bundled collection is a maintainer activity involving public publications only.
+The desktop and private-processing crates have no HTTP client or telemetry. Separate confined helpers handle approved public-source updates and explicitly approved OpenAI requests. Offline checking requires neither helper. Initial bundled-source acquisition is a maintainer activity involving public publications only.
 
 ## Private document versions and comparisons
 

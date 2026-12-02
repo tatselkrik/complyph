@@ -130,6 +130,7 @@ impl AiView {
         self.load_connection();
     }
     pub(crate) fn quality_prepare(&mut self) -> Result<(), String> {
+        let history_count = self.history.len();
         let mut draft = Draft::new(
             "Employee name: Synthetic Example\nContact: fictional@example.invalid\nDaily hours: 9"
                 .into(),
@@ -152,9 +153,103 @@ impl AiView {
         }
         self.draft = Some(draft);
         self.approved = None;
-        if self.job.is_some() || !self.history.is_empty() {
+        if self.job.is_some() || self.history.len() != history_count {
             return Err("Preparing AI preview unexpectedly submitted a request.".into());
         }
+        Ok(())
+    }
+    pub(crate) fn quality_account(&mut self) -> Result<(), String> {
+        use complyph_ai::{
+            auth::{Credentials, Identity},
+            credentials::Model,
+        };
+        let mut state = State {
+            version: 1,
+            host_id: complyph_ai::host_id()?,
+            accounts: vec![],
+            active: None,
+        };
+        let id = state.install(Credentials {
+            identity: Identity {
+                issuer: "https://auth.openai.com".into(),
+                subject: "synthetic-quality-subject".into(),
+                email: format!("synthetic-{}@example.invalid", "long-label-".repeat(16)),
+                client_id: "synthetic-quality-client".into(),
+            },
+            access_token: "synthetic-not-a-real-access-token".into(),
+            refresh_token: None,
+            id_token: "synthetic-not-a-real-identity-token".into(),
+            scopes: vec!["resource.invoke".into(), "chatgpt.tokens.use.direct".into()],
+            expires_at: complyph_ai::now() + 3600,
+            nonce: "synthetic-quality-nonce".into(),
+        })?;
+        state
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .ok_or("Synthetic account unavailable.")?
+            .models = vec![Model {
+            slug: "synthetic-model".into(),
+            display_name: format!("Synthetic display model {}", "long-label ".repeat(14)),
+        }];
+        self.state = Some(state);
+        self.model = "synthetic-model".into();
+        self.approved = None;
+        Ok(())
+    }
+    pub(crate) fn quality_history(
+        &mut self,
+        workspace: &Workspace,
+        matched: bool,
+    ) -> Result<(), String> {
+        let (id, _, document_sha256, reading_sha256) = self
+            .document
+            .as_ref()
+            .ok_or("Synthetic document unavailable.")?;
+        let draft = self
+            .draft
+            .as_ref()
+            .ok_or("Synthetic preview unavailable.")?;
+        let source = draft
+            .references
+            .first()
+            .ok_or("Synthetic legal excerpt unavailable.")?;
+        let quote = if matched {
+            source.excerpt.chars().take(90).collect::<String>()
+        } else {
+            "Invented fictional quotation: never treat this as a legal rule.".into()
+        };
+        let captured = CapturedReview {
+            profile: complyph_ai::PROFILE.into(),
+            document_sha256: document_sha256.clone(),
+            reading_sha256: reading_sha256.clone(),
+            request: draft.request("synthetic-model")?,
+            references: draft.references.clone(),
+            account_label: "Synthetic diagnostic identity; not signed in".into(),
+        };
+        let result=serde_json::json!({"summary":"SIMULATED PROVIDER RESPONSE. No account was contacted and no legal accuracy is established.","issues":[{"description":"Fictional suggestion for interface testing only.","document_quote":"Daily hours: 9","source_id":source.id,"source_quote":quote,"questions":"This is a simulated result. Review applicability and evidence manually."}]}).to_string();
+        let (_, evidence) = complyph_ai::review::inspect_answer(&result, &captured)?;
+        if evidence[0].source_quote_matched != matched {
+            return Err("Synthetic citation expectation failed.".into());
+        }
+        let saved = workspace
+            .begin_ai_review(*id, captured)
+            .map_err(|e| e.to_string())?;
+        workspace
+            .finish_ai_review(
+                saved.id,
+                &saved.request_sha256,
+                Some(complyph_ai::stream::Completed {
+                    response_id: "resp_synthetic_diagnostic".into(),
+                    model: "synthetic-model".into(),
+                    text: result,
+                }),
+                "Simulated response; no model was invoked.",
+                false,
+            )
+            .map_err(|e| e.to_string())?;
+        self.selected_history = Some(saved.id);
+        self.reload(workspace);
         Ok(())
     }
     fn load_connection(&mut self) {
