@@ -34,14 +34,25 @@ their dispositions, reasons and supporting source evidence are preserved.
 ## Intermittent worker creation observation
 
 Run **47029504805** failed once with Win32 error 2 at trusted launcher startup.
-No private document was transferred before that failure. Its cause is unconfirmed.
+No private document was transferred before that failure.
 The stronger v0.17.2 checks passed 48 concurrent probes across branch and main,
-as well as normal installed Windows workflows.
+as well as normal installed Windows workflows. The longer bounded run
+**47067569779** then reproduced failures in both feature graphs: 12 of 18
+attempt groups failed, including worker creation with a present image/runtime,
+and AppContainer profile-creation HRESULTs `8000FFFF` and `8007000A`.
+
+The Windows broker now coordinates the whole profile lifecycle per user with
+a protected, non-inherited global mutex. The lease covers profile creation,
+worker execution, profile deletion and runtime cleanup. Waiting is bounded and
+cancellable before any document transfer. Concurrent calls remain concurrent
+at the API, queue for the isolated reader and retain fresh per-document LPACs.
+Independent broker processes and cancellation/deadline cases are tested.
 
 The bounded diagnostic runner compares the reader-only and complete workspace
 feature graphs, invoking each exact compiled test executable directly. Each
 graph runs the complete reader suite and eight additional concurrent cases:
-216 concurrent probes in total when all tests complete. Every failed attempt
+224 concurrent probes, including independent broker processes, when all tests
+complete. Every failed attempt
 fails the run; it is not retried or converted to success. Reports retain image
 hashes/imports, per-attempt logs and, on failure, bounded AppModel operational
 events from the disposable runner. No Security/authentication logs are read.
@@ -52,5 +63,5 @@ require all four jobs, actual installation and preservation tests. Diagnostic
 mode skips normal release jobs and cannot qualify a release.
 
 The run's `complyph-reader-startup-diagnostics` artifact records measured results
-and the exact source commit. Passing stress cases do not establish the cause of
-an unreproduced startup failure. No root-cause availability fix is claimed.
+and the exact source commit. This addresses the reproduced lifecycle overlap;
+it does not guarantee that arbitrary operating-system startup failures are absent.

@@ -85,6 +85,8 @@ def main():
         'source_commit': os.environ['GITHUB_SHA'], 'synthetic_only': True,
         'started_at': started.isoformat(), 'finished_at': dt.datetime.now(dt.timezone.utc).isoformat(),
         'stress_repetitions_per_graph': REPEATS, 'concurrent_launches_per_stress_case': 12,
+        'cross_process_probes_per_suite': 4, 'expected_concurrent_probes': 224,
+        'profile_coordination': 'per-user-global-mutex-v1',
         'builds': images, 'cases': results, 'errors': errors,
         'all_passed': not errors and len(results) == 2 * (REPEATS + 1)
                       and all(item['passed'] for item in results),

@@ -1,4 +1,15 @@
-# Verification — ComplyPH 0.17.2
+# Verification — ComplyPH 0.17.3
+
+## Windows reader lifecycle and advisory fingerprints (0.17.3)
+
+The bounded startup diagnostic compares narrow/workspace Cargo feature graphs,
+eight extra concurrent cases per graph, and independent broker processes. The
+Windows lease is tested for bounded waiting and cancellation; installed checks
+start four separate text/OCR brokers and require every confinement denial.
+Native advisory tests retain daily EPSS/risk values while binding descriptions,
+severity, CVSS, fixes, references and unknown fields. Missing fingerprint-policy
+metadata and changed security content fail closed. Full release qualification
+still requires all four jobs and actual installed Windows checks.
 
 ## Dependency maintenance (0.17.2)
 

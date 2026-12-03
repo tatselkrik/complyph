@@ -14,6 +14,8 @@ use std::{
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
     },
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
 };
 use windows_sys::Win32::{
     Foundation::*,
@@ -94,6 +96,110 @@ fn owner_sid() -> Result<String, String> {
     let user = unsafe { &*buffer.as_ptr().cast::<TOKEN_USER>() };
     text_sid(user.User.Sid)
 }
+
+/// Per-user, cross-process coordination. Workers never inherit this handle.
+pub(super) struct ProfileLease {
+    handle: OwnedHandle,
+    // Windows mutex ownership belongs to the acquiring thread.
+    _thread_bound: std::marker::PhantomData<std::rc::Rc<()>>,
+}
+impl ProfileLease {
+    pub(super) fn acquire(cancel: &AtomicBool, timeout: Duration) -> Result<Self, String> {
+        let owner = owner_sid()?;
+        let name = wide(format!("Global\\ComplyPH.DocumentReader.Profile.{owner}"));
+        let policy = wide(format!("O:{owner}D:P(A;;GA;;;SY)(A;;GA;;;{owner})"));
+        let mut descriptor = std::ptr::null_mut();
+        if unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                policy.as_ptr(),
+                1,
+                &mut descriptor,
+                std::ptr::null_mut(),
+            )
+        } == 0
+        {
+            return Err(error("protect profile coordination"));
+        }
+        let descriptor = Local(descriptor);
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: descriptor.0,
+            bInheritHandle: 0,
+        };
+        let raw = unsafe { CreateMutexW(&attributes, 0, name.as_ptr()) };
+        if raw.is_null() {
+            return Err(error("open protected profile coordination"));
+        }
+        let handle = unsafe { OwnedHandle::from_raw_handle(raw) };
+        let start = Instant::now();
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("Reading cancelled. The original is unchanged.".into());
+            }
+            if start.elapsed() >= timeout {
+                return Err("The Windows reader is busy. Wait for the other document to finish and try again. No document was sent.".into());
+            }
+            match unsafe { WaitForSingleObject(handle.as_raw_handle(), 20) } {
+                WAIT_OBJECT_0 => {
+                    return Ok(Self {
+                        handle,
+                        _thread_bound: std::marker::PhantomData,
+                    });
+                }
+                WAIT_TIMEOUT => {}
+                WAIT_ABANDONED => {
+                    unsafe {
+                        ReleaseMutex(handle.as_raw_handle());
+                    }
+                    return Err("Windows reader profile cleanup was interrupted. Try the document again. No document was sent.".into());
+                }
+                _ => return Err(error("wait for protected profile coordination")),
+            }
+        }
+    }
+}
+impl Drop for ProfileLease {
+    fn drop(&mut self) {
+        unsafe {
+            ReleaseMutex(self.handle.as_raw_handle());
+        }
+    }
+}
+
+#[cfg(test)]
+mod profile_lease_tests {
+    use super::*;
+
+    #[test]
+    fn queued_profile_acquisition_can_cancel_without_owning_the_lease() {
+        let cancel = std::sync::Arc::new(AtomicBool::new(false));
+        let _owner = ProfileLease::acquire(&cancel, Duration::from_secs(2)).unwrap();
+        let waiter_cancel = cancel.clone();
+        let (started, ready) = std::sync::mpsc::channel();
+        let waiter = std::thread::spawn(move || {
+            started.send(()).unwrap();
+            ProfileLease::acquire(&waiter_cancel, Duration::from_secs(2))
+                .err()
+                .unwrap()
+        });
+        ready.recv().unwrap();
+        cancel.store(true, Ordering::Relaxed);
+        assert!(waiter.join().unwrap().contains("cancelled"));
+    }
+
+    #[test]
+    fn queued_profile_acquisition_has_a_deadline() {
+        let _owner =
+            ProfileLease::acquire(&AtomicBool::new(false), Duration::from_secs(2)).unwrap();
+        let waiter = std::thread::spawn(|| {
+            ProfileLease::acquire(&AtomicBool::new(false), Duration::from_millis(25))
+                .err()
+                .unwrap()
+        });
+        assert!(waiter.join().unwrap().contains("busy"));
+    }
+}
+
 fn grant_runtime(path: &Path, container: PSID) -> Result<(), String> {
     let user = owner_sid()?;
     let container = text_sid(container)?;

@@ -156,6 +156,51 @@ fn concurrent_readers_keep_public_runtimes_and_denials_isolated() {
     }
     assert_eq!(fs::read_dir(protected).unwrap().count(), files.len());
 }
+
+#[cfg(windows)]
+#[test]
+fn separate_broker_processes_coordinate_profiles_and_preserve_denials() {
+    let temp = tempfile::tempdir().unwrap();
+    let protected = temp.path().join("protected");
+    complyph_paths::secure_directory(&protected).unwrap();
+    let canary = protected.join("Fictional private.docx");
+    fs::write(&canary, b"SYNTHETIC CROSS-PROCESS CANARY").unwrap();
+    let barrier = std::sync::Barrier::new(4);
+    std::thread::scope(|scope| {
+        let mut callers = Vec::new();
+        for index in 0..4 {
+            let canary = &canary;
+            let barrier = &barrier;
+            callers.push(scope.spawn(move || {
+                let mut command = Command::new(helper());
+                command
+                    .args(["--self-test-isolation", "--probe-file"])
+                    .arg(canary);
+                if index % 2 != 0 {
+                    command.arg("--with-ocr");
+                }
+                barrier.wait();
+                let output = command.output().unwrap();
+                assert!(
+                    output.status.success(),
+                    "Separate broker {index}: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                let proof: complyph_reader::IsolationReport =
+                    serde_json::from_slice(&output.stdout).unwrap();
+                assert!(proof.all_files_denied && proof.proof.valid(index % 2 != 0));
+            }));
+        }
+        for caller in callers {
+            caller.join().unwrap();
+        }
+    });
+    assert_eq!(
+        fs::read(&canary).unwrap(),
+        b"SYNTHETIC CROSS-PROCESS CANARY"
+    );
+    assert_eq!(fs::read_dir(protected).unwrap().count(), 1);
+}
 #[test]
 fn missing_or_cancelled_helper_cannot_receive_document_bytes() {
     let cancelled = AtomicBool::new(true);
