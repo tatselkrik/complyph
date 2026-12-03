@@ -103,6 +103,59 @@ fn confined_ocr_uses_prepared_code_and_model_and_preserves_originals() {
         assert_eq!(fs::read(examples().join(name)).unwrap(), bytes);
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn concurrent_readers_keep_public_runtimes_and_denials_isolated() {
+    let temp = tempfile::tempdir().unwrap();
+    let protected = temp.path().join("protected");
+    complyph_paths::secure_directory(&protected).unwrap();
+    let files = ["workspace.sqlite3", "Fictional original.docx"].map(|name| protected.join(name));
+    for file in &files {
+        fs::write(file, b"SYNTHETIC CONCURRENT READER CANARY").unwrap();
+    }
+    // Every launch must succeed and prove the same denials. This deliberately
+    // overlaps public-runtime preparation and per-container creation/cleanup;
+    // it never retries a failed launch or sends an actual private document.
+    for round in 0..3 {
+        let barrier = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..4)
+                .map(|index| {
+                    let barrier = &barrier;
+                    let files = &files;
+                    scope.spawn(move || {
+                        let ocr = index % 2 != 0;
+                        barrier.wait();
+                        let proof = complyph_reader::probe(
+                            helper(),
+                            files.to_vec(),
+                            ocr,
+                            &AtomicBool::new(false),
+                        )
+                        .unwrap_or_else(|error| {
+                            panic!(
+                                "Concurrent reader round {round}, index {index}, OCR {ocr}: {error}"
+                            )
+                        });
+                        assert!(proof.all_files_denied && proof.proof.valid(ocr));
+                        assert_eq!(proof.files_tested, files.len());
+                    })
+                })
+                .collect();
+            for handle in handles {
+                handle.join().unwrap();
+            }
+        });
+    }
+    for file in &files {
+        assert_eq!(
+            fs::read(file).unwrap(),
+            b"SYNTHETIC CONCURRENT READER CANARY"
+        );
+    }
+    assert_eq!(fs::read_dir(protected).unwrap().count(), files.len());
+}
 #[test]
 fn missing_or_cancelled_helper_cannot_receive_document_bytes() {
     let cancelled = AtomicBool::new(true);

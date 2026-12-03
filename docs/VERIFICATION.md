@@ -13,6 +13,12 @@ remain required. The advisory gate tests direct/transitive classifications and
 multiple resolved versions; direct notices block, remaining transitive notices
 stay visible. See [the assessed dependencies and limits](DEPENDENCY_MAINTENANCE.md).
 
+Windows reader isolation tests include three rounds of four overlapping text/OCR
+probes. Every launch must independently prove confinement; failed launches are
+not retried. This runs before the longer desktop suite as well as within it.
+Launch diagnostics capture the Win32 error immediately and report only the
+public prepared image/runtime's availability, without document paths or text.
+
 ## Automated Rust checks
 
 The native Linux suite covers the reader, rules, storage and network boundaries. The earlier 0.15.0 baseline passed 141 cases. Windows runs the corresponding suite and an additional AppContainer file-denial test. Reader lifecycle regressions verify rejected readiness, stalled startup and cancellation before private input; the former desktop-only stalled-child fixture has been replaced. Formatting and workspace Clippy are checked with warnings denied. Builds use the lockfile and pinned Rust toolchain.
