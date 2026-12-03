@@ -1,7 +1,8 @@
 //! Bounded link discovery from explicitly approved official publication pages.
 //! Links are public citations only. Discovering a link never approves a download.
+use super::datetime::unix_seconds;
 use super::*;
-use chrono::Utc;
+use jiff::Timestamp;
 use scraper::{Html, Selector};
 use std::collections::BTreeMap;
 
@@ -139,7 +140,7 @@ impl LibraryCatalog {
                 "Choose a supported compliance domain.".into(),
             ));
         }
-        self.connection.execute("INSERT INTO publication_pages(url,domain_id,enabled,approved_at) VALUES(?1,?2,1,?3) ON CONFLICT(url) DO UPDATE SET domain_id=excluded.domain_id,enabled=1,approved_at=excluded.approved_at,lease_token=NULL,lease_until=NULL",params![url,domain,Utc::now().timestamp()])?;
+        self.connection.execute("INSERT INTO publication_pages(url,domain_id,enabled,approved_at) VALUES(?1,?2,1,?3) ON CONFLICT(url) DO UPDATE SET domain_id=excluded.domain_id,enabled=1,approved_at=excluded.approved_at,lease_token=NULL,lease_until=NULL",params![url,domain,unix_seconds(Timestamp::now())])?;
         Ok(())
     }
     pub fn disable_publication_page(&self, id: i64) -> Result<()> {
@@ -167,7 +168,7 @@ impl LibraryCatalog {
             .collect::<std::result::Result<_, _>>()?)
     }
     pub fn due_publication_page_ids(&self, due_only: bool) -> Result<Vec<i64>> {
-        let now = Utc::now().timestamp();
+        let now = unix_seconds(Timestamp::now());
         let mut stmt=self.connection.prepare("SELECT id FROM publication_pages WHERE enabled=1 AND (lease_until IS NULL OR lease_until<?1) AND (?2=0 OR last_attempt IS NULL OR last_attempt<=?1-86400 OR last_status='checking') ORDER BY COALESCE(last_attempt,0),id LIMIT 10")?;
         Ok(stmt
             .query_map(params![now, due_only], |r| r.get(0))?
@@ -180,7 +181,7 @@ impl LibraryCatalog {
     ) -> Result<Option<PublicationTarget>> {
         let tx =
             rusqlite::Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
-        let now = Utc::now().timestamp();
+        let now = unix_seconds(Timestamp::now());
         let url:Option<String>=tx.query_row("SELECT url FROM publication_pages WHERE id=?1 AND enabled=1 AND (lease_until IS NULL OR lease_until<?2) AND (?3=0 OR last_attempt IS NULL OR last_attempt<=?2-86400 OR last_status='checking')",params![id,now,due_only],|r|r.get(0)).optional()?;
         let Some(url) = url else { return Ok(None) };
         approved_update_url(&url)?;
@@ -188,7 +189,7 @@ impl LibraryCatalog {
             format!(
                 "{}-{id}-{}",
                 std::process::id(),
-                Utc::now().timestamp_nanos_opt().unwrap_or_default()
+                Timestamp::now().as_nanosecond()
             )
             .as_bytes(),
         );
@@ -205,7 +206,7 @@ impl LibraryCatalog {
         target: &PublicationTarget,
         reply: UpdateReply,
     ) -> Result<DiscoveryReceipt> {
-        let now = Utc::now().timestamp();
+        let now = unix_seconds(Timestamp::now());
         let parsed = (|| -> Result<(Vec<u8>, PublicationLinks)> {
             let UpdateReply::Download {
                 resolved_url,
@@ -319,7 +320,7 @@ impl LibraryCatalog {
         reviewer: &LibraryReviewer,
     ) -> Result<()> {
         let reviewer = reviewer.validated()?;
-        self.connection.execute("INSERT INTO publication_link_reviews(link_id,decision,actor,basis,review_on,recorded_at) VALUES(?1,?2,?3,?4,?5,?6)",params![id,if dismiss{"dismissed"}else{"reopened"},reviewer.actor,reviewer.basis,reviewer.review_on,Utc::now().timestamp()])?;
+        self.connection.execute("INSERT INTO publication_link_reviews(link_id,decision,actor,basis,review_on,recorded_at) VALUES(?1,?2,?3,?4,?5,?6)",params![id,if dismiss{"dismissed"}else{"reopened"},reviewer.actor,reviewer.basis,reviewer.review_on,unix_seconds(Timestamp::now())])?;
         Ok(())
     }
     pub fn publication_page_original(&self, page_id: i64) -> Result<Vec<u8>> {

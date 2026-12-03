@@ -317,7 +317,7 @@ jobs:
               native_files = {item['name']: package.read(prefix + item['name']) for item in runtime['files']}
               verify(native_files)
               verify_manifest(runtime, native_files, Path('packaging/native/inventory.json').read_bytes())
-              for basename, source in (('Native-security.md','docs/NATIVE_SECURITY.md'),('Native-inventory.json','packaging/native/inventory.json'),('Native-reviews.json','packaging/native/reviews.json'),('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
+              for basename, source in (('Dependency-maintenance.md','docs/DEPENDENCY_MAINTENANCE.md'),('Native-security.md','docs/NATIVE_SECURITY.md'),('Native-inventory.json','packaging/native/inventory.json'),('Native-reviews.json','packaging/native/reviews.json'),('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
                   matches = [name for name in package.namelist() if name.endswith('/' + basename)]
                   assert len(matches) == 1 and package.read(matches[0]) == Path(source).read_bytes()
               for sample in [path.name for path in Path('examples').iterdir() if path.is_file()]:
@@ -336,7 +336,12 @@ jobs:
               security_bytes = package.read(security_paths[0])
               assert hashlib.sha256(security_bytes).hexdigest() == manifest['dependency_audit_sha256']
               security = json.loads(security_bytes)
-              assert security['profile'] == 'dependency-advisories-v1' and not security['vulnerabilities']
+              assert security['profile'] == 'dependency-advisories-v2' and not security['vulnerabilities']
+              assert security['direct_maintenance_warnings'] == []
+              assert manifest['direct_maintenance_gate'] is True and manifest['direct_maintenance_warnings'] == 0
+              assert check['installed_direct_maintenance_gate_passed'] is True
+              assert manifest['dependency_maintenance_profile'] == 'direct-dependency-maintenance-v1'
+              assert manifest['date_library'] == 'jiff-1.1.0' and manifest['report_font_library'] == 'skrifa-0.50.0'
               assert security['lock_sha256'] == manifest['dependency_audit_lock_sha256']
               assert len(security['maintenance_warnings']) == manifest['dependency_maintenance_warnings']
               def native_member(basename):

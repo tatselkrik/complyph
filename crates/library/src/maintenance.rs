@@ -1,6 +1,7 @@
 //! Append-only public-library review history and explicit version/rule activation.
+use super::datetime::{rfc3339, unix_seconds};
 use super::*;
-use chrono::{NaiveDate, Utc};
+use jiff::{Timestamp, ZonedDateTime, civil::Date};
 
 pub(super) fn migrate(tx: &rusqlite::Transaction<'_>) -> Result<()> {
     tx.execute_batch("
@@ -51,10 +52,10 @@ pub struct LibraryReviewer {
 }
 impl LibraryReviewer {
     pub fn validated(&self) -> Result<Self> {
-        let date = NaiveDate::parse_from_str(&self.review_on, "%Y-%m-%d")
+        let date = Date::strptime("%Y-%m-%d", &self.review_on)
             .map_err(|_| invalid("Use a real review date in YYYY-MM-DD format."))?;
-        if date.format("%Y-%m-%d").to_string() != self.review_on
-            || date > chrono::Local::now().date_naive()
+        if date.strftime("%Y-%m-%d").to_string() != self.review_on
+            || date > ZonedDateTime::now().date()
         {
             return Err(invalid(
                 "The review date must use YYYY-MM-DD and cannot be in the future.",
@@ -237,7 +238,7 @@ impl LibraryCatalog {
         data: &impl Serialize,
         reviewer: &LibraryReviewer,
     ) -> Result<i64> {
-        self.connection.execute("INSERT INTO source_events(source_id,content_sha256,kind,data_json,actor,basis,review_on,recorded_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,hash,kind,serde_json::to_string(data)?,reviewer.actor,reviewer.basis,reviewer.review_on,Utc::now().timestamp()])?;
+        self.connection.execute("INSERT INTO source_events(source_id,content_sha256,kind,data_json,actor,basis,review_on,recorded_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,hash,kind,serde_json::to_string(data)?,reviewer.actor,reviewer.basis,reviewer.review_on,unix_seconds(Timestamp::now())])?;
         Ok(self.connection.last_insert_rowid())
     }
     fn latest_event(&self, id: i64, hash: &str, kind: &str) -> Result<Option<(i64, String)>> {
@@ -364,9 +365,10 @@ impl LibraryCatalog {
                         |r| r.get(0),
                     )?;
                     metadata.verified_at_unix = at;
-                    metadata.verified_at_utc = chrono::DateTime::from_timestamp(at, 0)
-                        .ok_or_else(|| invalid("Invalid source identity-review timestamp."))?
-                        .to_rfc3339();
+                    metadata.verified_at_utc = rfc3339(
+                        Timestamp::from_second(at)
+                            .map_err(|_| invalid("Invalid source identity-review timestamp."))?,
+                    );
                 } else {
                     metadata.verified_at_unix = 0;
                     metadata.verified_at_utc.clear();
@@ -439,7 +441,7 @@ impl LibraryCatalog {
             .map(i64::try_from)
             .transpose()
             .map_err(|_| invalid("Invalid candidate page count."))?;
-        self.connection.execute("INSERT OR IGNORE INTO candidate_readings(change_id,reading_text,text_sha256,extraction,pages,prepared_at) VALUES(?1,?2,?3,?4,?5,?6)",params![change_id,file.reading_text,sha256(file.reading_text.as_bytes()),file.extraction_note,pages,Utc::now().timestamp()])?;
+        self.connection.execute("INSERT OR IGNORE INTO candidate_readings(change_id,reading_text,text_sha256,extraction,pages,prepared_at) VALUES(?1,?2,?3,?4,?5,?6)",params![change_id,file.reading_text,sha256(file.reading_text.as_bytes()),file.extraction_note,pages,unix_seconds(Timestamp::now())])?;
         self.prepared_candidate(change_id)
     }
     pub fn prepared_candidate(&self, change_id: i64) -> Result<PreparedCandidate> {
@@ -501,7 +503,7 @@ impl LibraryCatalog {
         base: &str,
         reviewer: &LibraryReviewer,
     ) -> Result<()> {
-        self.connection.execute("INSERT INTO candidate_decisions(change_id,decision,base_sha256,actor,basis,review_on,recorded_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![id,decision,base,reviewer.actor,reviewer.basis,reviewer.review_on,Utc::now().timestamp()])?;
+        self.connection.execute("INSERT INTO candidate_decisions(change_id,decision,base_sha256,actor,basis,review_on,recorded_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![id,decision,base,reviewer.actor,reviewer.basis,reviewer.review_on,unix_seconds(Timestamp::now())])?;
         Ok(())
     }
     pub fn dismiss_candidate(
@@ -547,18 +549,18 @@ impl LibraryCatalog {
             ));
         }
         let mut metadata = old.metadata;
-        let date = Utc::now();
+        let date = Timestamp::now();
         metadata.provenance = Provenance::ReviewedDownload;
         metadata.source_url = candidate.change.url.clone();
         metadata.official_reference_url = Some(candidate.change.url.clone());
         metadata.resolved_url = candidate.change.resolved_url.clone();
         metadata.acquired_at_unix = candidate.change.downloaded_at;
-        metadata.acquired_at_utc =
-            chrono::DateTime::from_timestamp(candidate.change.downloaded_at, 0)
-                .ok_or_else(|| invalid("Invalid download date."))?
-                .to_rfc3339();
-        metadata.verified_at_unix = date.timestamp();
-        metadata.verified_at_utc = date.to_rfc3339();
+        metadata.acquired_at_utc = rfc3339(
+            Timestamp::from_second(candidate.change.downloaded_at)
+                .map_err(|_| invalid("Invalid download date."))?,
+        );
+        metadata.verified_at_unix = unix_seconds(date);
+        metadata.verified_at_utc = rfc3339(date);
         metadata.raw_path = format!("adopted/{}", candidate.change.content_sha256);
         metadata.raw_sha256 = candidate.change.content_sha256.clone();
         metadata.raw_bytes = raw.len() as u64;
@@ -576,13 +578,13 @@ impl LibraryCatalog {
         );
         metadata.acquisition_headers.clear();
         validate_payload(&metadata, &raw, &candidate.text)?;
-        tx.execute("INSERT OR IGNORE INTO source_versions(source_id,content_sha256,local_path,retrieved_at) VALUES(?1,?2,?3,?4)",params![candidate.change.source_id,metadata.raw_sha256,format!("sqlite:source_snapshots/{}",metadata.raw_sha256),date.timestamp()])?;
+        tx.execute("INSERT OR IGNORE INTO source_versions(source_id,content_sha256,local_path,retrieved_at) VALUES(?1,?2,?3,?4)",params![candidate.change.source_id,metadata.raw_sha256,format!("sqlite:source_snapshots/{}",metadata.raw_sha256),unix_seconds(date)])?;
         let version_id: i64 = tx.query_row(
             "SELECT id FROM source_versions WHERE source_id=?1 AND content_sha256=?2",
             params![candidate.change.source_id, metadata.raw_sha256],
             |r| r.get(0),
         )?;
-        tx.execute("INSERT OR IGNORE INTO source_snapshots(version_id,raw_bytes,reading_text,metadata_json,verified_at) VALUES(?1,?2,?3,?4,?5)",params![version_id,raw,candidate.text,serde_json::to_string(&metadata)?,date.timestamp()])?;
+        tx.execute("INSERT OR IGNORE INTO source_snapshots(version_id,raw_bytes,reading_text,metadata_json,verified_at) VALUES(?1,?2,?3,?4,?5)",params![version_id,raw,candidate.text,serde_json::to_string(&metadata)?,unix_seconds(date)])?;
         let saved =
             self.snapshot_for_review(&metadata.key, &metadata.raw_sha256, &metadata.text_sha256)?;
         self.activate_version(candidate.change.source_id, version_id, &saved.metadata)?;
@@ -767,8 +769,7 @@ impl LibraryCatalog {
         let mut annotated = active.metadata.clone();
         self.apply_annotations(id, &mut annotated)?;
         let period_ready = annotated.effective_from.as_deref().is_none_or(|date| {
-            NaiveDate::parse_from_str(date, "%Y-%m-%d")
-                .is_ok_and(|date| date <= chrono::Local::now().date_naive())
+            Date::strptime("%Y-%m-%d", date).is_ok_and(|date| date <= ZonedDateTime::now().date())
         });
         let mut state = RuleLibraryState {
             dependency: profile,
@@ -885,7 +886,7 @@ impl LibraryCatalog {
                 "An update-required assessment cannot resolve a legal-change hold.",
             ));
         }
-        tx.execute("INSERT INTO rule_revalidations(rule_id,token,decision,actor,basis,review_on,test_reference,recorded_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![rule_id,state.token,if review.unchanged_profile{"unchanged_profile"}else{"update_required"},reviewer.actor,reviewer.basis,reviewer.review_on,test,Utc::now().timestamp()])?;
+        tx.execute("INSERT INTO rule_revalidations(rule_id,token,decision,actor,basis,review_on,test_reference,recorded_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![rule_id,state.token,if review.unchanged_profile{"unchanged_profile"}else{"update_required"},reviewer.actor,reviewer.basis,reviewer.review_on,test,unix_seconds(Timestamp::now())])?;
         let id = tx.last_insert_rowid();
         if review.unchanged_profile
             && let Some(through) = state.update_hold_id

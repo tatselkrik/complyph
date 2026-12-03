@@ -1,6 +1,7 @@
 //! Public official-source snapshots only. No private-workspace or HTTP dependency.
 mod bundled;
 mod comparison;
+mod datetime;
 mod discovery;
 mod maintenance;
 mod manual;

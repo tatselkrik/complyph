@@ -1,6 +1,7 @@
 //! Local reference intake. URLs are citations only; this module never fetches them.
+use super::datetime::{date_seconds, rfc3339, unix_seconds};
 use super::*;
-use chrono::{NaiveDate, Utc};
+use jiff::{Timestamp, civil::Date};
 use url::Url;
 
 const MAX_RAW_BYTES: usize = 32 * 1024 * 1024;
@@ -76,12 +77,12 @@ fn date(value: &Option<String>, label: &str) -> Result<Option<String>> {
     match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
         None => Ok(None),
         Some(value) => {
-            let parsed = NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
+            let parsed = Date::strptime("%Y-%m-%d", value).map_err(|_| {
                 invalid(format!(
                     "{label} must be a real date in YYYY-MM-DD format, or blank."
                 ))
             })?;
-            if parsed.format("%Y-%m-%d").to_string() != value {
+            if parsed.strftime("%Y-%m-%d").to_string() != value {
                 return Err(invalid(format!("{label} must use YYYY-MM-DD format.")));
             }
             Ok(Some(value.into()))
@@ -222,7 +223,7 @@ impl LibraryCatalog {
             )?;
             (transaction.last_insert_rowid(), key, false)
         };
-        let now = Utc::now();
+        let now = Timestamp::now();
         let checked = input.verification == ManualVerification::IdentityChecked;
         let provenance = if checked {
             Provenance::ManualIdentityChecked
@@ -239,14 +240,10 @@ impl LibraryCatalog {
             domains: input.domains,
             source_url: input.official_url,
             resolved_url: String::new(),
-            acquired_at_utc: now.to_rfc3339(),
-            acquired_at_unix: now.timestamp(),
-            verified_at_utc: if checked {
-                now.to_rfc3339()
-            } else {
-                String::new()
-            },
-            verified_at_unix: if checked { now.timestamp() } else { 0 },
+            acquired_at_utc: rfc3339(now),
+            acquired_at_unix: unix_seconds(now),
+            verified_at_utc: if checked { rfc3339(now) } else { String::new() },
+            verified_at_unix: if checked { unix_seconds(now) } else { 0 },
             raw_path: format!("manual/{hash}.{extension}"),
             raw_mime: file.mime,
             raw_bytes: file.raw.len() as u64,
@@ -291,16 +288,10 @@ impl LibraryCatalog {
                 params![source_id, domain],
             )?;
         }
-        let unix_date = |value: &Option<String>| {
-            value
-                .as_ref()
-                .and_then(|v| NaiveDate::parse_from_str(v, "%Y-%m-%d").ok())
-                .and_then(|d| d.and_hms_opt(0, 0, 0))
-                .map(|d| d.and_utc().timestamp())
-        };
+        let unix_date = |value: &Option<String>| value.as_deref().and_then(date_seconds);
         transaction.execute("INSERT INTO source_versions(source_id,content_sha256,local_path,retrieved_at,published_at,effective_from)
             VALUES(?1,?2,?3,?4,?5,?6)", params![source_id, metadata.raw_sha256,
-            format!("sqlite:source_snapshots/{}", metadata.raw_sha256), now.timestamp(), unix_date(&metadata.issued_on), unix_date(&metadata.effective_from)])?;
+            format!("sqlite:source_snapshots/{}", metadata.raw_sha256), unix_seconds(now), unix_date(&metadata.issued_on), unix_date(&metadata.effective_from)])?;
         let version_id = transaction.last_insert_rowid();
         transaction.execute("INSERT INTO source_snapshots(version_id,raw_bytes,reading_text,metadata_json,verified_at)
             VALUES(?1,?2,?3,?4,?5)", params![version_id, file.raw, file.reading_text, serde_json::to_string(&metadata)?, metadata.verified_at_unix])?;

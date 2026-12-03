@@ -9,8 +9,8 @@ publish.workspace = true
 [dependencies]
 complyph-core = { path = "../core" }
 lopdf.workspace = true
-ttf-parser.workspace = true
-chrono.workspace = true
+skrifa.workspace = true
+jiff.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true

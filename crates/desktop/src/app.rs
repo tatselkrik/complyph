@@ -1,7 +1,6 @@
 use crate::library_view::LibraryView;
 use crate::theme::*;
 use crate::widgets::{self, Icon};
-use chrono::{DateTime, Local};
 use complyph_core::{Document, Preferences, Workspace, WorkspaceError, WorkspacePaths};
 use complyph_library::{LibraryCatalog, LibrarySummary};
 use eframe::egui::{
@@ -9,6 +8,7 @@ use eframe::egui::{
     StrokeKind, Ui, UiBuilder, pos2, vec2,
 };
 use egui_file_dialog::{FileDialog, Filter};
+use jiff::{Timestamp, tz::TimeZone};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -1669,7 +1669,34 @@ fn format_size(bytes: u64) -> String {
 }
 
 pub(crate) fn format_date(timestamp: i64) -> String {
-    DateTime::from_timestamp(timestamp, 0)
-        .map(|d| d.with_timezone(&Local).format("%b %-d, %Y").to_string())
+    format_date_in_zone(timestamp, TimeZone::system())
+}
+
+fn format_date_in_zone(timestamp: i64, zone: TimeZone) -> String {
+    Timestamp::from_second(timestamp)
+        .ok()
+        .map(|d| d.to_zoned_datetime(zone).strftime("%b %-d, %Y").to_string())
         .unwrap_or_else(|| "Unknown date".to_owned())
+}
+
+#[cfg(test)]
+mod date_tests {
+    use super::*;
+
+    #[test]
+    fn local_dates_preserve_day_year_boundaries_and_unknown_values() {
+        // 2024-01-01 00:30 UTC falls on the prior local day at UTC-8.
+        let timestamp = 1704069000;
+        assert_eq!(format_date_in_zone(timestamp, TimeZone::UTC), "Jan 1, 2024");
+        assert_eq!(
+            format_date_in_zone(timestamp, TimeZone::fixed(jiff::tz::offset(8))),
+            "Jan 1, 2024"
+        );
+        assert_eq!(
+            format_date_in_zone(timestamp, TimeZone::fixed(jiff::tz::offset(-8))),
+            "Dec 31, 2023"
+        );
+        assert_eq!(format_date_in_zone(-1, TimeZone::UTC), "Dec 31, 1969");
+        assert_eq!(format_date_in_zone(i64::MAX, TimeZone::UTC), "Unknown date");
+    }
 }

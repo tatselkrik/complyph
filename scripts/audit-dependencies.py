@@ -9,7 +9,7 @@ import sys
 import tomllib
 import urllib.request
 
-PROFILE = 'dependency-advisories-v1'
+PROFILE = 'dependency-advisories-v2'
 API = 'https://api.osv.dev/v1/'
 MAX_RESPONSE = 8 * 1024 * 1024
 
@@ -55,8 +55,36 @@ def classification(advisory, package):
     return 'vulnerability'
 
 
+def direct_registry_packages(lock, registry):
+    """Use resolved direct edges, including versions, without running Cargo."""
+    by_name = {}
+    for name, version in registry:
+        by_name.setdefault(name, set()).add(version)
+    result = set()
+    for package in lock['package']:
+        if package.get('source') or not package['name'].startswith('complyph-'):
+            continue
+        for dependency in package.get('dependencies', []):
+            parts = dependency.split()
+            if not parts or parts[0] not in by_name:
+                continue  # Another workspace/path package.
+            name = parts[0]
+            if len(parts) == 1:
+                if len(by_name[name]) != 1:
+                    raise ValueError('An ambiguous direct dependency needs assessment.')
+                version = next(iter(by_name[name]))
+            else:
+                version = parts[1]
+                if version not in by_name[name]:
+                    raise ValueError('A direct dependency version did not match the registry graph.')
+            result.add((name, version))
+    return result
+
+
 def scan(lock_bytes, query=request_json):
-    packages = registry_packages(tomllib.loads(lock_bytes.decode('utf-8')))
+    lock = tomllib.loads(lock_bytes.decode('utf-8'))
+    packages = registry_packages(lock)
+    direct = direct_registry_packages(lock, packages)
     findings = []
     advisories = {}
     for start in range(0, len(packages), 500):
@@ -85,11 +113,14 @@ def scan(lock_bytes, query=request_json):
                 if kind != 'withdrawn':
                     findings.append({'package': name, 'version': version, 'advisory': id,
                                      'kind': kind, 'summary': advisory.get('summary', ''),
+                                     'direct': (name, version) in direct,
                                      'url': 'https://osv.dev/vulnerability/' + id})
     return {'profile': PROFILE, 'checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
             'lock_sha256': hashlib.sha256(lock_bytes).hexdigest(), 'registry_packages': len(packages),
+            'direct_registry_packages': len(direct),
             'vulnerabilities': [f for f in findings if f['kind'] == 'vulnerability'],
             'maintenance_warnings': [f for f in findings if f['kind'] == 'maintenance'],
+            'direct_maintenance_warnings': [f for f in findings if f['kind'] == 'maintenance' and f['direct']],
             'native_libraries_audited': False, 'private_data_read': False}
 
 
@@ -110,7 +141,7 @@ def main():
     for item in report['vulnerabilities'] + report['maintenance_warnings']:
         print(f"{item['kind']}: {item['package']} {item['version']} "
               f"{item['advisory']} — {item['summary']}")
-    return 1 if report['vulnerabilities'] else 0
+    return 1 if report['vulnerabilities'] or report['direct_maintenance_warnings'] else 0
 
 
 if __name__ == '__main__':
