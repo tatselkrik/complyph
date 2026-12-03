@@ -1,4 +1,5 @@
 name: Desktop and downloader checks
+run-name: ${{ inputs.reader_only && 'Windows reader diagnostics (not release eligible)' || 'Desktop and downloader checks' }}
 
 on:
   push:
@@ -8,6 +9,10 @@ on:
     inputs:
       native_only:
         description: Check dependencies only (cannot publish a release)
+        type: boolean
+        default: false
+      reader_only:
+        description: Investigate Windows startup only (cannot publish a release)
         type: boolean
         default: false
 
@@ -50,7 +55,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   reader_linux:
-    if: ${{ !inputs.native_only }}
+    if: ${{ !inputs.native_only && !inputs.reader_only }}
     name: Verify offline reader isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -90,7 +95,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   linux:
-    if: ${{ !inputs.native_only }}
+    if: ${{ !inputs.native_only && !inputs.reader_only }}
     name: Verify Linux downloader isolation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -155,6 +160,7 @@ jobs:
             if ($parseErrors.Count -gt 0) { throw ($_.Name + ': ' + ($parseErrors | Out-String)) }
           }
       - name: Verify network-helper isolation
+        if: ${{ !inputs.reader_only }}
         run: cargo test -p complyph-updater -p complyph-ai-network --test isolation --locked
       - name: Verify capability-free reader startup
         shell: pwsh
@@ -175,17 +181,29 @@ jobs:
         shell: pwsh
         run: ./scripts/test-reader-standard-user.ps1 -Reader target/debug/complyph-reader.exe -Output target/standard-user-reader-check.json
       - name: Prepare bundled offline OCR
+        if: ${{ !inputs.reader_only }}
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1
+      - name: Prepare exact released OCR for startup diagnostics
+        if: ${{ inputs.reader_only }}
+        run: python scripts/prepare-reader-diagnostics.py
       - name: Verify concurrent text and native OCR startup
+        if: ${{ !inputs.reader_only }}
         run: cargo test -p complyph-reader --test isolation --locked
+      - name: Compare bounded startup cases across feature graphs
+        if: ${{ !cancelled() }}
+        run: python scripts/test-reader-startup.py
       - name: Test local storage and boundaries
+        if: ${{ !inputs.reader_only }}
         run: cargo test --workspace --locked
       - name: Check Rust warnings
+        if: ${{ !inputs.reader_only }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Build Windows executables
+        if: ${{ !inputs.reader_only }}
         run: cargo build --workspace --release --locked
       - name: Find or install NSIS
+        if: ${{ !inputs.reader_only }}
         shell: pwsh
         run: |
           if (!(Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) {
@@ -193,6 +211,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed.' }
           }
       - name: Get the checked dependency report
+        if: ${{ !inputs.reader_only }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,9 +219,11 @@ jobs:
           gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY --name complyph-security --dir target/security
           if ($LASTEXITCODE -ne 0) { throw 'The checked dependency report could not be obtained.' }
       - name: Package the installer and app ZIP
+        if: ${{ !inputs.reader_only }}
         shell: pwsh
         run: ./scripts/package-windows.ps1
       - name: Verify installation and preservation
+        if: ${{ !inputs.reader_only }}
         shell: pwsh
         run: ./scripts/test-windows-install.ps1
       - name: Preserve standard-user reader evidence
@@ -214,9 +235,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Save Windows release candidate
+        if: ${{ !inputs.reader_only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: complyph-windows
           path: dist/windows/*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve startup diagnostic evidence
+        if: ${{ always() && hashFiles('dist/reader-startup-diagnostics/*') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: complyph-reader-startup-diagnostics
+          path: dist/reader-startup-diagnostics/*
           if-no-files-found: error
           retention-days: 14

@@ -34,12 +34,22 @@ workspaces. It does not run in the desktop or add app network requests.
 | zlib CVE-2026-85091 in PDFium's base | Affected gzip-file writer is outside the enabled memory-only rendering API. The unused base writer remains affected; this is a call-surface assessment, not a patch claim. |
 | GHSA-g857-hhfv-j68w | Concerns the Ruby zlib gem, which is absent. Generic version/CPE matching confuses it with the C zlib library. |
 
-The report retains every reviewed match and its reason. Reviews bind exact
-advisory metadata, the inventory, native-call source and build policy. The
+The report retains every reviewed match and its reason. Reviews bind advisory
+security content, the inventory, native-call source and build policy. The
 current reviews expire on **2027-01-01**; dependency, advisory or relevant code
 changes require revalidation. There are no blanket severity or “only fixed”
 filters. Windows target package versions, port revisions, patch hashes, runtime
 file hashes, x64 imports and absent DLL activation manifests are verified.
+
+Grype review fingerprints use the explicit `vulnerability-content-v1` policy.
+Only daily EPSS exploit-probability telemetry and Grype's derived risk value
+are excluded from the fingerprint; both remain visible in the report and raw
+scanner evidence. Descriptions, severity/CVSS, fixes, references, namespaces,
+weaknesses and unknown future fields remain bound. A change to those fields
+still requires review. This avoids invalidating unchanged source assessments
+because an EPSS date or percentile changes. Upstream GitHub/OSV advisory
+fingerprints, review expiry, source bindings and fresh-database gates retain
+their existing requirements.
 
 ## Packaged evidence and limits
 

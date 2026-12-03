@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 const SCHEMA_VERSION: i32 = 7;
@@ -189,6 +189,24 @@ pub struct Workspace {
     reading_context_cache: review_workflow::ReadingContextCache,
 }
 
+fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
+    let started = Instant::now();
+    loop {
+        match connection.pragma_update(None, "journal_mode", "WAL") {
+            // SQLite can skip its busy handler when a journal-mode lock upgrade
+            // would deadlock another connection. Retry this idempotent pragma
+            // after releasing its statement; never replay schema migrations.
+            Err(rusqlite::Error::SqliteFailure(error, _))
+                if error.code == rusqlite::ErrorCode::DatabaseBusy
+                    && started.elapsed() < Duration::from_secs(5) =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
+}
+
 impl Workspace {
     pub fn open(paths: &WorkspacePaths) -> Result<Self> {
         complyph_paths::secure_directory(&paths.root)?;
@@ -258,7 +276,7 @@ impl Workspace {
             ai_review::migrate(&transaction)?;
         }
         transaction.commit()?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
+        enable_wal(&connection)?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
         #[cfg(unix)]
         {
@@ -585,17 +603,71 @@ mod tests {
     }
 
     #[test]
+    fn wal_transition_waits_for_a_competing_read_transaction() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let path = temp.path().join("synthetic.sqlite3");
+        let connection = Connection::open(&path).unwrap();
+        connection.busy_timeout(Duration::ZERO).unwrap();
+        connection.execute_batch("CREATE TABLE evidence(value TEXT); INSERT INTO evidence VALUES('synthetic original');").unwrap();
+        let reader = Connection::open(&path).unwrap();
+        reader
+            .execute_batch("BEGIN; SELECT * FROM evidence;")
+            .unwrap();
+        let error = connection
+            .pragma_update(None, "journal_mode", "WAL")
+            .unwrap_err();
+        assert_eq!(
+            error.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::DatabaseBusy)
+        );
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            reader.execute_batch("COMMIT").unwrap();
+        });
+        enable_wal(&connection).unwrap();
+        release.join().unwrap();
+        assert_eq!(
+            connection
+                .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))
+                .unwrap(),
+            "wal"
+        );
+        assert_eq!(
+            connection
+                .query_row("SELECT value FROM evidence", [], |row| row
+                    .get::<_, String>(0))
+                .unwrap(),
+            "synthetic original"
+        );
+    }
+
+    #[test]
     fn simultaneous_private_migrations_do_not_duplicate_or_lose_entries() {
         let temp = tempfile::TempDir::new().unwrap();
-        let paths = WorkspacePaths::under(temp.path().join("data"));
-        let handles: Vec<_> = (0..4)
-            .map(|_| {
-                let paths = paths.clone();
-                std::thread::spawn(move || Workspace::open(&paths).unwrap().documents().unwrap())
-            })
-            .collect();
-        for handle in handles {
-            assert!(handle.join().unwrap().is_empty());
+        for trial in 0..24 {
+            let paths = WorkspacePaths::under(temp.path().join(trial.to_string()));
+            let ready = std::sync::Arc::new(std::sync::Barrier::new(4));
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    let paths = paths.clone();
+                    let ready = ready.clone();
+                    std::thread::spawn(move || {
+                        ready.wait();
+                        let workspace = Workspace::open(&paths).unwrap();
+                        assert_eq!(
+                            workspace
+                                .connection
+                                .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))
+                                .unwrap(),
+                            "wal"
+                        );
+                        workspace.documents().unwrap()
+                    })
+                })
+                .collect();
+            for handle in handles {
+                assert!(handle.join().unwrap().is_empty());
+            }
         }
     }
 

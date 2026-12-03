@@ -11,6 +11,7 @@ import sys
 import urllib.request
 
 PROFILE = 'complyph-native-audit-1'
+GRYPE_FINGERPRINT_PROFILE = 'vulnerability-content-v1'
 INVENTORY = Path('packaging/native/inventory.json')
 CONFIG = Path('packaging/native/grype.yaml')
 SCANNER_VERSION = '0.122.1'
@@ -20,6 +21,14 @@ REVIEWS = Path('packaging/native/reviews.json')
 
 def canonical_digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def grype_advisory_digest(vulnerability):
+    # EPSS and derived risk are daily prioritization telemetry, not affected
+    # code/ranges or review evidence. Keep them in findings/raw scanner output.
+    # Include every other key, even unknown future keys, so changes fail closed.
+    return canonical_digest({k: v for k, v in vulnerability.items()
+                             if k not in ('epss', 'risk')})
 
 
 def validate_overlays(inventory):
@@ -207,7 +216,8 @@ def grype_findings(result, components):
             finding = {'component': c['id'], 'advisory': vulnerability['id'],
                        'source': 'grype-cpe', 'severity': vulnerability['severity'],
                        'url': vulnerability.get('dataSource'), 'fix': vulnerability.get('fix', {}),
-                       'advisory_sha256': canonical_digest(vulnerability)}
+                       'advisory_sha256': grype_advisory_digest(vulnerability),
+                       'epss': vulnerability.get('epss', []), 'risk': vulnerability.get('risk')}
             if finding not in findings:
                 findings.append(finding)
     return findings
@@ -243,6 +253,8 @@ def apply_reviews(findings, reviews, digest, read_file=lambda p: Path(p).read_by
     now = now or dt.datetime.now(dt.timezone.utc).date()
     if reviews['profile'] != 'complyph-native-reviews-1' or reviews['inventory_sha256'] != digest:
         raise ValueError('Native match reviews do not match the current inventory.')
+    if reviews.get('grype_fingerprint_profile') != GRYPE_FINGERPRINT_PROFILE:
+        raise ValueError('Native reviews need the explicit current Grype fingerprint policy.')
     expiry = dt.date.fromisoformat(reviews['valid_until'])
     reviewed = dt.date.fromisoformat(reviews['reviewed_at'])
     if not reviewed <= now <= expiry or (expiry - reviewed).days > 90:
@@ -320,6 +332,7 @@ def main():
     reviews_raw = REVIEWS.read_bytes()
     unresolved, reviewed = apply_reviews(findings, json.loads(reviews_raw), digest)
     report = {'profile': PROFILE, 'checked_at': dt.datetime.now(dt.timezone.utc).isoformat(),
+              'grype_fingerprint_profile': GRYPE_FINGERPRINT_PROFILE,
               'inventory_sha256': digest, 'sbom_sha256': hashlib.sha256(bom.read_bytes()).hexdigest(),
               'scope': inventory['scope'], 'components': len(inventory['components']),
               'cpe_components': sum(bool(c['cpes']) for c in inventory['components']),

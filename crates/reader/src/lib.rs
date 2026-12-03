@@ -162,6 +162,10 @@ fn run_for(
     if cancel.load(Ordering::Relaxed) {
         return Err("Reading cancelled. The original is unchanged.".into());
     }
+    // Windows profile creation/deletion shares per-user OS state. Keep the
+    // complete lifecycle exclusive, including child and runtime cleanup.
+    #[cfg(windows)]
+    let _profile_lease = windows::ProfileLease::acquire(cancel, timeout)?;
     let session = Session::new(format, settings, probe)?;
     let ocr = session.startup.settings.is_some();
     let mut child = spawn(executable, &session.startup, &session.runtime)?;

@@ -14,6 +14,35 @@ spec.loader.exec_module(native)
 
 
 class NativeAuditTests(unittest.TestCase):
+    def test_daily_risk_telemetry_is_visible_without_changing_review_identity(self):
+        advisory = {'id': 'CVE-2026-12345', 'severity': 'High',
+                    'description': 'Affected decoder before 2.0.',
+                    'epss': [{'epss': 0.1, 'percentile': 0.5, 'date': '2026-12-01'}],
+                    'risk': 0.2}
+        updated = copy.deepcopy(advisory)
+        updated['epss'] = [{'epss': 0.3, 'percentile': 0.7, 'date': '2026-12-02'}]
+        updated['risk'] = 0.4
+        self.assertEqual(native.grype_advisory_digest(advisory), native.grype_advisory_digest(updated))
+        report = {'descriptor': {'version': native.SCANNER_VERSION}, 'matches': [
+            {'artifact': {'name': 'codec', 'version': '1.0'}, 'vulnerability': updated}]}
+        finding = native.grype_findings(report, [{'id': 'a', 'name': 'codec', 'version': '1.0'}])[0]
+        self.assertEqual(finding['epss'], updated['epss'])
+        self.assertEqual(finding['risk'], updated['risk'])
+
+    def test_security_content_and_unknown_fields_still_invalidate_review_identity(self):
+        original = {'id': 'CVE-2026-12345', 'severity': 'High', 'description': 'Decoder flaw',
+                    'namespace': 'nvd:cpe', 'urls': ['https://example.org/original'],
+                    'cvss': [{'vector': 'original'}], 'cwes': ['CWE-787'],
+                    'fix': {'versions': ['2.0'], 'state': 'fixed'}}
+        for key, value in [('id', 'CVE-2026-54321'), ('severity', 'Critical'),
+                           ('description', 'Different affected code'), ('namespace', 'other'),
+                           ('urls', ['https://example.org/changed']), ('cvss', [{'vector': 'changed'}]),
+                           ('cwes', ['CWE-122']), ('fix', {'versions': ['3.0']}),
+                           ('affected_ranges', ['< 3']), ('new_security_field', True)]:
+            changed = {**original, key: value}
+            self.assertNotEqual(native.grype_advisory_digest(original),
+                                native.grype_advisory_digest(changed), key)
+
     def test_tesseract_security_boundary(self):
         # Nine upstream advisories published for <=5.5.4; fixed in5.5.5.
         ids = ['9jw8-h38w-2m69', '75cw-g97f-pg6w', 'xwwv-9h8h-xx8h',
@@ -102,6 +131,7 @@ class NativeAuditTests(unittest.TestCase):
         finding = {'component': 'ocr-codec', 'advisory': 'CVE-2026-12345',
                    'source': 'grype-cpe', 'advisory_sha256': 'a' * 64}
         review = {'profile': 'complyph-native-reviews-1', 'inventory_sha256': 'b' * 64,
+                  'grype_fingerprint_profile': native.GRYPE_FINGERPRINT_PROFILE,
                   'reviewed_at': '2026-12-02', 'valid_until': '2027-01-01',
                   'bindings': {'crates/ocr/src/native.rs': source_hash},
                   'matches': [{**finding, 'disposition': 'not_affected', 'basis': 'patched_code',
@@ -111,6 +141,9 @@ class NativeAuditTests(unittest.TestCase):
         today = dt.date(2026, 12, 2)
         unresolved, assessed = native.apply_reviews([finding], review, 'b' * 64, read, today)
         self.assertEqual((len(unresolved), len(assessed)), (0, 1))
+        legacy = {k: v for k, v in review.items() if k != 'grype_fingerprint_profile'}
+        with self.assertRaises(ValueError):
+            native.apply_reviews([finding], legacy, 'b' * 64, read, today)
         for digest, content, date in [('c' * 64, data, today),
                                        ('b' * 64, b'different source', today),
                                        ('b' * 64, data, dt.date(2027, 1, 2))]:

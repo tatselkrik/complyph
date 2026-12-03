@@ -16,7 +16,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.17.2'
+$version = '0.17.3'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v2' -or $security.vulnerabilities.Count -ne 0 -or $security.direct_maintenance_warnings.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains a blocking advisory.' }
@@ -89,7 +89,10 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Maintained date and PDF font components'
+    project = 'ComplyPH'; version = $version; milestone = 'Reliable confined reader startup and stable advisory reviews'
+    reader_profile_coordination = 'per-user-global-mutex-v1'
+    reader_profile_queue_cancellable = $true; reader_profile_cross_process_cases = 4
+    native_grype_fingerprint_profile = $native.grype_fingerprint_profile
     dependency_maintenance_profile = 'direct-dependency-maintenance-v1'
     date_library = 'jiff-1.1.0'; report_font_library = 'skrifa-0.50.0'
     direct_maintenance_gate = $true; direct_maintenance_warnings = $security.direct_maintenance_warnings.Count

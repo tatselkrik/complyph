@@ -161,6 +161,18 @@ jobs:
           assert standard['evidence']['proof']['network_probe'] in ('windows_socket_permission_denied','windows_winsock_unavailable')
           assert all(standard['evidence']['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified'))
           assert manifest['reader_private_desktop'] is manifest['reader_launcher_closes_document_pipes'] is True
+          assert manifest['reader_profile_coordination'] == 'per-user-global-mutex-v1'
+          assert manifest['reader_profile_queue_cancellable'] is True
+          assert manifest['reader_profile_cross_process_cases'] == 4
+          assert check['installed_reader_profile_coordination_passed'] is True
+          assert len(check['reader_profile_coordination']) == 4
+          assert [case['mode'] for case in check['reader_profile_coordination']] == ['text','ocr','text','ocr']
+          for case in check['reader_profile_coordination']:
+              evidence = case['evidence']
+              assert evidence['version'] == version and evidence['files_tested'] == 4 and evidence['all_files_denied'] is True
+              assert evidence['proof']['mechanism'] == 'windows_lpac_no_capabilities'
+              assert evidence['proof']['ocr_prepared'] is (case['mode'] == 'ocr')
+              assert all(evidence['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified'))
           assert len(check['reader_isolation']) == manifest['reader_isolation_modes'] == 2
           assert {c['mode'] for c in check['reader_isolation']} == {'text','ocr'}
           for case in check['reader_isolation']:
@@ -354,6 +366,7 @@ jobs:
               native = verify_native(native_bytes, native_sbom, Path('packaging/native/inventory.json').read_bytes(), Path('packaging/native/reviews.json').read_bytes())
               assert manifest['native_advisory_gate'] is check['installed_native_assessment_passed'] is True
               assert manifest['native_audit_profile'] == native['profile'] == 'complyph-native-audit-1'
+              assert manifest['native_grype_fingerprint_profile'] == native['grype_fingerprint_profile'] == 'vulnerability-content-v1'
               assert manifest['native_components'] == native['components'] == 26
               assert manifest['native_inventory_sha256'] == native['inventory_sha256']
               assert manifest['native_sbom_sha256'] == native['sbom_sha256']
