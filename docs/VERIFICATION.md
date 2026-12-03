@@ -11,6 +11,11 @@ severity, CVSS, fixes, references and unknown fields. Missing fingerprint-policy
 metadata and changed security content fail closed. Full release qualification
 still requires all four jobs and actual installed Windows checks.
 
+Workspace startup tests hold a competing SQLite read transaction during WAL
+activation, verify the original busy response and unchanged evidence, and run
+four synchronized first opens across 24 fresh workspaces. WAL-only retries are
+bounded; newer-schema rejection and existing history-preservation tests remain.
+
 ## Dependency maintenance (0.17.2)
 
 Library tests preserve UTC offset/fractional precision, negative Unix-second

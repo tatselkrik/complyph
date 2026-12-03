@@ -31,6 +31,22 @@ database freshness, positive control and upstream GitHub/OSV checks are retained
 The six reviews were migrated only after confirming equal security content;
 their dispositions, reasons and supporting source evidence are preserved.
 
+## Concurrent workspace initialization
+
+Run **47072641443** exposed an existing private-workspace startup race in
+`simultaneous_private_migrations_do_not_duplicate_or_lose_entries`: SQLite
+returned `DatabaseBusy`. A separate bounded reproduction confirmed the failure
+at the post-migration `journal_mode=WAL` transition. SQLite may skip its busy
+handler when a lock upgrade risks deadlock. The workspace now retries only this
+idempotent pragma on `DatabaseBusy`, with a five-second retry budget; schema
+migrations and document writes are never replayed. Other errors still propagate.
+
+Regression checks hold a real competing read transaction, confirm the original
+busy result, then verify WAL activation and unchanged evidence after release.
+The concurrent first-open test now synchronizes four callers across 24 fresh
+workspaces and verifies each connection uses WAL. Newer schemas remain rejected
+before any journal-mode change.
+
 ## Intermittent worker creation observation
 
 Run **47029504805** failed once with Win32 error 2 at trusted launcher startup.
