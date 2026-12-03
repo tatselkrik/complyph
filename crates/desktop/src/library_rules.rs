@@ -98,9 +98,9 @@ pub(crate) fn apply(catalog: &LibraryCatalog, mut review: Review) -> Result<Revi
             .as_deref()
             .zip(review.context.additional_checks.get(&finding.rule_id))
             .is_some_and(|(effective, scope)| {
-                chrono::NaiveDate::parse_from_str(effective, "%Y-%m-%d")
+                jiff::civil::Date::strptime("%Y-%m-%d", effective)
                     .ok()
-                    .zip(chrono::NaiveDate::parse_from_str(&scope.review_on, "%Y-%m-%d").ok())
+                    .zip(jiff::civil::Date::strptime("%Y-%m-%d", &scope.review_on).ok())
                     .is_some_and(|(effective, period)| period < effective)
             });
         if state.status == RuleReadiness::Current && !before_effective {

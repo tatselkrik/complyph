@@ -507,9 +507,13 @@ fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
     environment.push(0);
     let job = job(launch.ocr, if launch.container.is_some() { 1 } else { 2 })?;
     let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
-    if unsafe {
-        CreateProcessW(
-            wide(launch.executable).as_ptr(),
+    // Keep argument storage alive until after the error is captured. A Win32
+    // error must be recorded before temporary destruction or diagnostic I/O.
+    let executable = wide(launch.executable);
+    let runtime = wide(launch.runtime);
+    let (created, code) = unsafe {
+        let created = CreateProcessW(
+            executable.as_ptr(),
             command.as_mut_ptr(),
             std::ptr::null(),
             std::ptr::null(),
@@ -519,13 +523,26 @@ fn suspended(launch: Launch<'_>) -> Result<Spawned, String> {
                 | DETACHED_PROCESS
                 | CREATE_UNICODE_ENVIRONMENT,
             environment.as_ptr().cast(),
-            wide(launch.runtime).as_ptr(),
+            runtime.as_ptr(),
             &start.StartupInfo,
             &mut info,
-        )
-    } == 0
-    {
-        return Err(error("create its protected process"));
+        );
+        (created, if created == 0 { GetLastError() } else { 0 })
+    };
+    if created == 0 {
+        // Inspect only the public prepared runtime, never a document path.
+        let image = fs::symlink_metadata(launch.executable);
+        let image_present = image.as_ref().is_ok_and(|value| value.is_file());
+        let image_bytes = image.as_ref().map(|value| value.len()).unwrap_or(0);
+        let directory_present = launch.runtime.is_dir();
+        let mode = if launch.container.is_some() {
+            "worker"
+        } else {
+            "launcher"
+        };
+        return Err(format!(
+            "The isolated reader could not create its protected process (Windows error {code}; mode {mode}; prepared image present {image_present}; image bytes {image_bytes}; runtime present {directory_present})."
+        ));
     }
     let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
     let thread = unsafe { OwnedHandle::from_raw_handle(info.hThread) };

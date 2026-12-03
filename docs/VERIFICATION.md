@@ -1,4 +1,23 @@
-# Verification — ComplyPH 0.17.1
+# Verification — ComplyPH 0.17.2
+
+## Dependency maintenance (0.17.2)
+
+Library tests preserve UTC offset/fractional precision, negative Unix-second
+semantics, leap dates and midnight UTC, retained metadata and rule-revalidation
+history. Desktop date cases cover local day/year boundaries and unknown values.
+Report tests compare both unchanged Lato fonts against a reference captured with
+the prior parser: all Unicode scalar values, glyph IDs, advances, line metrics
+and bounding metrics. Glyph-zero/noncharacter fallback is explicitly rejected.
+Existing PDF Unicode, pagination, complete history and file-export refusal tests
+remain required. The advisory gate tests direct/transitive classifications and
+multiple resolved versions; direct notices block, remaining transitive notices
+stay visible. See [the assessed dependencies and limits](DEPENDENCY_MAINTENANCE.md).
+
+Windows reader isolation tests include three rounds of four overlapping text/OCR
+probes. Every launch must independently prove confinement; failed launches are
+not retried. This runs before the longer desktop suite as well as within it.
+Launch diagnostics capture the Win32 error immediately and report only the
+public prepared image/runtime's availability, without document paths or text.
 
 ## Automated Rust checks
 

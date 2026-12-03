@@ -850,7 +850,7 @@ impl DocumentVersions {
                     .title("Export private comparison — new filename")
                     .default_file_name(&format!(
                         "ComplyPH-comparison-{}.{}",
-                        chrono::Local::now().format("%Y%m%d-%H%M%S"),
+                        jiff::ZonedDateTime::now().strftime("%Y%m%d-%H%M%S"),
                         match kind {
                             ExportKind::Pdf => "pdf",
                             ExportKind::Json => "json",

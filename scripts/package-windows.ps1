@@ -16,10 +16,10 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.17.1'
+$version = '0.17.2'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
-if ($security.profile -ne 'dependency-advisories-v1' -or $security.vulnerabilities.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains known vulnerabilities.' }
+if ($security.profile -ne 'dependency-advisories-v2' -or $security.vulnerabilities.Count -ne 0 -or $security.direct_maintenance_warnings.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains a blocking advisory.' }
 $nativePath = Join-Path $root 'target/security/native-audit.json'
 python (Join-Path $root 'scripts/verify_native_report.py') --directory (Join-Path $root 'target/security')
 if ($LASTEXITCODE -ne 0) { throw 'The native dependency assessment does not qualify this package.' }
@@ -40,6 +40,7 @@ Copy-Item -LiteralPath (Join-Path $root 'target/security/native-components.spdx.
 Copy-Item -LiteralPath (Join-Path $root 'packaging/native/inventory.json') -Destination (Join-Path $stage 'Native-inventory.json')
 Copy-Item -LiteralPath (Join-Path $root 'packaging/native/reviews.json') -Destination (Join-Path $stage 'Native-reviews.json')
 Copy-Item -LiteralPath (Join-Path $root 'docs/NATIVE_SECURITY.md') -Destination (Join-Path $stage 'Native-security.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs/DEPENDENCY_MAINTENANCE.md') -Destination (Join-Path $stage 'Dependency-maintenance.md')
 Copy-Item -LiteralPath (Join-Path $root 'assets/fonts/OFL.txt') -Destination (Join-Path $stage 'Lato-OFL.txt')
 Copy-Item -LiteralPath (Join-Path $root 'packaging/windows/THIRD_PARTY_NOTICES.txt') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'packaging/windows/Read-me.txt') -Destination $stage
@@ -88,7 +89,10 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Native dependency security assessment and patched OCR'
+    project = 'ComplyPH'; version = $version; milestone = 'Maintained date and PDF font components'
+    dependency_maintenance_profile = 'direct-dependency-maintenance-v1'
+    date_library = 'jiff-1.1.0'; report_font_library = 'skrifa-0.50.0'
+    direct_maintenance_gate = $true; direct_maintenance_warnings = $security.direct_maintenance_warnings.Count
     native_advisory_gate = $true; native_audit_profile = $native.profile; native_components = $native.components
     native_inventory_sha256 = $native.inventory_sha256; native_sbom_sha256 = $native.sbom_sha256
     native_audit_sha256 = (Get-FileHash -LiteralPath $nativePath -Algorithm SHA256).Hash.ToLowerInvariant()

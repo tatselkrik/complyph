@@ -91,7 +91,7 @@ impl ReviewTools {
                     .default_file_name(&format!(
                         "ComplyPH-review-{}-{}.pdf",
                         state.saved.id,
-                        chrono::Local::now().format("%Y%m%d-%H%M%S")
+                        jiff::ZonedDateTime::now().strftime("%Y%m%d-%H%M%S")
                     ))
                     .as_modal(true);
                 picker.save_file();
@@ -205,8 +205,8 @@ impl ReviewTools {
             let show_history = |ui: &mut Ui, events: &[&complyph_core::ReviewEvent]| {
                 for event in events.iter().rev() {
                     ui.separator();
-                    let time = chrono::DateTime::from_timestamp(event.created_at, 0)
-                        .map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S %:z").to_string()).unwrap_or_default();
+                    let time = jiff::Timestamp::from_second(event.created_at).ok()
+                        .map(|d| d.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M:%S %:z").to_string()).unwrap_or_default();
                     widgets::muted(ui, &format!("#{} · {} · {}", event.id, time, event.reviewer));
                     if let (Some(before), Some(after)) = (event.previous_status, event.new_status) { ui.label(format!("{} → {}", before.label(), after.label())); }
                     ui.add(egui::Label::new(&event.note).wrap().selectable(true));

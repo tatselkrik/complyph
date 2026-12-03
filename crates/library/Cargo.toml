@@ -14,7 +14,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 url.workspace = true
 scraper = "=0.25.0"
 similar = "=2.7.0"

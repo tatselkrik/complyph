@@ -68,8 +68,8 @@ impl Drop for SourceUpdates {
 }
 fn time(value: Option<i64>) -> String {
     value
-        .and_then(|v| chrono::DateTime::from_timestamp(v, 0))
-        .map(|d| d.format("%Y-%m-%d %H:%M UTC").to_string())
+        .and_then(|v| jiff::Timestamp::from_second(v).ok())
+        .map(|d| d.strftime("%Y-%m-%d %H:%M UTC").to_string())
         .unwrap_or_else(|| "Not checked".into())
 }
 

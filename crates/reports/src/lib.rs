@@ -7,6 +7,7 @@ use lopdf::{
     content::{Content, Operation},
     dictionary,
 };
+use skrifa::{Font, GlyphId};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Write,
@@ -36,17 +37,24 @@ pub enum ExportError {
 type Result<T> = std::result::Result<T, ExportError>;
 
 fn time(value: i64) -> String {
-    chrono::DateTime::from_timestamp(value, 0)
-        .map(|d| d.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+    jiff::Timestamp::from_second(value)
+        .ok()
+        .map(|d| d.strftime("%Y-%m-%d %H:%M:%S UTC").to_string())
         .unwrap_or_else(|| "Unrecorded time".into())
 }
-fn face(bytes: &'static [u8]) -> Result<ttf_parser::Face<'static>> {
-    ttf_parser::Face::parse(bytes, 0)
-        .map_err(|_| ExportError::Invalid("The bundled PDF font could not be read.".into()))
+fn face(bytes: &'static [u8]) -> Result<Font> {
+    Font::new(bytes, 0)
+        .filter(|font| font.metrics().raw_units_per_em > 0 && font.metrics().h_line().is_some())
+        .ok_or_else(|| ExportError::Invalid("The bundled PDF font could not be read.".into()))
 }
-fn advance(face: &ttf_parser::Face<'_>, c: char, size: f32) -> Result<f32> {
-    let glyph=face.glyph_index(c).ok_or_else(||ExportError::Invalid(format!("The bundled PDF font cannot display U+{:04X}. Copy the full report JSON to retain text in unsupported scripts.",c as u32)))?;
-    Ok(face.glyph_hor_advance(glyph).unwrap_or(0) as f32 * size / face.units_per_em() as f32)
+fn glyph_index(font: &Font, c: char) -> Option<GlyphId> {
+    font.charmap()
+        .map_unicode(c)
+        .filter(|glyph| glyph.to_u32() != 0)
+}
+fn advance(face: &Font, c: char, size: f32) -> Result<f32> {
+    let glyph=glyph_index(face,c).ok_or_else(||ExportError::Invalid(format!("The bundled PDF font cannot display U+{:04X}. Copy the full report JSON to retain text in unsupported scripts.",c as u32)))?;
+    Ok(face.glyph_metrics().h_advance(glyph) * size / face.units_per_em() as f32)
 }
 #[derive(Clone)]
 struct Line {
@@ -64,8 +72,8 @@ struct Layout {
     pages: Vec<Page>,
     y: f32,
     bytes: usize,
-    regular: ttf_parser::Face<'static>,
-    bold: ttf_parser::Face<'static>,
+    regular: Font,
+    bold: Font,
 }
 impl Layout {
     fn new() -> Result<Self> {
@@ -497,7 +505,7 @@ fn unicode(value: &str) -> Object {
 fn embed_font(
     doc: &mut Document,
     bytes: &'static [u8],
-    face: &ttf_parser::Face<'_>,
+    face: &Font,
     chars: &BTreeMap<char, u16>,
     name: &str,
 ) -> Result<lopdf::ObjectId> {
@@ -506,23 +514,36 @@ fn embed_font(
         dictionary! {"Length1"=>bytes.len() as i64},
         bytes.to_vec(),
     ));
-    let bbox = face.global_bounding_box();
+    let metrics = face.metrics();
+    let bbox = metrics.bounds;
+    let line = metrics
+        .h_line()
+        .ok_or_else(|| ExportError::Invalid("The bundled PDF font has no line metrics.".into()))?;
+    let ascent = line.ascender.to_f32();
+    let descent = line.descender.to_f32();
+    let cap_height = metrics
+        .cap_height
+        .map(|height| height.to_f32())
+        .unwrap_or(ascent);
     let descriptor=doc.add_object(dictionary!{
         "Type"=>"FontDescriptor","FontName"=>Object::Name(name.as_bytes().to_vec()),"Flags"=>32,
-        "FontBBox"=>[bbox.x_min as f32*scale,bbox.y_min as f32*scale,bbox.x_max as f32*scale,bbox.y_max as f32*scale].into_iter().map(Object::Real).collect::<Vec<_>>(),
-        "ItalicAngle"=>0,"Ascent"=>face.ascender() as f32*scale,"Descent"=>face.descender() as f32*scale,
-        "CapHeight"=>face.capital_height().unwrap_or(face.ascender()) as f32*scale,"StemV"=>80,"FontFile2"=>font_file
+        "FontBBox"=>[bbox.x_min.to_f32()*scale,bbox.y_min.to_f32()*scale,bbox.x_max.to_f32()*scale,bbox.y_max.to_f32()*scale].into_iter().map(Object::Real).collect::<Vec<_>>(),
+        "ItalicAngle"=>0,"Ascent"=>ascent*scale,"Descent"=>descent*scale,
+        "CapHeight"=>cap_height*scale,"StemV"=>80,"FontFile2"=>font_file
     });
     let mut glyphs = vec![0u8; 2 * (chars.len() + 1)];
     let mut widths = Vec::new();
     let mut mappings = Vec::new();
     for (&c, &cid) in chars {
-        let glyph = face.glyph_index(c).ok_or_else(|| {
+        let glyph = glyph_index(face, c).ok_or_else(|| {
             ExportError::Invalid(format!("The PDF font cannot display U+{:04X}.", c as u32))
         })?;
-        glyphs[cid as usize * 2..cid as usize * 2 + 2].copy_from_slice(&glyph.0.to_be_bytes());
+        let glyph_id = u16::try_from(glyph.to_u32()).map_err(|_| {
+            ExportError::Invalid("The bundled PDF glyph exceeds the TrueType glyph range.".into())
+        })?;
+        glyphs[cid as usize * 2..cid as usize * 2 + 2].copy_from_slice(&glyph_id.to_be_bytes());
         widths.push(Object::Integer(
-            (face.glyph_hor_advance(glyph).unwrap_or(0) as f32 * scale).round() as i64,
+            (face.glyph_metrics().h_advance(glyph) * scale).round() as i64,
         ));
         let code = c
             .encode_utf16(&mut [0u16; 2])
@@ -553,8 +574,8 @@ fn embed_font(
 }
 fn encode(
     pages: &[Page],
-    regular: &ttf_parser::Face<'_>,
-    bold: &ttf_parser::Face<'_>,
+    regular: &Font,
+    bold: &Font,
     title: &str,
     subject: &str,
 ) -> Result<Vec<u8>> {
@@ -669,6 +690,69 @@ pub fn export_pdf(workflow: &ReviewWorkflow, destination: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn maintained_parser_preserves_displayable_bundled_glyphs_and_metrics() {
+        // Captured from the previous renderer, independently of this parser.
+        let reference: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/lato-metrics.json")).unwrap();
+        for (name, bytes) in [("Lato-Regular.ttf", REGULAR), ("Lato-Bold.ttf", BOLD)] {
+            let expected = &reference["fonts"][name];
+            let font = face(bytes).unwrap();
+            let metrics = font.metrics();
+            let line = metrics.h_line().unwrap();
+            assert_eq!(
+                font.units_per_em() as u64,
+                expected["units_per_em"].as_u64().unwrap()
+            );
+            assert_eq!(
+                line.ascender.to_f32(),
+                expected["ascent"].as_f64().unwrap() as f32
+            );
+            assert_eq!(
+                line.descender.to_f32(),
+                expected["descent"].as_f64().unwrap() as f32
+            );
+            assert_eq!(
+                metrics.cap_height.unwrap().to_f32(),
+                expected["cap_height"].as_f64().unwrap() as f32
+            );
+            let bounds = metrics.bounds;
+            for (actual, expected) in [bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max]
+                .iter()
+                .zip(expected["bounds"].as_array().unwrap())
+            {
+                assert_eq!(actual.to_f32(), expected.as_f64().unwrap() as f32);
+            }
+            let mappings: BTreeMap<u32, (u32, f32)> = expected["mappings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| {
+                    (
+                        m[0].as_u64().unwrap() as u32,
+                        (m[1].as_u64().unwrap() as u32, m[2].as_u64().unwrap() as f32),
+                    )
+                })
+                .collect();
+            for code in 0..=0x10ffff {
+                let Some(character) = char::from_u32(code) else {
+                    continue;
+                };
+                let actual = glyph_index(&font, character)
+                    .map(|glyph| (glyph.to_u32(), font.glyph_metrics().h_advance(glyph)));
+                // The previous parser exposed the format-4 U+FFFF sentinel as
+                // glyph zero. Missing-glyph mappings are now rejected instead
+                // of silently emitting the font's .notdef symbol.
+                let expected = mappings
+                    .get(&code)
+                    .copied()
+                    .filter(|(glyph, _)| *glyph != 0);
+                assert_eq!(actual, expected, "{name} U+{code:04X}");
+            }
+            assert!(advance(&font, '\u{ffff}', 10.0).is_err());
+        }
+    }
     use complyph_core::{ReviewActionRequest, ReviewStatus, Workspace, WorkspacePaths};
     use std::fs;
 

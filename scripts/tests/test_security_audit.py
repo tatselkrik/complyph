@@ -18,6 +18,30 @@ version = "1.0.0"
 
 
 class Gate(unittest.TestCase):
+    def test_direct_notices_block_but_transitive_notices_remain_visible(self):
+        advisory = {'id': 'RUSTSEC-TEST-0001', 'affected': [
+            {'package': {'name': 'public-package', 'ecosystem': 'crates.io'},
+             'database_specific': {'informational': 'unmaintained'}}]}
+        def query(endpoint, payload=None):
+            return {'results': [{'vulns': [{'id': advisory['id']}]}]} if endpoint == 'querybatch' else advisory
+        transitive = audit.scan(LOCK, query)
+        self.assertEqual(len(transitive['maintenance_warnings']), 1)
+        self.assertEqual(transitive['direct_maintenance_warnings'], [])
+        owned = LOCK.replace(b'name = "workspace-only"', b'name = "complyph-example"')
+        owned += b'dependencies = ["public-package"]\n'
+        direct = audit.scan(owned, query)
+        self.assertEqual(len(direct['direct_maintenance_warnings']), 1)
+        self.assertTrue(direct['maintenance_warnings'][0]['direct'])
+
+    def test_direct_edges_distinguish_old_transitive_and_new_direct_versions(self):
+        lock = {'package': [{'name': 'complyph-example', 'version': '1',
+                             'dependencies': ['public-package 2.0.0']}]}
+        packages = [('public-package', '1.0.0'), ('public-package', '2.0.0')]
+        self.assertEqual(audit.direct_registry_packages(lock, packages), {('public-package', '2.0.0')})
+        lock['package'][0]['dependencies'] = ['public-package']
+        with self.assertRaises(ValueError):
+            audit.direct_registry_packages(lock, packages)
+
     def test_query_sends_public_names_and_versions_only(self):
         def query(endpoint, payload):
             self.assertEqual(endpoint, 'querybatch')

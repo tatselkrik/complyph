@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.1"><img src="https://img.shields.io/badge/version-0.17.1-142B49?style=flat-square" alt="Version 0.17.1"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.2"><img src="https://img.shields.io/badge/version-0.17.2-142B49?style=flat-square" alt="Version 0.17.2"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -57,9 +57,9 @@ Download the [latest Windows release](https://github.com/tatselkrik/complyph/rel
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.1/ComplyPH-Setup-0.17.1.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.1/ComplyPH-Windows-x64-0.17.1.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.1/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.2/ComplyPH-Setup-0.17.2.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.2/ComplyPH-Windows-x64-0.17.2.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.2/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -214,3 +214,5 @@ Application source is [MIT licensed](LICENSE). Fonts use SIL OFL; dependencies a
 ## Security
 
 See [security controls, advisory findings and reporting](SECURITY.md). CI and publication separately assess Rust dependencies and the [native OCR/rendering stack](docs/NATIVE_SECURITY.md). Packages include dated reports, a native SPDX inventory and visible match-review reasons. Maintenance warnings, narrower native coverage and further parser hardening remain documented. Offline review runs neither scanner and sends no documents to them.
+
+The [dependency maintenance pass](docs/DEPENDENCY_MAINTENANCE.md) replaces direct date/font dependencies and blocks new direct maintenance notices. Four transitive notices remain visible pending compatible upstream PDF/accessibility migrations; accessibility support is retained.

@@ -15,19 +15,20 @@ The public lockfile was checked against OSV/RustSec advisories on 2 December 202
 - **Advisory gate:** CI checks every registry dependency in `Cargo.lock`; unwithdrawn vulnerability findings and incomplete/service-failed scans stop the gate. Releases recheck current advisories before publication. Only public dependency names and versions are sent to OSV; the installed app does not run this scanner or send workspace data. The packaged `Security-audit.json` records the tested lockfile hash, date, scope and remaining maintenance notices.
 - **Existing controls reviewed:** explicit AI preview/send approval, fixed OpenAI endpoints, token isolation, TLS verification, public-address checks, redirect restrictions, resource/input bounds and cleared worker environments. Existing confinement/canary tests remain required on Linux and Windows. Windows uses current-user DPAPI for saved AI credentials; Unix uses owner-only storage.
 
-## Maintenance notices still open
+## Dependency maintenance — 0.17.2
 
-These are unmaintained-dependency notices, rather than demonstrated exploitable vulnerabilities. They stay visible in the report and CI output; they are not hidden by a blanket ignore list.
+Direct Chrono use has been replaced with Jiff 1.1.0, and direct PDF font parsing with Skrifa 0.50.0. Date/history and complete bundled-font metric regressions guard compatibility. Dependency-advisory profile v2 blocks direct maintenance notices as well as vulnerabilities and incomplete scans. Reports retain every transitive notice rather than hiding it.
+
+Four transitive maintenance notices remain open. These describe maintenance status rather than demonstrated exploitable vulnerabilities. The current supported GUI/accessibility upgrade does not resolve its three notices; accessibility stays enabled. The PDF extraction stack still pins its older parser dependency. See [the dependency paths, assessed releases and remaining work](docs/DEPENDENCY_MAINTENANCE.md).
 
 | Dependency | Advisory | Follow-up |
 | --- | --- | --- |
-| chrono 0.4.45 | [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) | Migrate date/time use while preserving stored dates, histories and fingerprints. |
-| ttf-parser 0.25.1 | [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192.html) | Assess maintained font parsing/rendering replacements, including transitive GUI use. |
-| zbus_names 4.3.5 | [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html) | Follow the supported Linux accessibility stack's migration to zbus 6. |
-| zvariant 5.15.1 | [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html) | Same Linux accessibility migration; retain accessibility support. |
+| ttf-parser 0.25.1 | [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192.html) | Migrate the supported pdf-extract/lopdf stack; direct report parsing no longer uses it. |
+| zbus_names 4.3.5 | [RUSTSEC-2026-0371](https://rustsec.org/advisories/RUSTSEC-2026-0371.html) | Adopt the coordinated supported AccessKit/AT-SPI migration to zbus 6. |
+| zvariant 5.15.1 | [RUSTSEC-2026-0370](https://rustsec.org/advisories/RUSTSEC-2026-0370.html) | Same Linux accessibility migration; preserve accessibility support. |
 | zvariant_derive 5.15.1 | [RUSTSEC-2026-0372](https://rustsec.org/advisories/RUSTSEC-2026-0372.html) | Same Linux accessibility migration. |
 
-The last three enter through the Linux desktop accessibility stack. Maintenance notices alone do not fail the gate; actual/unknown vulnerability classifications do. A clean dependency scan cannot establish application exploitability or detect unpublished problems.
+A clean advisory scan cannot establish application exploitability or detect unpublished problems. The gate remains separate from the native assessment below.
 
 ## Remaining hardening and limits
 

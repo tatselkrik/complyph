@@ -177,8 +177,8 @@ jobs:
       - name: Prepare bundled offline OCR
         shell: pwsh
         run: ./scripts/prepare-ocr-windows.ps1
-      - name: Verify confined native OCR startup
-        run: cargo test -p complyph-reader --test isolation confined_ocr_uses_prepared_code_and_model_and_preserves_originals --locked
+      - name: Verify concurrent text and native OCR startup
+        run: cargo test -p complyph-reader --test isolation --locked
       - name: Test local storage and boundaries
         run: cargo test --workspace --locked
       - name: Check Rust warnings
