@@ -18,6 +18,7 @@ def verify(report_bytes, bom_bytes, inventory_bytes, reviews_bytes, now=None):
     inventory = audit.load_inventory(inventory_bytes)
     digest = hashlib.sha256(inventory_bytes).hexdigest()
     assert report['profile'] == audit.PROFILE
+    assert report['grype_fingerprint_profile'] == audit.GRYPE_FINGERPRINT_PROFILE
     assert report['inventory_sha256'] == digest
     assert report['sbom_sha256'] == hashlib.sha256(bom_bytes).hexdigest()
     assert report['reviews_sha256'] == hashlib.sha256(reviews_bytes).hexdigest()

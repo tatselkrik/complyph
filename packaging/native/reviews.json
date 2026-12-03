@@ -1,6 +1,6 @@
 {
   "profile": "complyph-native-reviews-1",
-  "reviewed_at": "2026-12-02",
+  "reviewed_at": "2026-12-03",
   "valid_until": "2027-01-01",
   "inventory_sha256": "ef21f70fb8398181167ac77ed3282170a3715f8e0214da4c0af2cad4c94cbfdc",
   "bindings": {
@@ -12,7 +12,7 @@
       "component": "pdfium-zlib",
       "advisory": "CVE-2026-85091",
       "source": "grype-cpe",
-      "advisory_sha256": "b78bd05348fd64b039eb96af2ce4dd37af5c87970d243fa3e1050453b8ae5e0e",
+      "advisory_sha256": "12c1a75eae67bce44c693444fc09979ea6d909c0e068e68cfaa3d81640f59636",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
       "reason": "The defect requires the gz* file-writing API, an underlying failed write and a subsequent write using the same gzip state. ComplyPH uses PDFium only to render a memory buffer into bitmaps; it exposes no PDF/font/gzip file-output API. Confined workers also cannot open output files. The bundled upstream zlib base remains affected in that unused writer path; this is a bounded call-surface assessment, not a claim that all zlib code is patched.",
@@ -25,7 +25,7 @@
       "component": "pdfium-zlib",
       "advisory": "GHSA-g857-hhfv-j68w",
       "source": "grype-cpe",
-      "advisory_sha256": "75aa86438c6762ffad52a4902b706ba83059a9470af58aa69b1ac93b524c54cf",
+      "advisory_sha256": "037e43488f359521701613e805ca8233d55b19d21d859f604f4faa78a36ecb8d",
       "disposition": "not_affected",
       "basis": "component_not_present",
       "reason": "This advisory concerns the Ruby zlib gem and Zlib::GzipReader/zstream_buffer_ungets. The bundle contains the C zlib library, no Ruby runtime or gem. The generic CPE match confuses these different packages.",
@@ -38,7 +38,7 @@
       "component": "ocr-zlib",
       "advisory": "GHSA-g857-hhfv-j68w",
       "source": "grype-cpe",
-      "advisory_sha256": "75aa86438c6762ffad52a4902b706ba83059a9470af58aa69b1ac93b524c54cf",
+      "advisory_sha256": "037e43488f359521701613e805ca8233d55b19d21d859f604f4faa78a36ecb8d",
       "disposition": "not_affected",
       "basis": "component_not_present",
       "reason": "This advisory concerns the Ruby zlib gem and Zlib::GzipReader/zstream_buffer_ungets. The bundle contains the C zlib library, no Ruby runtime or gem. The generic CPE match confuses these different packages.",
@@ -51,7 +51,7 @@
       "component": "ocr-leptonica",
       "advisory": "CVE-2026-137063",
       "source": "grype-cpe",
-      "advisory_sha256": "c28f46b84814cf719a7ec25667c0dac23c88e81efb763fba2293139d4e2ed64c",
+      "advisory_sha256": "e2cf02d14e4210195eeb35d8aed119663f23b11b5a59bfb8ce7ad5b086b9f67c",
       "disposition": "not_affected",
       "basis": "patched_code",
       "reason": "The source-pinned Leptonica 1.87.0 overlay applies upstream c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd, rejecting streams larger than MaxArraySize before l_byteaCreate/memcpy. The installed target port revision and patch bytes are checked against the inventory.",
@@ -63,7 +63,7 @@
       "component": "pdfium-harfbuzz",
       "advisory": "CVE-2026-113679",
       "source": "grype-cpe",
-      "advisory_sha256": "d087baf7e2732dce22ace1a2bce321c4bad72859030f0786fd75263094f6f64c",
+      "advisory_sha256": "c181c7e0a8ba10a5ec78b2c89fe537a5696131544ae4f78561af1db58b65c06e",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
       "reason": "These advisories require the experimental WebAssembly font shaper and WAMR host imports. HAVE_WASM is not enabled in the pinned PDFium HarfBuzz GN build; the vulnerable code is guarded by HAVE_WASM. ComplyPH uses the memory-only PDF rendering C API and loads no shaper plugins.",
@@ -76,7 +76,7 @@
       "component": "pdfium-harfbuzz",
       "advisory": "CVE-2026-113680",
       "source": "grype-cpe",
-      "advisory_sha256": "65fa9a9ffee1b47d63f0ac38e9ecd5b82251717a981f43ef654b0d157a951318",
+      "advisory_sha256": "c0378ed88da04f177c1b555fa28e3e0f8441d7a0d1d24e25feea40beffc1dbf1",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
       "reason": "These advisories require the experimental WebAssembly font shaper and WAMR host imports. HAVE_WASM is not enabled in the pinned PDFium HarfBuzz GN build; the vulnerable code is guarded by HAVE_WASM. ComplyPH uses the memory-only PDF rendering C API and loads no shaper plugins.",
@@ -214,5 +214,6 @@
       ]
     }
   ],
-  "limitations": "Source and enabled-feature assessment by the project; no independent exploit verification or reproducible PDFium attestation. New advisory metadata, dependency changes, call-surface/build changes or expiry require renewed review."
+  "limitations": "Source and enabled-feature assessment by the project; no independent exploit verification or reproducible PDFium attestation. New advisory metadata, dependency changes, call-surface/build changes or expiry require renewed review.",
+  "grype_fingerprint_profile": "vulnerability-content-v1"
 }

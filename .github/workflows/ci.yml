@@ -191,7 +191,7 @@ jobs:
         if: ${{ !inputs.reader_only }}
         run: cargo test -p complyph-reader --test isolation --locked
       - name: Compare bounded startup cases across feature graphs
-        if: ${{ inputs.reader_only }}
+        if: ${{ !cancelled() }}
         run: python scripts/test-reader-startup.py
       - name: Test local storage and boundaries
         if: ${{ !inputs.reader_only }}
@@ -243,7 +243,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Preserve startup diagnostic evidence
-        if: ${{ always() && inputs.reader_only }}
+        if: ${{ always() && hashFiles('dist/reader-startup-diagnostics/*') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: complyph-reader-startup-diagnostics
