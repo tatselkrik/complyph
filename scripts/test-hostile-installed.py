@@ -61,7 +61,8 @@ def main():
     good, hostile = package(), package(duplicate=True)
     original.write_bytes(good)
     scope = root / 'scope.json'
-    scope.write_text(json.dumps({'operative_terms_confirmed': True, 'normal_hours': 'covered'}), encoding='utf-8')
+    context = json.loads((application.parent / 'Samples/expected-checks.json').read_text(encoding='utf-8-sig'))['context']
+    scope.write_text(json.dumps(context), encoding='utf-8')
 
     def invoke(name, *arguments):
         output = root / (name + '.json')
