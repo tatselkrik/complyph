@@ -12,6 +12,7 @@ pub const PDF_LAYOUT_WARNING: &str = "Reading order, columns, tables, handwritin
 pub const LEGACY_DOCX_LAYOUT_WARNING: &str = "Tables are read cell by cell. Headers, footers, and notes appear as separate parts and may not apply to every page. Images, text boxes, comments, deleted/moved-from text, and embedded objects are omitted. Field instructions, macros, and external links are never executed or fetched. Check layout and revision history in the original. No compliance assessment has been made.";
 pub const DOCX_LAYOUT_WARNING: &str = "Tables are read cell by cell; Word text boxes have separate labelled locations. Headers, footers, notes and floating text may not apply to every page or follow visual page order. Images, comments, deleted/moved-from text and embedded objects are not read. Field instructions, macros and external links are never executed or fetched. Check layout and revision history in the original. No compliance assessment has been made.";
 pub const ENGINE: &str = "complyph-text-2";
+pub const WORD_READING_PROFILE: &str = "word-xml-3";
 pub const OCR_ENGINE: &str = "complyph-ocr-2";
 pub const LEGACY_OCR_ENGINE: &str = "complyph-ocr-1";
 pub const OCR_MODEL_SHA256: &str =
@@ -207,6 +208,18 @@ impl Report {
     pub fn text_bytes(&self) -> usize {
         self.units.iter().map(|unit| unit.text.len()).sum()
     }
+}
+
+/// Older Word caches predate duplicate-part rejection; new reads must revalidate them.
+/// Historical readings remain available without rewriting their original provenance.
+pub fn reusable_text_cache(report: &Report) -> bool {
+    report.engine == ENGINE
+        && report.ocr.is_none()
+        && (report.format != Format::Docx
+            || report
+                .reading
+                .as_ref()
+                .is_some_and(|reading| reading.profile == WORD_READING_PROFILE))
 }
 
 /// Validate OCR metadata before caching it or treating it as a recognized reading method.

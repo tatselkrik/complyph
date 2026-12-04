@@ -12,7 +12,7 @@ Unicode True
   !error "Pass /DAI_NETWORK_EXE=path-to-complyph-ai-network.exe"
 !endif
 !ifndef OUTPUT_FILE
-  !define OUTPUT_FILE "ComplyPH-Setup-0.17.3.exe"
+  !define OUTPUT_FILE "ComplyPH-Setup-0.17.4.exe"
 !endif
 !ifndef NOTICES_FILE
   !error "Pass /DNOTICES_FILE=path-to-THIRD_PARTY_NOTICES.txt"
@@ -32,10 +32,10 @@ SetCompressor /SOLID lzma
 Icon "..\..\assets\icon.ico"
 UninstallIcon "..\..\assets\icon.ico"
 BrandingText "ComplyPH - Local document review"
-VIProductVersion "0.17.3.0"
+VIProductVersion "0.17.4.0"
 VIAddVersionKey /LANG=1033 "ProductName" "ComplyPH"
 VIAddVersionKey /LANG=1033 "FileDescription" "ComplyPH local legal source installer"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.17.3"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.17.4"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "2026 ComplyPH contributors"
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ComplyPH"
@@ -103,6 +103,7 @@ Section "ComplyPH" SEC_APP
   File /oname=AI-review.md "..\..\docs\AI_REVIEW.md"
   File /oname=AI-validation.md "..\..\docs\AI_VALIDATION.md"
   File /oname=Document-sandbox.md "..\..\docs\DOCUMENT_SANDBOX.md"
+  File /oname=ADVERSARIAL_INPUTS.md "..\..\docs\ADVERSARIAL_INPUTS.md"
   SetOutPath "$INSTDIR\OCR"
   File /r "..\..\target\ocr-runtime\*"
   SetOutPath "$INSTDIR\Samples"
@@ -112,7 +113,7 @@ Section "ComplyPH" SEC_APP
   CreateShortCut "$DESKTOP\ComplyPH.lnk" "$INSTDIR\ComplyPH.exe" "" "$INSTDIR\ComplyPH.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayName" "ComplyPH"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayVersion" "0.17.3"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayVersion" "0.17.4"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "Publisher" "ComplyPH contributors"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayIcon" "$INSTDIR\ComplyPH.ico"
@@ -151,6 +152,7 @@ Section "Uninstall"
   Delete "$INSTDIR\AI-review.md"
   Delete "$INSTDIR\AI-validation.md"
   Delete "$INSTDIR\Document-sandbox.md"
+  Delete "$INSTDIR\ADVERSARIAL_INPUTS.md"
   Delete "$INSTDIR\Samples\Synthetic AI review baseline.docx"
   Delete "$INSTDIR\Samples\Synthetic AI review issues.docx"
   Delete "$INSTDIR\Samples\Synthetic AI review ambiguous.docx"

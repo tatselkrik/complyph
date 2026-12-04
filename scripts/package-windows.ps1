@@ -16,7 +16,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.17.3'
+$version = '0.17.4'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v2' -or $security.vulnerabilities.Count -ne 0 -or $security.direct_maintenance_warnings.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains a blocking advisory.' }
@@ -55,6 +55,7 @@ Copy-Item -LiteralPath (Join-Path $root 'docs/DESKTOP_QUALITY.md') -Destination 
 Copy-Item -LiteralPath (Join-Path $root 'docs/AI_REVIEW.md') -Destination (Join-Path $stage 'AI-review.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/AI_VALIDATION.md') -Destination (Join-Path $stage 'AI-validation.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs/DOCUMENT_SANDBOX.md') -Destination (Join-Path $stage 'Document-sandbox.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs/ADVERSARIAL_INPUTS.md') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'library/starter/manifest.json') -Destination (Join-Path $output 'starter-library-manifest.json')
 $ocr = Join-Path $root 'target/ocr-runtime'
 foreach ($required in @('pdfium.dll','tesseract.dll','eng.traineddata','runtime-manifest.json','licenses')) {
@@ -89,7 +90,12 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
-    project = 'ComplyPH'; version = $version; milestone = 'Reliable confined reader startup and stable advisory reviews'
+    project = 'ComplyPH'; version = $version; milestone = 'Adversarial document rejection and recovery'
+    adversarial_input_profile = 'document-input-regressions-v1'; duplicate_docx_parts_rejected = $true
+    word_reading_profile = 'word-xml-3'; legacy_word_cache_revalidation = $true
+    hostile_input_cases = 22; hostile_mutation_cases = 24; native_ocr_hostile_cases = 3
+    post_readiness_fault_cases = 7; post_readiness_fault_platform = 'Linux protocol fixtures'
+    installed_hostile_check_profile = 'hostile-document-installed-v1'
     reader_profile_coordination = 'per-user-global-mutex-v1'
     reader_profile_queue_cancellable = $true; reader_profile_cross_process_cases = 4
     native_grype_fingerprint_profile = $native.grype_fingerprint_profile

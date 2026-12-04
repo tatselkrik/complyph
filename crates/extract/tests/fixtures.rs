@@ -156,3 +156,33 @@ fn strict_namespace_and_entities_preserve_actual_text() {
     assert_eq!(report.status, Status::Ready);
     assert_eq!(report.units[0].text, "Research & development ₱ é");
 }
+
+#[test]
+fn older_word_caches_require_a_new_read_while_current_word_and_pdf_caches_remain_eligible() {
+    let report = extract(Format::Docx, &docx(b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:p><w:r><w:t>SYNTHETIC CACHE CONTROL</w:t></w:r></w:p></w:document>"));
+    assert_eq!(report.status, Status::Ready);
+    assert_eq!(
+        report.reading.as_ref().unwrap().profile,
+        complyph_extract::WORD_READING_PROFILE
+    );
+    assert!(complyph_extract::reusable_text_cache(&report));
+    let mut old = report.clone();
+    old.reading.as_mut().unwrap().profile = "word-xml-2".into();
+    let retained = serde_json::to_value(&old).unwrap();
+    assert!(!complyph_extract::reusable_text_cache(&old));
+    assert_eq!(serde_json::to_value(&old).unwrap(), retained);
+    old.reading = None;
+    assert!(!complyph_extract::reusable_text_cache(&old));
+    let pdf = extract(
+        Format::Pdf,
+        &fs::read(examples().join("Synthetic employment.pdf")).unwrap(),
+    );
+    assert!(complyph_extract::reusable_text_cache(&pdf));
+    assert!(!complyph_extract::reusable_text_cache(
+        &complyph_extract::Report::failure(
+            Format::Docx,
+            Status::Unreadable,
+            "SYNTHETIC rejected Word input"
+        )
+    ));
+}

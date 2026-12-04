@@ -173,6 +173,21 @@ jobs:
               assert evidence['proof']['mechanism'] == 'windows_lpac_no_capabilities'
               assert evidence['proof']['ocr_prepared'] is (case['mode'] == 'ocr')
               assert all(evidence['proof'][key] is True for key in ('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified'))
+          assert manifest['adversarial_input_profile'] == 'document-input-regressions-v1'
+          assert manifest['duplicate_docx_parts_rejected'] is manifest['legacy_word_cache_revalidation'] is True
+          assert manifest['word_reading_profile'] == 'word-xml-3'
+          assert manifest['hostile_input_cases'] == 22 and manifest['hostile_mutation_cases'] == 24
+          assert manifest['native_ocr_hostile_cases'] == 3 and manifest['post_readiness_fault_cases'] == 7
+          assert manifest['post_readiness_fault_platform'] == 'Linux protocol fixtures'
+          assert check['installed_hostile_document_passed'] is True
+          hostile = check['hostile_document']
+          assert hostile['profile'] == manifest['installed_hostile_check_profile'] == 'hostile-document-installed-v1'
+          assert hostile['version'] == version and hostile['source_commit'] == os.environ['EXPECTED_COMMIT']
+          assert hostile['duplicate_entries'] == 2 and hostile['duplicate_status'] == 'unreadable'
+          assert hostile['recovery_status'] == 'ready' and hostile['word_cache_profile'] == 'word-xml-3'
+          assert hostile['private_schema'] == 7 and hostile['public_schema'] == 5
+          for key in ('passed','synthetic_only','no_partial_text','original_unchanged','saved_review_and_note_preserved','retained_reading_preserved','no_automatic_review','public_catalog_preserved','recovery_original_unchanged','legacy_cache_fixture_injected','legacy_word_cache_revalidated'):
+              assert hostile[key] is True, key
           assert len(check['reader_isolation']) == manifest['reader_isolation_modes'] == 2
           assert {c['mode'] for c in check['reader_isolation']} == {'text','ocr'}
           for case in check['reader_isolation']:
@@ -329,7 +344,7 @@ jobs:
               native_files = {item['name']: package.read(prefix + item['name']) for item in runtime['files']}
               verify(native_files)
               verify_manifest(runtime, native_files, Path('packaging/native/inventory.json').read_bytes())
-              for basename, source in (('Dependency-maintenance.md','docs/DEPENDENCY_MAINTENANCE.md'),('Native-security.md','docs/NATIVE_SECURITY.md'),('Native-inventory.json','packaging/native/inventory.json'),('Native-reviews.json','packaging/native/reviews.json'),('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
+              for basename, source in (('Dependency-maintenance.md','docs/DEPENDENCY_MAINTENANCE.md'),('Native-security.md','docs/NATIVE_SECURITY.md'),('Native-inventory.json','packaging/native/inventory.json'),('Native-reviews.json','packaging/native/reviews.json'),('Document-sandbox.md','docs/DOCUMENT_SANDBOX.md'),('ADVERSARIAL_INPUTS.md','docs/ADVERSARIAL_INPUTS.md'),('Security.md','SECURITY.md'),('AI-validation.md','docs/AI_VALIDATION.md'),('AI-review.md','docs/AI_REVIEW.md'),('Desktop-quality.md','docs/DESKTOP_QUALITY.md'),('Reading-quality.md','docs/READING_QUALITY.md'),('Reports-and-revisions.md','docs/REPORTS.md'),('Library-maintenance.md','docs/LIBRARY_MAINTENANCE.md')):
                   matches = [name for name in package.namelist() if name.endswith('/' + basename)]
                   assert len(matches) == 1 and package.read(matches[0]) == Path(source).read_bytes()
               for sample in [path.name for path in Path('examples').iterdir() if path.is_file()]:

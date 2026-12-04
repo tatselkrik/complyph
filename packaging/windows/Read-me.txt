@@ -1,4 +1,4 @@
-ComplyPH 0.17.3 - Reliable confined reader startup
+ComplyPH 0.17.4 - Ambiguous Word-document rejection
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,

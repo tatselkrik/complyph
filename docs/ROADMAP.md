@@ -1,8 +1,8 @@
 # Roadmap
 
-Status reflects ComplyPH 0.16.0. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
+Status reflects ComplyPH 0.17.4. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
 
-## Available in 0.16.0
+## Available desktop features
 
 - [x] Local PDF/DOCX extraction with source locations, content-hash caching and bounded worker processes.
 - [x] Side-by-side document and findings panes, highlighted evidence navigation and saved review history.
@@ -95,7 +95,9 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [x] Assess the pinned Windows native OCR/rendering components, update Tesseract, backport Leptonica/OpenJPEG fixes, and require a fresh source-bound native advisory report with visible match reviews for packaging/publication. See [native security](NATIVE_SECURITY.md) for coverage limits.
 - [x] Replace direct Chrono/ttf-parser use, verify date/history and bundled-font metric compatibility, and gate direct dependency maintenance notices. Assess released GUI/accessibility upgrades; retain support and document the four remaining upstream transitive notices. See [dependency maintenance](DEPENDENCY_MAINTENANCE.md).
 - [ ] Complete upstream PDF/accessibility dependency migrations when compatible supported releases are available.
-- [ ] Broaden malicious-document/fuzz cases beyond the initial sandbox regressions; address remaining filesystem races and continue Windows executable/DLL protection checks.
+- [x] Complete the finite [adversarial-input regression profile](ADVERSARIAL_INPUTS.md): 22 named document cases, 24 mutations, OCR/input limits, seven Linux post-readiness fault cases, history preservation and installed Windows rejection/recovery. Reject duplicate DOCX parts and revalidate older Word caches on new reads.
+- [ ] Expand coverage-guided fuzzing and equivalent forced-crash protocol fixtures on Windows beyond the finite regression profile.
+- [ ] Address remaining filesystem races and continue Windows executable/DLL protection checks.
 - [ ] Broaden representative synthetic cases, including paraphrases, exceptions, ambiguous wording, missing evidence and extraction failures; investigate missed issues and false flags.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
 - [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.

@@ -48,6 +48,11 @@ fn read(bytes: &[u8]) -> Result<Report> {
         return Err(Failure::Password);
     }
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| Failure::Invalid)?;
+    // ZipArchive indexes by name and can collapse duplicate central records.
+    // Reject that ambiguity before inspecting its deduplicated entry list.
+    if archive.has_duplicate_names() {
+        return Err(Failure::Invalid);
+    }
     if archive.len() > 2048 {
         return Err(Failure::Limit);
     }
@@ -85,7 +90,7 @@ fn read(bytes: &[u8]) -> Result<Report> {
         units: vec![],
         warnings: vec![crate::DOCX_LAYOUT_WARNING.into()],
         ocr: None,
-        reading:Some(ReadingInfo{profile:"word-xml-2".into(),details:vec![]}),
+        reading:Some(ReadingInfo{profile:crate::WORD_READING_PROFILE.into(),details:vec![]}),
     };
     let mut used = 0;
     for part in parts {

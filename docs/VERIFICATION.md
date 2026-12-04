@@ -1,4 +1,17 @@
-# Verification — ComplyPH 0.17.3
+# Verification — ComplyPH 0.17.4
+
+## Adversarial inputs and duplicate Word packages (0.17.4)
+
+The finite [adversarial-input profile](ADVERSARIAL_INPUTS.md) adds 22 named inputs,
+24 deterministic mutations, OCR/input-size checks and seven Linux post-readiness
+fault cases. Real confined workers must reject bounded hostile cases and recover
+without altering inputs or saved reviewer/reading history. Duplicate Word parts
+reproduced an accepted reading before the fix. New `word-xml-3` caches remain
+eligible; older Word cache profiles require a fresh confined read and keep their
+historical provenance. The installed Windows test independently builds a duplicate
+ZIP, injects a labelled synthetic legacy cache, and requires rejection, recovery,
+unchanged review/note/retained reading rows and an unchanged default workspace.
+Forced-crash protocol fixtures are Linux-only and are not confinement proofs.
 
 ## Windows reader lifecycle and advisory fingerprints (0.17.3)
 

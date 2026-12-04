@@ -520,6 +520,183 @@ mod lifecycle_tests {
         assert!(result.unwrap_err().contains("cancelled"));
         assert!(started.elapsed() < Duration::from_secs(3));
     }
+
+    // These are unconfined protocol fault fixtures, not isolation evidence.
+    // Real parser/confinement recovery is covered by hostile_documents.
+    #[cfg(target_os = "linux")]
+    fn fault_fixture(file: &Path, marker: &Path, mode: &str) {
+        let header = serde_json::json!({"type":"ready","proof":{
+            "profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"mechanism":"linux_seccomp_offline",
+            "private_read_denied":true,"private_write_denied":true,"file_creation_denied":true,
+            "tcp_denied":true,"udp_denied":true,"network_probe":"seccomp_socket_denied",
+            "child_process_denied":true,"ocr_prepared":false,"additional_landlock":false,
+            "parent_impersonation_denied":true,"lpac_all_packages_denied":true,"private_desktop_verified":true
+        }});
+        let reply = serde_json::to_string(&Reply::Read {
+            report: Box::new(complyph_extract::Report::failure(
+                Format::Docx,
+                complyph_extract::Status::Unreadable,
+                "SYNTHETIC protocol fixture only",
+            )),
+        })
+        .unwrap();
+        let script = format!(
+            r#"#!/usr/bin/python3
+import hashlib,json,os,signal,struct,sys,time
+def exact(count):
+    value=b''
+    while len(value)<count:
+        part=os.read(0,count-len(value))
+        if not part: raise RuntimeError('Synthetic fixture input closed')
+        value+=part
+    return value
+assert exact(1)==bytes([{}])
+header=json.loads({})
+body=json.dumps(header).encode()
+sys.stdout.buffer.write(struct.pack('<I',len(body))+body)
+sys.stdout.buffer.flush()
+document=exact(struct.unpack('<I',exact(4))[0])
+with open({},'w') as marker:
+    json.dump({{'pid':os.getpid(),'sha256':hashlib.sha256(document).hexdigest()}},marker)
+mode={}
+body={}.encode()
+if mode=='exit': os._exit(70)
+if mode=='killed': os.kill(os.getpid(),signal.SIGKILL)
+if mode=='truncated': sys.stdout.buffer.write(struct.pack('<I',len(body))+body[:3])
+elif mode=='oversized': sys.stdout.buffer.write(struct.pack('<I',{}))
+elif mode=='trailing': sys.stdout.buffer.write(struct.pack('<I',len(body))+body+b'!')
+elif mode=='healthy': sys.stdout.buffer.write(struct.pack('<I',len(body))+body)
+sys.stdout.buffer.flush()
+if mode in ('stall','oversized'): time.sleep(120)
+"#,
+            protocol::BROKER_BYTE,
+            serde_json::to_string(&header.to_string()).unwrap(),
+            serde_json::to_string(marker.to_str().unwrap()).unwrap(),
+            serde_json::to_string(mode).unwrap(),
+            serde_json::to_string(&reply).unwrap(),
+            protocol::MAX_REPLY + 1,
+        );
+        executable(file, script);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn assert_fault_child_reaped(marker: &Path, payload: &[u8]) {
+        use sha2::{Digest, Sha256};
+        let marker: serde_json::Value = serde_json::from_slice(&fs::read(marker).unwrap()).unwrap();
+        assert_eq!(marker["sha256"], format!("{:x}", Sha256::digest(payload)));
+        let pid = marker["pid"].as_i64().unwrap() as i32;
+        let mut status = 0;
+        // SAFETY: query/reap only our explicitly recorded fictional fixture child.
+        assert_eq!(
+            unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG) },
+            -1,
+            "Worker was not already reaped by the broker."
+        );
+        assert_eq!(
+            std::io::Error::last_os_error().raw_os_error(),
+            Some(libc::ECHILD)
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn post_readiness_faults_reject_partial_results_and_reap_children() {
+        let temp = tempfile::tempdir().unwrap();
+        let payload = b"SYNTHETIC DOCUMENT FOR PROTOCOL FAULTS ONLY";
+        for mode in ["exit", "killed", "truncated", "oversized", "trailing"] {
+            let file = temp.path().join(format!("fault-{mode}"));
+            let marker = temp.path().join(format!("received-{mode}.json"));
+            fault_fixture(&file, &marker, mode);
+            let error = run_for(
+                &file,
+                Format::Docx,
+                None,
+                false,
+                payload.to_vec(),
+                &AtomicBool::new(false),
+                Duration::from_secs(2),
+            )
+            .unwrap_err();
+            assert!(!error.contains(std::str::from_utf8(payload).unwrap()));
+            assert_fault_child_reaped(&marker, payload);
+            let healthy = temp.path().join(format!("healthy-{mode}"));
+            let recovered = temp.path().join(format!("recovered-{mode}.json"));
+            fault_fixture(&healthy, &recovered, "healthy");
+            assert!(matches!(
+                run_for(
+                    &healthy,
+                    Format::Docx,
+                    None,
+                    false,
+                    payload.to_vec(),
+                    &AtomicBool::new(false),
+                    Duration::from_secs(2)
+                )
+                .unwrap(),
+                Reply::Read { .. }
+            ));
+            assert_fault_child_reaped(&recovered, payload);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn post_readiness_timeout_terminates_a_worker_that_consumed_its_input() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("stall-after-input");
+        let marker = temp.path().join("received.json");
+        let payload = b"SYNTHETIC POST-READINESS TIMEOUT";
+        fault_fixture(&file, &marker, "stall");
+        let error = run_for(
+            &file,
+            Format::Docx,
+            None,
+            false,
+            payload.to_vec(),
+            &AtomicBool::new(false),
+            Duration::from_secs(2),
+        )
+        .unwrap_err();
+        assert!(error.contains("time limit"), "{error}");
+        assert_fault_child_reaped(&marker, payload);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn post_readiness_cancellation_terminates_a_worker_that_consumed_its_input() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("cancel-after-input");
+        let marker = temp.path().join("received.json");
+        let payload = b"SYNTHETIC POST-READINESS CANCELLATION";
+        fault_fixture(&file, &marker, "stall");
+        let cancel = std::sync::Arc::new(AtomicBool::new(false));
+        let flag = cancel.clone();
+        let signal = marker.clone();
+        let setter = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while !signal.exists() {
+                assert!(
+                    Instant::now() < deadline,
+                    "Fixture never consumed its input."
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            flag.store(true, Ordering::Release);
+        });
+        let error = run_for(
+            &file,
+            Format::Docx,
+            None,
+            false,
+            payload.to_vec(),
+            &cancel,
+            Duration::from_secs(5),
+        )
+        .unwrap_err();
+        setter.join().unwrap();
+        assert!(error.contains("cancelled"), "{error}");
+        assert_fault_child_reaped(&marker, payload);
+    }
 }
 
 /// Internal Windows launcher entry. Public metadata only; closes pipes before child resume.

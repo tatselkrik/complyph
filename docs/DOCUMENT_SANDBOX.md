@@ -40,6 +40,12 @@ Input remains limited to 32 MiB, ordinary PDF reading to 300 pages, extracted te
 
 Text/OCR engine identifiers, model/renderer pins, private schema 7 and public schema 5 are unchanged. Old retained readings/caches remain available; they are not retroactively described as sandboxed. Reusing a valid cached reading does not execute a new parser. OCR accuracy confirmation and legal applicability gates remain required.
 
+From 0.17.4, new Word readings use `word-xml-3` and reject duplicate ZIP part names.
+A new read request cannot reuse an older Word cache profile; it revalidates the
+document in the isolated helper. Historical readings/reviews remain available
+with their original method labels. Current Word caches and PDF/OCR behavior stay
+available under their existing controls. See [adversarial input tests](ADVERSARIAL_INPUTS.md).
+
 ## Verification
 
 Tests use fictional canaries/documents. Both text and OCR modes deny access to private-store, public-catalog, original-document and connection-store canaries. New reader tests compare sandboxed PDF/DOCX results with the pure reader, recognize the three existing OCR fixtures, reject incomplete/oversized frames and invalid readiness, and terminate cancelled/stalled startup without sending a document payload.

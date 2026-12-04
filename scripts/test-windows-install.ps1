@@ -56,7 +56,7 @@ $privateDatabase = Join-Path $legacyData 'private/workspace.sqlite3'
 $privateHash = (Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash
 $sentinel = Join-Path $legacyData 'private/preserve.fixture'
 'Synthetic preservation fixture.' | Set-Content -LiteralPath $sentinel
-$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.17.3.exe'
+$installer = Join-Path $root 'dist/windows/ComplyPH-Setup-0.17.4.exe'
 $process = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "ComplyPH upgrade exit code: $($process.ExitCode)" }
 $application = Join-Path $installDirectory 'ComplyPH.exe'
@@ -148,7 +148,7 @@ foreach ($mode in @('text','ocr')) {
     if (!$readerProcess.WaitForExit(150000)) { $readerProcess.Kill($true); throw 'Installed reader isolation timed out.' }
     if ($readerProcess.ExitCode -ne 0) { throw ('Installed reader confinement failed: ' + $readerErrors.GetAwaiter().GetResult()) }
     $proof = $readerOutput.GetAwaiter().GetResult() | ConvertFrom-Json
-    if ($proof.profile -ne 'document-reader-isolation-v1' -or $proof.version -ne '0.17.3' -or $proof.files_tested -ne 4 -or $proof.all_files_denied -ne $true) { throw 'Invalid installed reader file-denial evidence.' }
+    if ($proof.profile -ne 'document-reader-isolation-v1' -or $proof.version -ne '0.17.4' -or $proof.files_tested -ne 4 -or $proof.all_files_denied -ne $true) { throw 'Invalid installed reader file-denial evidence.' }
     if ($proof.proof.mechanism -ne 'windows_lpac_no_capabilities' -or $proof.proof.ocr_prepared -ne ($mode -eq 'ocr') -or $proof.proof.additional_landlock -ne $false) { throw 'Invalid installed reader mechanism/scope evidence.' }
     if ($proof.proof.network_probe -notin @('windows_socket_permission_denied','windows_winsock_unavailable')) { throw 'Unrecognized reader network denial evidence.' }
     foreach ($flag in @('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified')) { if ($proof.proof.$flag -ne $true) { throw ('Reader confinement failed: ' + $flag) } }
@@ -172,7 +172,7 @@ foreach ($entry in $concurrentReaders) {
     if (!$entry.process.WaitForExit(150000)) { $entry.process.Kill($true); throw 'Concurrent installed reader timed out.' }
     if ($entry.process.ExitCode -ne 0) { throw ('Concurrent installed reader failed: ' + $entry.errors.GetAwaiter().GetResult()) }
     $proof = $entry.output.GetAwaiter().GetResult() | ConvertFrom-Json
-    if ($proof.version -ne '0.17.3' -or $proof.files_tested -ne 4 -or $proof.all_files_denied -ne $true -or $proof.proof.ocr_prepared -ne ($entry.mode -eq 'ocr')) { throw 'Incomplete cross-process reader evidence.' }
+    if ($proof.version -ne '0.17.4' -or $proof.files_tested -ne 4 -or $proof.all_files_denied -ne $true -or $proof.proof.ocr_prepared -ne ($entry.mode -eq 'ocr')) { throw 'Incomplete cross-process reader evidence.' }
     foreach ($flag in @('private_read_denied','private_write_denied','file_creation_denied','tcp_denied','udp_denied','child_process_denied','parent_impersonation_denied','lpac_all_packages_denied','private_desktop_verified')) { if ($proof.proof.$flag -ne $true) { throw ('Concurrent reader confinement failed: ' + $flag) } }
     $readerCoordination += [ordered]@{ mode=$entry.mode; evidence=$proof }
 }
@@ -534,7 +534,7 @@ $desktopErrors = $desktopProcess.StandardError.ReadToEndAsync()
 if (!$desktopProcess.WaitForExit(300000)) { $desktopProcess.Kill($true); throw 'Installed desktop-quality diagnostic timed out.' }
 if ($desktopProcess.ExitCode -ne 0) { throw ('Installed desktop-quality workflows failed: ' + $desktopErrors.GetAwaiter().GetResult()) }
 $desktopQuality = Get-Content -LiteralPath $desktopOutput -Raw | ConvertFrom-Json
-if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.17.3' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
+if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.17.4' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
 foreach ($case in $desktopQuality.layout_cases) { if ($case.passed -ne $true -or $case.scenarios -ne 14) { throw 'A desktop layout scenario failed.' } }
 foreach ($case in @($desktopQuality.keyboard_cases) + @($desktopQuality.recovery_cases)) { if ($case.passed -ne $true) { throw "Failed desktop workflow: $($case.name)" } }
 if ($desktopQuality.interactive_windows_display_tested -ne $false -or $desktopQuality.qualified_legal_review -ne $false) { throw 'Desktop evidence misrepresents its verification scope.' }
@@ -559,7 +559,7 @@ function Invoke-InstalledDiagnostic([string[]]$Arguments) {
 if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -ne 0) { throw 'Installed local AI safeguards failed.' }
 $aiSafety = Get-Content -LiteralPath $aiSafetyOutput -Raw | ConvertFrom-Json
 $expectedAiSafetyIds = @('redact_names','redact_contacts','redact_identifiers','redact_manual_unicode','preserve_numeric_terms','wire_allowlist','wire_unknown_fields','wire_instruction_edit','wire_source_edit','wire_size_bound','wire_duplicate_sources','citation_exact','citation_unknown_id','citation_invented_quote','citation_unapproved_quote','citation_edited_law','answer_malformed','stream_partial','stream_late_failure','stream_completed','stream_invalid_metadata','catalog_visibility_order','scope_identity_only','oauth_state_binding')
-if ($aiSafety.profile -ne 'ai-safeguards-v1' -or $aiSafety.version -ne '0.17.3' -or $aiSafety.synthetic_only -ne $true -or $aiSafety.network_requests -ne 0 -or $aiSafety.live_account_tested -ne $false -or $aiSafety.legal_accuracy_evaluated -ne $false) { throw 'Local AI safeguards misrepresent their scope.' }
+if ($aiSafety.profile -ne 'ai-safeguards-v1' -or $aiSafety.version -ne '0.17.4' -or $aiSafety.synthetic_only -ne $true -or $aiSafety.network_requests -ne 0 -or $aiSafety.live_account_tested -ne $false -or $aiSafety.legal_accuracy_evaluated -ne $false) { throw 'Local AI safeguards misrepresent their scope.' }
 if ($aiSafety.checks.Count -ne 24 -or (($aiSafety.checks | ForEach-Object { $_.id }) -join ',') -ne ($expectedAiSafetyIds -join ',') -or @($aiSafety.checks | Where-Object { $_.passed -ne $true }).Count -gt 0) { throw 'Incomplete local AI safeguard evidence.' }
 $aiSafetyHash = (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash
 if ((Invoke-InstalledDiagnostic @('--ai-safety-check','--output',$aiSafetyOutput)) -eq 0 -or (Get-FileHash -LiteralPath $aiSafetyOutput -Algorithm SHA256).Hash -ne $aiSafetyHash) { throw 'Local AI diagnostic did not preserve an existing report.' }
@@ -603,6 +603,13 @@ if ((Get-FileHash -LiteralPath (Join-Path $installDirectory 'Native-components.s
 python (Join-Path $root 'scripts/verify_ocr_runtime.py') (Join-Path $installDirectory 'OCR')
 if ($LASTEXITCODE -ne 0) { throw 'Installed native DLLs do not match the assessed runtime.' }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $aiSafetyPrivateHash -or (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash -ne $aiSafetyCatalogHash) { throw 'Security diagnostics changed the default workspace.' }
+$hostileOutput = Join-Path $fixtureRoot 'hostile-installed-check.json'
+python (Join-Path $root 'scripts/test-hostile-installed.py') --application $application --fixture-directory (Join-Path $fixtureRoot 'hostile-installed') --version '0.17.4' --output $hostileOutput
+if ($LASTEXITCODE -ne 0) { throw 'Installed hostile-document rejection/recovery failed.' }
+$hostileCheck = Get-Content -LiteralPath $hostileOutput -Raw | ConvertFrom-Json
+if (!(Test-Path -LiteralPath (Join-Path $installDirectory 'ADVERSARIAL_INPUTS.md'))) { throw 'Installed adversarial-input guide is missing.' }
+if ($hostileCheck.passed -ne $true -or $hostileCheck.legacy_word_cache_revalidated -ne $true -or $hostileCheck.saved_review_and_note_preserved -ne $true) { throw 'Incomplete installed hostile-document evidence.' }
+if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $aiSafetyPrivateHash -or (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash -ne $aiSafetyCatalogHash) { throw 'Hostile-document tests changed the default workspace.' }
 $catalogHash = (Get-FileHash -LiteralPath $catalog -Algorithm SHA256).Hash
 $reinstall = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 if ($reinstall.ExitCode -ne 0 -or !(Test-Path -LiteralPath $application)) { throw 'Reinstallation lost the registered installation location.' }
@@ -708,6 +715,7 @@ $result = [ordered]@{
     private_schema = 7; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
     installed_reader_isolation_passed = $true; reader_isolation = $readerIsolation
     installed_reader_profile_coordination_passed = $true; reader_profile_coordination = $readerCoordination
+    installed_hostile_document_passed = $true; hostile_document = $hostileCheck
     reader_standard_user_passed = $true; reader_standard_user = $standardUserReader
     installed_private_root_junction_refused = $true
     installed_native_assessment_passed = $true; native_tesseract_version = '5.5.5'

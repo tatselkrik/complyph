@@ -70,7 +70,7 @@ fn read_document_mode(
     if !force
         && let Some(cached) = cached
         && cached.sha256 == snapshot.sha256
-        && ((cached.report.engine == ENGINE && cached.report.ocr.is_none())
+        && (complyph_extract::reusable_text_cache(&cached.report)
             || complyph_extract::valid_ocr(&cached.report))
     {
         check_cancel(cancel)?;

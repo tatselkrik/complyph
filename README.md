@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.3"><img src="https://img.shields.io/badge/version-0.17.3-142B49?style=flat-square" alt="Version 0.17.3"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.4"><img src="https://img.shields.io/badge/version-0.17.4-142B49?style=flat-square" alt="Version 0.17.4"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -57,9 +57,9 @@ Download the [latest Windows release](https://github.com/tatselkrik/complyph/rel
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.3/ComplyPH-Setup-0.17.3.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.3/ComplyPH-Windows-x64-0.17.3.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.3/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.4/ComplyPH-Setup-0.17.4.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.4/ComplyPH-Windows-x64-0.17.4.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.4/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -145,7 +145,7 @@ Offline review keeps documents, findings and reviewer history in the private wor
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
-New extraction/OCR uses a dedicated helper with OS confinement. Windows requires capability-free LPAC; Linux uses a mandatory default-deny seccomp policy with additional Landlock protection when available. Missing protection stops reading. Existing cached/historical text remains available. See [document sandboxing](docs/DOCUMENT_SANDBOX.md).
+New extraction/OCR uses a dedicated helper with OS confinement. Windows requires capability-free LPAC; Linux uses a mandatory default-deny seccomp policy with additional Landlock protection when available. Missing protection stops reading. Historical text remains available; new Word reads revalidate older cache profiles. See [document sandboxing](docs/DOCUMENT_SANDBOX.md).
 
 Reader limits are 32 MiB input, 300 PDF pages, 4 MiB extracted text and a 20-second worker timeout. PDF OCR is available for up to 20 pages per run, with a 120-second elapsed limit and explicit human confirmation. Recognition estimates do not establish text accuracy. Images, text boxes, layout and revisions can affect coverage. The initial checks are technically tested, not qualified legal certification.
 
@@ -218,3 +218,5 @@ See [security controls, advisory findings and reporting](SECURITY.md). CI and pu
 The [dependency maintenance pass](docs/DEPENDENCY_MAINTENANCE.md) replaces direct date/font dependencies and blocks new direct maintenance notices. Four transitive notices remain visible pending compatible upstream PDF/accessibility migrations; accessibility support is retained.
 
 Windows document readers coordinate profile creation and cleanup across application processes, with cancellable, bounded waiting before document transfer. The [CI/startup investigation](docs/CI_FAILURE_INVESTIGATION.md) records the reproduced failures and regression checks. Native review fingerprints retain live risk telemetry without treating daily EPSS dates as changed vulnerability content.
+
+Word files with duplicate ZIP part names are rejected before extraction. A [bounded adversarial-input profile](docs/ADVERSARIAL_INPUTS.md) exercises corrupt documents, compressed-data limits, hostile XML, worker failures and recovery while preserving originals and saved reviews.
