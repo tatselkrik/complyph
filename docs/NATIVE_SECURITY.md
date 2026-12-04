@@ -33,6 +33,16 @@ workspaces. It does not run in the desktop or add app network requests.
 | simdutf GHSA-2hcf-vh97-g9vq | Affects LoongArch64 LASX, outside the x64 release architecture. |
 | zlib CVE-2026-85091 in PDFium's base | Affected gzip-file writer is outside the enabled memory-only rendering API. The unused base writer remains affected; this is a call-surface assessment, not a patch claim. |
 | GHSA-g857-hhfv-j68w | Concerns the Ruby zlib gem, which is absent. Generic version/CPE matching confuses it with the C zlib library. |
+| ICU CVE-2026-137326 | The pinned Chromium ICU build defines `UCONFIG_ONLY_HTML_CONVERSION=1`, excluding the affected x11-compound-text converter implementation and registration. |
+
+The ICU match was assessed on **4 December 2026** against PDFium's pinned
+dependency revision, both ICU library configurations, the converter source and
+registration table, and the pinned producer configuration. The review binds the
+exact advisory fingerprint and existing native inventory. Its applicability
+depends on those source and build identities. The prebuilt-binary provenance
+limits described below apply. See the [pinned ICU build](https://chromium.googlesource.com/chromium/deps/icu/+/a0ea93436c528ca316a6e698e483e258839101a5/BUILD.gn#74),
+[converter guard](https://chromium.googlesource.com/chromium/deps/icu/+/a0ea93436c528ca316a6e698e483e258839101a5/source/common/ucnv_ct.cpp#19)
+and [upstream advisory](https://www.vulncheck.com/advisories/icu4c-through-79.1-use-after-free-and-double-free-via-ucnv-safeclone).
 
 The report retains every reviewed match and its reason. Reviews bind advisory
 security content, the inventory, native-call source and build policy. The

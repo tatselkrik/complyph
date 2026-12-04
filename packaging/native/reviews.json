@@ -1,6 +1,6 @@
 {
   "profile": "complyph-native-reviews-1",
-  "reviewed_at": "2026-12-03",
+  "reviewed_at": "2026-12-04",
   "valid_until": "2027-01-01",
   "inventory_sha256": "ef21f70fb8398181167ac77ed3282170a3715f8e0214da4c0af2cad4c94cbfdc",
   "bindings": {
@@ -8,6 +8,23 @@
     "scripts/prepare-ocr-windows.ps1": "59cd907f8b8bb4ebac4479a3ffdccff982c193af14ee491166d0819e5caabcf3"
   },
   "matches": [
+    {
+      "component": "pdfium-icu",
+      "advisory": "CVE-2026-137326",
+      "source": "grype-cpe",
+      "advisory_sha256": "acee428ce8ac1cc03ad204b4d172e854bc435e78598a1082c0a36fbf1fbe33d3",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "The pinned PDFium source selects Chromium ICU a0ea93436c528ca316a6e698e483e258839101a5. Its ICU code configuration defines UCONFIG_ONLY_HTML_CONVERSION=1 for both library build variants. That setting excludes the entire x11-compound-text implementation in ucnv_ct.cpp, substitutes a null entry for _CompoundTextData in ucnv_bld.cpp, and omits its converter-name registration. The advisory requires opening and cloning that excluded converter. The pinned producer uses this bundled ICU build configuration. This enabled-feature assessment applies to the hash-pinned Windows x64 PDFium package and must be renewed if its source, producer, build settings or advisory security content changes. The prebuilt PDFium binary retains the inventory's source-association and reproducibility limits.",
+      "evidence": [
+        "https://www.vulncheck.com/advisories/icu4c-through-79.1-use-after-free-and-double-free-via-ucnv-safeclone",
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/DEPS#169",
+        "https://chromium.googlesource.com/chromium/deps/icu/+/a0ea93436c528ca316a6e698e483e258839101a5/BUILD.gn#74",
+        "https://chromium.googlesource.com/chromium/deps/icu/+/a0ea93436c528ca316a6e698e483e258839101a5/source/common/ucnv_ct.cpp#19",
+        "https://chromium.googlesource.com/chromium/deps/icu/+/a0ea93436c528ca316a6e698e483e258839101a5/source/common/ucnv_bld.cpp#113",
+        "https://github.com/bblanchon/pdfium-binaries/blob/83c18af693945b735503665259b728ba7d409fd0/steps/05-configure.sh"
+      ]
+    },
     {
       "component": "pdfium-zlib",
       "advisory": "CVE-2026-85091",
