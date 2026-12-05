@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import subprocess
 
@@ -14,10 +15,15 @@ def digest(path):
 
 
 def powershell(command, **environment):
+    executable = shutil.which('pwsh.exe')
+    if executable is None:
+        raise RuntimeError('The Windows CI fixture requires PowerShell 7, matching its parent installer check.')
     result = subprocess.run(
-        ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', command],
+        [executable, '-NoProfile', '-NonInteractive', '-Command', command],
         env={**os.environ, **{key: str(value) for key, value in environment.items()}},
-        capture_output=True, text=True, timeout=30, check=True)
+        capture_output=True, text=True, timeout=30)
+    if result.returncode != 0:
+        raise RuntimeError('Synthetic PowerShell fixture failed: ' + result.stderr[:2000])
     return result.stdout.strip()
 
 
