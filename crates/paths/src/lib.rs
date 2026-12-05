@@ -6,8 +6,8 @@ mod permissions;
 #[cfg(windows)]
 mod pipe;
 pub use files::{
-    FileGuard, FileIdentity, open_input_file, protected_file, read_database_file, read_file,
-    validate_private_file, verified_copy,
+    FileGuard, FileIdentity, open_input_file, protected_catalog_file, protected_file,
+    read_database_file, read_file, validate_private_file, verified_copy,
 };
 pub use loading::harden_dll_search;
 pub use permissions::{DirectoryGuard, pin_directory, protected_directory, secure_directory};

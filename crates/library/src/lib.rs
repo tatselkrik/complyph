@@ -216,7 +216,7 @@ fn validate_payload(metadata: &SourceMetadata, raw: &[u8], text: &str) -> Result
 impl LibraryCatalog {
     /// Only the public-library directory is passed in. Bundled data is local.
     pub fn open(directory: &Path) -> Result<Self> {
-        let database = complyph_paths::protected_file(&directory.join("catalog.sqlite3"))?;
+        let database = complyph_paths::protected_catalog_file(&directory.join("catalog.sqlite3"))?;
         for suffix in ["-wal", "-shm", "-journal"] {
             let mut sidecar = database.path().as_os_str().to_os_string();
             sidecar.push(suffix);

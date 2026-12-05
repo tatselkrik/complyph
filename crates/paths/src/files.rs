@@ -234,11 +234,26 @@ pub fn read_database_file(path: &Path) -> io::Result<FileGuard> {
 /// Opens an owner-protected data file before a database or credential consumer.
 /// Existing hard links and reparse files are rejected before permission changes.
 pub fn protected_file(path: &Path) -> io::Result<FileGuard> {
+    protected_storage_file(path, false)
+}
+
+/// Protect an existing public catalog, including an Administrators-owned Windows
+/// catalog directory created by an earlier elevated version. Private workspace
+/// directories retain the stricter current-user ownership requirement.
+pub fn protected_catalog_file(path: &Path) -> io::Result<FileGuard> {
+    protected_storage_file(path, true)
+}
+
+fn protected_storage_file(path: &Path, public_catalog: bool) -> io::Result<FileGuard> {
     let path = std::path::absolute(path)?;
-    let mut directory = protected_directory(
-        path.parent()
-            .ok_or_else(|| io::Error::other("Missing file directory."))?,
-    )?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::other("Missing file directory."))?;
+    let mut directory = if public_catalog {
+        crate::permissions::protected_catalog_directory(parent)?
+    } else {
+        protected_directory(parent)?
+    };
     let file = options(true).create(true).truncate(false).open(&path)?;
     inspect(&file, true)?;
     #[cfg(unix)]

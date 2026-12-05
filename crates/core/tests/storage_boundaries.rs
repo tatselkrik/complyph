@@ -14,7 +14,7 @@ fn an_existing_hard_link_cannot_redirect_workspace_migrations() {
     drop(connection);
     let before = fs::read(&unrelated).unwrap();
     let paths = WorkspacePaths::under(temp.path().join("SYNTHETIC-workspace"));
-    fs::create_dir_all(&paths.private_dir).unwrap();
+    complyph_paths::secure_directory(&paths.private_dir).unwrap();
     fs::hard_link(&unrelated, &paths.database).unwrap();
 
     let workspace = Workspace::open(&paths);
@@ -34,7 +34,7 @@ fn linked_sqlite_sidecars_are_refused_before_the_unrelated_file_is_changed() {
         let sentinel = temp.path().join("SYNTHETIC-unrelated.bin");
         fs::write(&sentinel, b"SYNTHETIC SENTINEL").unwrap();
         let paths = WorkspacePaths::under(temp.path().join("SYNTHETIC-workspace"));
-        fs::create_dir_all(&paths.private_dir).unwrap();
+        complyph_paths::secure_directory(&paths.private_dir).unwrap();
         let mut sidecar = paths.database.as_os_str().to_os_string();
         sidecar.push(suffix);
         fs::hard_link(&sentinel, std::path::Path::new(&sidecar)).unwrap();

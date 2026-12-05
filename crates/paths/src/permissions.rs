@@ -78,6 +78,23 @@ pub fn protected_directory(path: &Path) -> io::Result<DirectoryGuard> {
     walk(path, true)
 }
 
+pub(crate) fn protected_catalog_directory(path: &Path) -> io::Result<DirectoryGuard> {
+    #[cfg(unix)]
+    {
+        protected_directory(path)
+    }
+    #[cfg(windows)]
+    {
+        if std::path::absolute(path)?.parent().is_none() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Choose a dedicated catalog directory.",
+            ));
+        }
+        walk_windows(path, true, true)
+    }
+}
+
 #[cfg(unix)]
 fn walk(path: &Path, protect: bool) -> io::Result<DirectoryGuard> {
     use std::{
@@ -154,6 +171,11 @@ fn walk(path: &Path, protect: bool) -> io::Result<DirectoryGuard> {
 
 #[cfg(windows)]
 fn walk(path: &Path, protect: bool) -> io::Result<DirectoryGuard> {
+    walk_windows(path, protect, false)
+}
+
+#[cfg(windows)]
+fn walk_windows(path: &Path, protect: bool, allow_admin_owner: bool) -> io::Result<DirectoryGuard> {
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use windows_sys::Win32::{
         Foundation::{ERROR_ALREADY_EXISTS, GetLastError},
@@ -225,7 +247,7 @@ fn walk(path: &Path, protect: bool) -> io::Result<DirectoryGuard> {
         _handles: handles,
     };
     if let Some(policy) = policy {
-        policy.apply(guard.handle(), false)?;
+        policy.apply(guard.handle(), allow_admin_owner)?;
     }
     Ok(guard)
 }

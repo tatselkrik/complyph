@@ -90,8 +90,10 @@ def main():
 
     database, initial_hash, initial_acl = victim('private')
     redirected = root / 'SYNTHETIC-linked-workspace'
-    (redirected / 'private').mkdir(parents=True)
-    os.link(database, redirected / 'private/workspace.sqlite3')
+    invoke('initialize-linked-workspace', redirected, '--read-file', original)
+    database_path = redirected / 'private/workspace.sqlite3'
+    database_path.rename(database_path.with_suffix('.retained'))
+    os.link(database, database_path)
     invoke('database-refused', redirected, '--read-file', original, success=False)
     assert digest(database) == initial_hash and acl(database) == initial_acl
     cases.append('hardlinked_workspace_refused_without_target_changes')
@@ -109,8 +111,10 @@ def main():
     for suffix in ('-wal', '-shm', '-journal'):
         sidecar, initial_hash, initial_acl = victim('sidecar' + suffix)
         data = root / ('SYNTHETIC-sidecar' + suffix)
-        (data / 'private').mkdir(parents=True)
-        os.link(sidecar, data / ('private/workspace.sqlite3' + suffix))
+        invoke('initialize-sidecar' + suffix, data, '--read-file', original)
+        sidecar_path = data / ('private/workspace.sqlite3' + suffix)
+        assert not sidecar_path.exists(), 'SQLite did not finish closing its synthetic workspace'
+        os.link(sidecar, sidecar_path)
         invoke('sidecar-refused' + suffix, data, '--read-file', original, success=False)
         assert digest(sidecar) == initial_hash and acl(sidecar) == initial_acl
         cases.append('hardlinked_sidecar_refused' + suffix)

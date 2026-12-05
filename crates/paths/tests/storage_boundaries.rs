@@ -118,3 +118,11 @@ fn existing_private_files_with_the_token_default_owner_remain_usable() {
     let guard = complyph_paths::protected_file(&path).unwrap();
     assert_eq!(fs::read(guard.path()).unwrap(), b"SYNTHETIC EXISTING DATA");
 }
+
+#[test]
+fn public_catalog_directories_with_the_token_default_owner_remain_usable() {
+    let temp = tempfile::tempdir().unwrap();
+    let guard =
+        complyph_paths::protected_catalog_file(&temp.path().join("catalog.sqlite3")).unwrap();
+    assert_eq!(guard.file().metadata().unwrap().len(), 0);
+}

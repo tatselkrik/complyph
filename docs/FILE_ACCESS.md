@@ -14,12 +14,15 @@ reparse points. Unix creation uses `openat`/`mkdirat` relative to an opened pare
 checks trusted ancestor ownership/write permissions and applies mode 0700 through
 the opened leaf. Windows opens the directory chain without delete sharing,
 rejects reparse attributes and applies owner-only permissions to the inspected
-handle. Existing directories must belong to the current account. No ownership
+handle. Existing private directories must belong to the current account. No ownership
 takeover is attempted. A linked ancestor is refused before creating its children.
 Windows files created by an elevated token may retain Administrators ownership,
 including legacy SQLite files. That trusted group owner is accepted for files
 inside the user-owned protected directory; another user's ownership is refused.
 The file owner is preserved when its DACL is restricted.
+Existing public catalog directories may also retain Administrators ownership;
+earlier public-library versions created those directories with ordinary Windows
+defaults. This exception does not apply to private workspace/connection roots.
 
 Private workspace/catalog databases and the connection lock are opened before
 their consumers and retained for the consumer's lifetime. Existing nonregular,
