@@ -30,6 +30,21 @@ Four transitive maintenance notices remain open. These describe maintenance stat
 
 A clean advisory scan cannot establish application exploitability or detect unpublished problems. The gate remains separate from the native assessment below.
 
+## File access and Windows loading — 0.17.5
+
+The finite [file-access and loading profile](docs/FILE_ACCESS.md) validates complete
+private directory chains, applies permissions through opened handles, refuses
+linked databases/sidecars and pins Windows database/helper/runtime identities.
+Migration refuses linked ancestors before parent creation. Snapshots compare file
+identity as well as size/time. Each Windows executable restricts late default DLL
+searches to System32. Synthetic regressions and six installed storage-refusal
+cases retain normal document aliases, atomic saves and saved reviews.
+
+These protections expand the original root-only directory check. The profile
+documents remaining pathname/sidecar, shared-file, initial-import and owning-user
+limits. It does not establish complete filesystem-race or executable integrity
+coverage.
+
 ## Remaining hardening and limits
 
 Version 0.17.0 adds [OS-isolated document/OCR processing](docs/DOCUMENT_SANDBOX.md): capability-free Windows LPAC or mandatory Linux syscall confinement, verified before private input is sent. Protected-file, TCP/UDP, process-creation and pipe-identity probes are required. Trusted public OCR code/model preparation accepts no document input; parsing and recognition occur after confinement. Existing resource bounds remain.

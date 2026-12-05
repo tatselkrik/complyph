@@ -1,4 +1,19 @@
-# Verification — ComplyPH 0.17.4
+# Verification — ComplyPH 0.17.5
+
+## File access and Windows loading (0.17.5)
+
+The [finite profile](FILE_ACCESS.md) adds ancestor, hard-link, same-metadata
+replacement, retained-handle and DLL-search regressions. Installed acceptance
+requires six storage refusals with unchanged unrelated bytes/ACLs, normal selected
+aliases and saved-review preservation. Full Windows CI must pass the existing
+text/OCR, standard-user, concurrent-helper, install/upgrade and preservation gates.
+Linux CI covers descriptor traversal, storage/migration and both helper boundaries.
+
+Local storage/network suites, compilation and warning checks passed during
+development. Full local reader tests hit Windows station-creation error 183; the
+unchanged verified v0.17.4 binary reproduced the same failure in all three local
+comparison cases. Local reader success is therefore not claimed. Exact-commit CI
+and published artifact evidence are recorded separately by the release process.
 
 ## Adversarial inputs and duplicate Word packages (0.17.4)
 

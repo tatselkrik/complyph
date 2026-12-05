@@ -1,0 +1,81 @@
+# File access and Windows loading — 0.17.5
+
+The finite `file-access-loading-v1` profile covers private storage creation,
+SQLite/credential files, document snapshots and Windows helper/runtime loading.
+Synthetic regressions reproduced four gaps before the fixes: creation through a
+junction ancestor, migration-parent creation through an ancestor, migrations of
+a hard-linked unrelated database, and acceptance of a replaced document whose
+length and modification time matched the original.
+
+## Storage and snapshots
+
+Directory creation walks each component and rejects symbolic links and Windows
+reparse points. Unix creation uses `openat`/`mkdirat` relative to an opened parent,
+checks trusted ancestor ownership/write permissions and applies mode 0700 through
+the opened leaf. Windows opens the directory chain without delete sharing,
+rejects reparse attributes and applies owner-only permissions to the inspected
+handle. Existing directories must belong to the current account. No ownership
+takeover is attempted. A linked ancestor is refused before creating its children.
+
+Private workspace/catalog databases and the connection lock are opened before
+their consumers and retained for the consumer's lifetime. Existing nonregular,
+reparse or multiply linked files are refused before file-permission changes.
+SQLite also uses `SQLITE_OPEN_NOFOLLOW`; existing WAL, SHM and journal files are
+checked for links. On Windows, retained handles deny replacement of the main
+database. Directory leases allow ordinary child-file updates after a pinned
+child exists, retaining directory-delete denial. Atomic credential saves and
+concurrent stores remain supported. Migration uses SQLite's backup API with a
+read-only source lease that permits committed WAL activity, preserves its source
+permissions and keeps the existing data-version/integrity checks.
+
+Selected document links keep their normal target semantics. A snapshot reads
+one regular-file handle, then compares its identity with the current pathname
+(Unix device/inode or Windows volume/file identifier), along with size/time.
+An equal-size/equal-time replacement is refused. This detects the tested
+replacement race; it does not make a shared editable document immutable.
+
+## Windows executable and DLL preparation
+
+Each executable restricts late default DLL searches to System32 before processing
+arguments or private input. Explicit absolute OCR loads retain their existing
+DLL-directory/System32 flags. A separate-process regression first proves that
+Windows can load a harmless copied Microsoft DLL from the current directory,
+then proves that the restricted policy refuses the same basename.
+
+Desktop network helpers are launched by an absolute, pinned executable path with
+their own directory as the working directory. Reader and network-worker runtime
+copies use one pinned source handle, exclusive new destinations, bounded copying
+and SHA-256 comparison through held handles. Windows retains read-only file leases
+until the child exits, denying writes/replacement through other hard-link names.
+Reader OCR preparation accepts only the fourteen DLLs and one model in the pinned
+native inventory. A cross-check rejects drift between that inventory and the
+compiled allowlist. No native version, model or sandbox capability is changed.
+
+These controls use Microsoft's documented [file sharing](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew),
+[handle-based permissions](https://learn.microsoft.com/en-us/windows/win32/api/aclapi/nf-aclapi-setsecurityinfo)
+and [default DLL directories](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-setdefaultdlldirectories).
+
+## Evidence and limits
+
+Rust regressions cover linked ancestors, unrelated hard-linked databases and
+sidecars, normal selected aliases, deterministic document replacement, Windows
+directory/file leases, verified copies and the DLL search positive/negative
+control. Existing migration, atomic credential-save, concurrent storage and
+actual sandboxed helper tests remain required.
+
+Installed Windows profile `file-access-installed-v1` requires six refusals:
+one linked ancestor, workspace/catalog hard links and three SQLite sidecar hard
+links. It compares unrelated target bytes and ACLs, reads a normally selected
+document alias and reopens the original saved review unchanged. Packaging records
+the profile and publication validates its exact-source evidence. Unit loading
+tests and installed storage tests provide different evidence.
+
+This is bounded regression coverage, not a proof against every filesystem race.
+Unix directory descriptors do not prevent an owning account from renaming paths;
+SQLite and export APIs still consume pathnames. Existing SQLite sidecars are
+checked before opening rather than held against all later SQLite operations.
+Exports retain atomic no-overwrite behavior. Concurrent in-place document writes,
+network filesystem semantics and broader filesystem stress require further
+assessment. The DLL policy begins at application entry, after initial executable
+imports. It is not executable signing, a full code-integrity policy, or protection
+against a compromised owning user, administrator, OS or previously altered package.

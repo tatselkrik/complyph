@@ -20,7 +20,9 @@ pub use updates::{
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fs::{self, OpenOptions};
+#[cfg(test)]
+use std::fs;
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -189,6 +191,7 @@ pub struct SourceSnapshot {
 }
 pub struct LibraryCatalog {
     connection: Connection,
+    _database: complyph_paths::FileGuard,
 }
 
 pub fn starter_manifest() -> Result<StarterManifest> {
@@ -213,8 +216,16 @@ fn validate_payload(metadata: &SourceMetadata, raw: &[u8], text: &str) -> Result
 impl LibraryCatalog {
     /// Only the public-library directory is passed in. Bundled data is local.
     pub fn open(directory: &Path) -> Result<Self> {
-        fs::create_dir_all(directory)?;
-        let mut connection = Connection::open(directory.join("catalog.sqlite3"))?;
+        let database = complyph_paths::protected_file(&directory.join("catalog.sqlite3"))?;
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let mut sidecar = database.path().as_os_str().to_os_string();
+            sidecar.push(suffix);
+            complyph_paths::validate_private_file(Path::new(&sidecar))?;
+        }
+        let mut connection = Connection::open_with_flags(
+            database.path(),
+            rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
         // First import writes a substantial local bundle; allow another process to finish.
         connection.busy_timeout(Duration::from_secs(30))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
@@ -272,7 +283,10 @@ impl LibraryCatalog {
         }
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         transaction.commit()?;
-        let mut catalog = Self { connection };
+        let mut catalog = Self {
+            connection,
+            _database: database,
+        };
         catalog.import_starter()?;
         catalog.validate_saved_snapshots()?;
         Ok(catalog)

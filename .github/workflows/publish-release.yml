@@ -143,6 +143,14 @@ jobs:
           assert manifest['url_dependency'] == '2.5.9'
           assert manifest['linked_private_directories_rejected'] is manifest['dependency_advisory_gate'] is True
           assert check['installed_private_root_junction_refused'] is True
+          assert manifest['file_access_profile'] == 'file-access-loading-v1'
+          assert manifest['windows_default_dll_search'] == 'System32' and manifest['windows_held_runtime_copies'] is True
+          assert check['installed_file_access_passed'] is True
+          access = check['file_access']
+          assert access['profile'] == manifest['installed_file_access_profile'] == 'file-access-installed-v1'
+          assert access['version'] == version and access['source_commit'] == os.environ['EXPECTED_COMMIT']
+          assert len(access['negative_cases']) == len(set(access['negative_cases'])) == manifest['installed_file_access_negative_cases'] == 6
+          assert all(access[key] is True for key in ('passed','synthetic_only','selected_document_alias_readable','saved_review_preserved','originals_unchanged'))
           assert manifest['known_dependency_vulnerabilities'] == 0
           assert manifest['dependency_audit_lock_sha256'] == hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest()
           assert manifest['reader_isolation'] is manifest['reader_ready_before_input'] is check['installed_reader_isolation_passed'] is True

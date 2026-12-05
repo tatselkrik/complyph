@@ -6,9 +6,11 @@ pub mod document_history;
 pub mod folder_watch;
 pub mod migration;
 pub mod review_workflow;
+#[cfg(test)]
+mod snapshot_tests;
 pub use review_workflow::{ReviewActionRequest, ReviewEvent, ReviewStatus, ReviewWorkflow};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -139,7 +141,12 @@ pub struct DocumentSnapshot {
 
 /// Read a bounded snapshot locally. Hashes and private bytes never go to the updater.
 pub fn document_snapshot(path: &Path) -> Result<DocumentSnapshot> {
-    let file = fs::File::open(path)?;
+    snapshot_after_read(path, || {})
+}
+
+fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<DocumentSnapshot> {
+    let mut file = complyph_paths::open_input_file(path)?;
+    let identity = complyph_paths::FileIdentity::of(&file)?;
     let before = file.metadata()?;
     if !before.is_file() || before.len() > complyph_extract::MAX_INPUT_BYTES as u64 {
         return Err(WorkspaceError::InvalidDocument(
@@ -147,10 +154,13 @@ pub fn document_snapshot(path: &Path) -> Result<DocumentSnapshot> {
         ));
     }
     let mut bytes = Vec::new();
-    file.take(complyph_extract::MAX_INPUT_BYTES as u64 + 1)
+    file.by_ref()
+        .take(complyph_extract::MAX_INPUT_BYTES as u64 + 1)
         .read_to_end(&mut bytes)?;
-    let after = path.metadata()?;
-    if bytes.len() > complyph_extract::MAX_INPUT_BYTES
+    after_read();
+    let after = file.metadata()?;
+    if complyph_paths::FileIdentity::at(path)? != identity
+        || bytes.len() > complyph_extract::MAX_INPUT_BYTES
         || bytes.len() as u64 != before.len()
         || after.len() != before.len()
         || before.modified().ok() != after.modified().ok()
@@ -187,6 +197,7 @@ impl Default for Preferences {
 pub struct Workspace {
     connection: Connection,
     reading_context_cache: review_workflow::ReadingContextCache,
+    _database: complyph_paths::FileGuard,
 }
 
 fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
@@ -210,13 +221,16 @@ fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
 impl Workspace {
     pub fn open(paths: &WorkspacePaths) -> Result<Self> {
         complyph_paths::secure_directory(&paths.root)?;
-        complyph_paths::secure_directory(&paths.private_dir)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&paths.private_dir, fs::Permissions::from_mode(0o700))?;
+        let database = complyph_paths::protected_file(&paths.database)?;
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let mut sidecar = database.path().as_os_str().to_os_string();
+            sidecar.push(suffix);
+            complyph_paths::validate_private_file(Path::new(&sidecar))?;
         }
-        let mut connection = Connection::open(&paths.database)?;
+        let mut connection = Connection::open_with_flags(
+            database.path(),
+            OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
         connection.busy_timeout(Duration::from_secs(5))?;
         // Serialize schema inspection with migrations, including concurrent first opens.
         let transaction =
@@ -278,14 +292,10 @@ impl Workspace {
         transaction.commit()?;
         enable_wal(&connection)?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&paths.database, fs::Permissions::from_mode(0o600))?;
-        }
         Ok(Self {
             connection,
             reading_context_cache: Default::default(),
+            _database: database,
         })
     }
 

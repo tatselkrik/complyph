@@ -102,7 +102,7 @@ try {
  if(!`$child.WaitForExit(45000)){ `$child.Kill(`$true); throw 'Standard-user helper deadline exceeded.' }
  if(`$child.ExitCode -ne 0){ throw ('Confined standard-user helper failed: '+`$stderr+' '+`$stdout) }
  `$proof=`$stdout|ConvertFrom-Json
- @{ profile='standard-user-reader-v1'; version='0.17.4'; synthetic_only=`$true; administrator=`$false; medium_token=`$true; evidence=`$proof }|ConvertTo-Json -Depth 8|Set-Content -LiteralPath '$escapedResult' -Encoding utf8NoBOM
+ @{ profile='standard-user-reader-v1'; version='0.17.5'; synthetic_only=`$true; administrator=`$false; medium_token=`$true; evidence=`$proof }|ConvertTo-Json -Depth 8|Set-Content -LiteralPath '$escapedResult' -Encoding utf8NoBOM
  exit 0
 } catch { [IO.File]::WriteAllText('$escapedResult',`$_.Exception.Message); exit 2 }
 "@

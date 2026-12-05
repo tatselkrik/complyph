@@ -22,6 +22,10 @@ struct BatchReport {
 }
 
 fn main() {
+    if complyph_paths::harden_dll_search().is_err() {
+        eprintln!("The updater DLL search policy could not be established.");
+        std::process::exit(2);
+    }
     #[cfg(target_os = "linux")]
     if std::env::args().nth(1).as_deref() == Some("--linux-network-worker") {
         match sandbox::enter_isolation() {

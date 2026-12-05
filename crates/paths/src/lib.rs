@@ -1,9 +1,16 @@
-//! Workspace location and owner-only directory permissions. No database/content reads.
+//! Workspace locations, protected storage handles and public runtime copying.
 
+mod files;
+mod loading;
 mod permissions;
 #[cfg(windows)]
 mod pipe;
-pub use permissions::secure_directory;
+pub use files::{
+    FileGuard, FileIdentity, open_input_file, protected_file, read_database_file, read_file,
+    validate_private_file, verified_copy,
+};
+pub use loading::harden_dll_search;
+pub use permissions::{DirectoryGuard, pin_directory, protected_directory, secure_directory};
 #[cfg(windows)]
 pub use pipe::{pipe_parent_identity_denied, private_pipe};
 

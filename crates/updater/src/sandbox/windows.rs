@@ -140,9 +140,13 @@ pub struct Launcher {
     executable: PathBuf,
     container: Sid,
     capability: Vec<u64>,
+    directory_guard: Option<complyph_paths::DirectoryGuard>,
+    executable_guard: Option<complyph_paths::FileGuard>,
 }
 impl Drop for Launcher {
     fn drop(&mut self) {
+        self.executable_guard.take();
+        self.directory_guard.take();
         let _ = fs::remove_dir_all(&self.directory);
     }
 }
@@ -200,36 +204,36 @@ impl Launcher {
             protocol::DIRECTORY_PREFIX,
             std::process::id()
         ));
-        complyph_paths::secure_directory(&directory)
+        let directory_guard = complyph_paths::protected_directory(&directory)
             .map_err(|_| "The downloader directory could not be protected.".to_string())?;
         let executable = directory.join(protocol::EXECUTABLE_NAME);
         let result = (|| {
             grant_runtime(&directory, container.0)?;
             let original_path = std::env::current_exe()
                 .map_err(|e| format!("The updater executable could not be located: {e}"))?;
-            fs::copy(&original_path, &executable)
-                .map_err(|e| format!("The downloader executable could not be prepared: {e}"))?;
+            let file =
+                complyph_paths::verified_copy(&original_path, &executable, 256 * 1024 * 1024)
+                    .map_err(|e| {
+                        format!("The downloader executable could not be safely prepared: {e}")
+                    })?;
             grant_runtime(&executable, container.0)?;
-            // Verify the runtime copy before granting it execution in the lowbox.
-            use sha2::{Digest, Sha256};
-            let original = fs::read(&original_path)
-                .map_err(|e| format!("The updater executable could not be verified: {e}"))?;
-            let copy = fs::read(&executable)
-                .map_err(|e| format!("The downloader executable could not be verified: {e}"))?;
-            if Sha256::digest(original) != Sha256::digest(copy) {
-                return Err("The downloader executable failed its integrity check.".into());
-            }
-            Ok(())
+            Ok(file)
         })();
-        if let Err(error) = result {
-            let _ = fs::remove_dir_all(&directory);
-            return Err(error);
-        }
+        let executable_guard = match result {
+            Ok(file) => file,
+            Err(error) => {
+                drop(directory_guard);
+                let _ = fs::remove_dir_all(&directory);
+                return Err(error);
+            }
+        };
         let launcher = Self {
             directory,
             executable,
             container,
             capability,
+            directory_guard: Some(directory_guard),
+            executable_guard: Some(executable_guard),
         };
         let protected = launcher.directory.join("denial-probe");
         complyph_paths::secure_directory(&protected)

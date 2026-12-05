@@ -70,7 +70,15 @@ fn worker(request: &Request, cancel: &AtomicBool) -> Result<Vec<u8>, Failure> {
             .join("../../target/debug")
             .join(name)
     };
-    let mut command = Command::new(executable);
+    let executable = complyph_paths::read_file(&executable)
+        .map_err(|_| "The AI worker file could not be safely opened.")?;
+    let mut command = Command::new(executable.path());
+    command.current_dir(
+        executable
+            .path()
+            .parent()
+            .expect("worker directory is pinned"),
+    );
     command
         .arg("--desktop-request")
         .env_clear()

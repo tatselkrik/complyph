@@ -12,7 +12,7 @@ Unicode True
   !error "Pass /DAI_NETWORK_EXE=path-to-complyph-ai-network.exe"
 !endif
 !ifndef OUTPUT_FILE
-  !define OUTPUT_FILE "ComplyPH-Setup-0.17.4.exe"
+  !define OUTPUT_FILE "ComplyPH-Setup-0.17.5.exe"
 !endif
 !ifndef NOTICES_FILE
   !error "Pass /DNOTICES_FILE=path-to-THIRD_PARTY_NOTICES.txt"
@@ -32,10 +32,10 @@ SetCompressor /SOLID lzma
 Icon "..\..\assets\icon.ico"
 UninstallIcon "..\..\assets\icon.ico"
 BrandingText "ComplyPH - Local document review"
-VIProductVersion "0.17.4.0"
+VIProductVersion "0.17.5.0"
 VIAddVersionKey /LANG=1033 "ProductName" "ComplyPH"
 VIAddVersionKey /LANG=1033 "FileDescription" "ComplyPH local legal source installer"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.17.4"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.17.5"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "2026 ComplyPH contributors"
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ComplyPH"
@@ -84,6 +84,7 @@ Section "ComplyPH" SEC_APP
   File /oname=ComplyPH.ico "..\..\assets\icon.ico"
   File /oname=LICENSE.txt "..\..\LICENSE"
   File /oname=Security.md "..\..\SECURITY.md"
+  File /oname=FILE_ACCESS.md "..\..\docs\FILE_ACCESS.md"
   File /oname=Security-audit.json "..\..\target\security\dependency-audit.json"
   File /oname=Native-audit.json "..\..\target\security\native-audit.json"
   File /oname=Native-components.spdx.json "..\..\target\security\native-components.spdx.json"
@@ -113,7 +114,7 @@ Section "ComplyPH" SEC_APP
   CreateShortCut "$DESKTOP\ComplyPH.lnk" "$INSTDIR\ComplyPH.exe" "" "$INSTDIR\ComplyPH.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayName" "ComplyPH"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayVersion" "0.17.4"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayVersion" "0.17.5"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "Publisher" "ComplyPH contributors"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ComplyPH" "DisplayIcon" "$INSTDIR\ComplyPH.ico"
@@ -133,6 +134,7 @@ Section "Uninstall"
   Delete "$INSTDIR\ComplyPH.ico"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\Security.md"
+  Delete "$INSTDIR\FILE_ACCESS.md"
   Delete "$INSTDIR\Security-audit.json"
   Delete "$INSTDIR\Native-audit.json"
   Delete "$INSTDIR\Native-components.spdx.json"

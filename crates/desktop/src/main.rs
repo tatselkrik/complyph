@@ -27,6 +27,10 @@ use complyph_core::WorkspacePaths;
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
+    if complyph_paths::harden_dll_search().is_err() {
+        eprintln!("The application DLL search policy could not be established.");
+        std::process::exit(2);
+    }
     let data_override = parse_arguments();
     // Resolve/migrate before creating a desktop window or opening a database.
     let paths = data_override

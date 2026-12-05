@@ -1,4 +1,4 @@
-ComplyPH 0.17.4 - Ambiguous Word-document rejection
+ComplyPH 0.17.5 - Protected storage and Windows loading
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -185,3 +185,5 @@ file access. A verified protection handshake precedes document transfer.
 Missing protection/helper files stop reading; there is no limits-only fallback.
 No command prompt or sandbox configuration is required for normal use. See
 Document-sandbox.md for the exact protections, limits and retained-cache policy.
+
+File access and Windows loading controls and their limits are described in FILE_ACCESS.md.

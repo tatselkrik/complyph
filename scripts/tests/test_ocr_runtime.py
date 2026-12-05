@@ -3,6 +3,7 @@ import importlib.util
 import copy
 import hashlib
 import json
+import re
 import struct
 import unittest
 from pathlib import Path
@@ -29,6 +30,16 @@ def image(resource_type=None):
 
 
 class NativeRuntimePolicy(unittest.TestCase):
+    def test_reader_allowlist_matches_the_independently_pinned_native_inventory(self):
+        root = Path(__file__).resolve().parents[2]
+        inventory = json.loads((root / 'packaging/native/inventory.json').read_bytes())
+        source = (root / 'crates/ocr/src/lib.rs').read_text(encoding='utf-8')
+        block = re.search(r'pub const WINDOWS_RUNTIME_FILES: &\[&str\] = &\[(.*?)\];', source, re.S)
+        self.assertIsNotNone(block)
+        names = re.findall(r'"([^"]+)"', block[1])
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(set(names), set(inventory['runtime_dlls']) | {'eng.traineddata'})
+
     def test_manifest_rejects_old_unreviewed_and_tampered_runtime(self):
         model = b'SYNTHETIC MODEL CONTROL'
         inventory = {'runtime_dlls': ['pdfium.dll', 'tesseract.dll'],

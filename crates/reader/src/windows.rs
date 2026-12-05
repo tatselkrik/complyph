@@ -7,10 +7,8 @@ use crate::{
 };
 use std::{
     fs,
-    io::Read,
     os::windows::{
         ffi::OsStrExt,
-        fs::MetadataExt,
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
     },
     path::{Path, PathBuf},
@@ -319,39 +317,16 @@ fn profile() -> Result<Profile, String> {
         _library: library,
     })
 }
-fn verified_copy(source: &Path, target: &Path) -> Result<(), String> {
-    if fs::symlink_metadata(source)
-        .map_err(|_| "A reader runtime file is missing.")?
-        .file_attributes()
-        & 0x400
-        != 0
-    {
-        return Err("The reader runtime cannot use reparse-point code/model files.".into());
-    }
-    fs::copy(source, target).map_err(|_| "A public reader runtime file could not be copied.")?;
-    use sha2::{Digest, Sha256};
-    fn digest(path: &Path) -> Result<Vec<u8>, String> {
-        let mut file =
-            fs::File::open(path).map_err(|_| "A reader runtime file could not be verified.")?;
-        let mut hash = Sha256::new();
-        let mut buffer = [0; 64 * 1024];
-        loop {
-            let size = file
-                .read(&mut buffer)
-                .map_err(|_| "A reader runtime file could not be verified.")?;
-            if size == 0 {
-                break;
-            }
-            hash.update(&buffer[..size]);
-        }
-        Ok(hash.finalize().to_vec())
-    }
-    if digest(source)? != digest(target)? {
-        return Err("The public reader runtime copy failed its integrity check.".into());
-    }
-    Ok(())
+fn verified_copy(source: &Path, target: &Path) -> Result<complyph_paths::FileGuard, String> {
+    complyph_paths::verified_copy(source, target, 256 * 1024 * 1024).map_err(|error| {
+        format!("A public reader runtime file could not be safely prepared: {error}")
+    })
 }
-fn prepare_ocr(source_exe: &Path, runtime: &Path, sid: PSID) -> Result<(), String> {
+fn prepare_ocr(
+    source_exe: &Path,
+    runtime: &Path,
+    sid: PSID,
+) -> Result<Vec<complyph_paths::FileGuard>, String> {
     let source = source_exe
         .parent()
         .ok_or("The reader package directory is unavailable.")?
@@ -364,38 +339,26 @@ fn prepare_ocr(source_exe: &Path, runtime: &Path, sid: PSID) -> Result<(), Strin
     complyph_paths::secure_directory(&target)
         .map_err(|_| "The OCR runtime could not be protected.")?;
     grant_runtime(&target, sid)?;
-    let mut count = 0;
+    let mut files = Vec::new();
     let mut bytes = 0u64;
-    for item in fs::read_dir(&source).map_err(|_| "The packaged OCR directory is missing.")? {
-        let item = item.map_err(|_| "An OCR runtime entry could not be inspected.")?;
-        let name = item.file_name();
-        let Some(text) = name.to_str() else {
-            continue;
-        };
-        if !(text.eq_ignore_ascii_case("eng.traineddata")
-            || text.to_ascii_lowercase().ends_with(".dll"))
-        {
-            continue;
-        }
-        let metadata = fs::symlink_metadata(item.path())
-            .map_err(|_| "An OCR runtime file could not be inspected.")?;
-        count += 1;
+    for name in complyph_ocr::WINDOWS_RUNTIME_FILES {
+        let destination = target.join(name);
+        let file = verified_copy(&source.join(name), &destination)?;
         bytes = bytes
-            .checked_add(metadata.len())
+            .checked_add(
+                file.file()
+                    .metadata()
+                    .map_err(|_| "The runtime size could not be checked.")?
+                    .len(),
+            )
             .ok_or("The OCR runtime exceeded its limit.")?;
-        if !metadata.is_file() || count > 64 || bytes > 256 * 1024 * 1024 {
+        if bytes > 256 * 1024 * 1024 {
             return Err("The public OCR runtime is invalid or too large.".into());
         }
-        let destination = target.join(name);
-        verified_copy(&item.path(), &destination)?;
         grant_runtime(&destination, sid)?;
+        files.push(file);
     }
-    for file in ["pdfium.dll", "tesseract.dll", "eng.traineddata"] {
-        if !target.join(file).is_file() {
-            return Err("A required public OCR runtime file is missing.".into());
-        }
-    }
-    Ok(())
+    Ok(files)
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -421,10 +384,10 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         &format!("O:{user}D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{user})(A;;GR;;;S-1-15-2-1)"),
     )?;
     let executable = runtime.join("complyph-reader.exe");
-    verified_copy(source, &executable)?;
+    let mut files = vec![verified_copy(source, &executable)?];
     grant_runtime(&executable, profile.sid.0)?;
     if startup.settings.is_some() {
-        prepare_ocr(source, runtime, profile.sid.0)?;
+        files.extend(prepare_ocr(source, runtime, profile.sid.0)?);
     }
     let (read_in, write_in) = pipe()?;
     let (read_out, write_out) = pipe()?;
@@ -473,6 +436,7 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
             process: child.process,
             job: child.job,
             _profile: profile,
+            _files: files,
         }),
     })
 }
@@ -751,6 +715,7 @@ struct WindowsControl {
     process: OwnedHandle,
     job: OwnedHandle,
     _profile: Profile,
+    _files: Vec<complyph_paths::FileGuard>,
 }
 impl Control for WindowsControl {
     fn status(&mut self) -> Result<Option<bool>, String> {

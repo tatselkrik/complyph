@@ -2,10 +2,11 @@
 //! Windows seals records with current-user DPAPI; Unix uses owner-only files.
 use crate::auth::{Credentials, Identity};
 use serde::{Deserialize, Serialize};
+#[cfg(unix)]
+use std::fs;
 use std::{
-    fs::{self, File, OpenOptions},
     io::{Read, Write},
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -166,7 +167,7 @@ pub struct Store {
 }
 pub struct Lease {
     pub state: State,
-    _lock: File,
+    _lock: complyph_paths::FileGuard,
     root: PathBuf,
 }
 impl Store {
@@ -181,29 +182,20 @@ impl Store {
         Self { root }
     }
     pub fn lock(&self) -> Result<Lease, String> {
-        complyph_paths::secure_directory(&self.root)
-            .map_err(|_| "The ChatGPT connection directory could not be protected.")?;
         let lockpath = self.root.join("connection.lock");
-        reject_link(&lockpath)?;
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let lock = options
-            .open(&lockpath)
+        let lock = complyph_paths::protected_file(&lockpath)
             .map_err(|_| "The connection lock could not be opened.")?;
-        lock.try_lock().map_err(
+        lock.file().try_lock().map_err(
             |_| "Another ComplyPH window is using this connection. Finish that action first.",
         )?;
         let path = self.root.join("connections.bin");
-        reject_link(&path)?;
+        complyph_paths::validate_private_file(&path)
+            .map_err(|_| "Connection storage cannot use a linked or non-file entry.")?;
         let state = if path.exists() {
             let mut bytes = vec![];
-            File::open(&path)
+            complyph_paths::read_file(&path)
                 .map_err(|_| "The protected connection data could not be opened.")?
+                .file()
                 .take(256 * 1024 + 1)
                 .read_to_end(&mut bytes)
                 .map_err(|_| "Connection data could not be read.")?;
@@ -233,14 +225,6 @@ impl Store {
         Ok(lease)
     }
 }
-fn reject_link(path: &Path) -> Result<(), String> {
-    if let Ok(m) = fs::symlink_metadata(path)
-        && (m.file_type().is_symlink() || !m.is_file())
-    {
-        return Err("Connection storage cannot use a link or non-file entry.".into());
-    }
-    Ok(())
-}
 impl Lease {
     pub fn save(&self) -> Result<(), String> {
         self.state.validate()?;
@@ -251,7 +235,8 @@ impl Lease {
         }
         let bytes = seal(&plain)?;
         let target = self.root.join("connections.bin");
-        reject_link(&target)?;
+        complyph_paths::validate_private_file(&target)
+            .map_err(|_| "Connection storage cannot use a linked or non-file entry.")?;
         let mut temp = tempfile::NamedTempFile::new_in(&self.root)
             .map_err(|_| "Protected connection storage could not be prepared.")?;
         #[cfg(unix)]

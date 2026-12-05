@@ -28,6 +28,7 @@ pub struct IsolationReport {
     pub all_files_denied: bool,
 }
 struct Session {
+    _runtime_guard: complyph_paths::DirectoryGuard,
     _directory: tempfile::TempDir,
     runtime: PathBuf,
     _tcp: TcpListener,
@@ -41,7 +42,7 @@ impl Session {
             .tempdir()
             .map_err(|_| "The reader's private runtime could not be created.")?;
         let runtime = directory.path().join("runtime");
-        complyph_paths::secure_directory(&runtime)
+        let runtime_guard = complyph_paths::protected_directory(&runtime)
             .map_err(|_| "The reader runtime could not be protected.")?;
         let denied = runtime.join("denial-canary");
         complyph_paths::secure_directory(&denied)
@@ -69,6 +70,7 @@ impl Session {
                 .port(),
         };
         Ok(Self {
+            _runtime_guard: runtime_guard,
             _directory: directory,
             runtime,
             _tcp: tcp,

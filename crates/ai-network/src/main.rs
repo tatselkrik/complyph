@@ -4,6 +4,10 @@ use complyph_ai::protocol;
 mod sandbox;
 use protocol::{Reply, Request};
 fn main() {
+    if complyph_paths::harden_dll_search().is_err() {
+        eprintln!("The AI helper DLL search policy could not be established.");
+        std::process::exit(2);
+    }
     let arg = std::env::args().nth(1);
     #[cfg(target_os = "linux")]
     if arg.as_deref() == Some("--linux-network-worker") {

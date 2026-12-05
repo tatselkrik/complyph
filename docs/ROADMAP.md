@@ -1,6 +1,6 @@
 # Roadmap
 
-Status reflects ComplyPH 0.17.4. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
+Status reflects ComplyPH 0.17.5. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
 
 ## Available desktop features
 
@@ -97,7 +97,8 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [ ] Complete upstream PDF/accessibility dependency migrations when compatible supported releases are available.
 - [x] Complete the finite [adversarial-input regression profile](ADVERSARIAL_INPUTS.md): 22 named document cases, 24 mutations, OCR/input limits, seven Linux post-readiness fault cases, history preservation and installed Windows rejection/recovery. Reject duplicate DOCX parts and revalidate older Word caches on new reads.
 - [ ] Expand coverage-guided fuzzing and equivalent forced-crash protocol fixtures on Windows beyond the finite regression profile.
-- [ ] Address remaining filesystem races and continue Windows executable/DLL protection checks.
+- [x] Complete the finite [file-access and Windows loading profile](FILE_ACCESS.md): ancestor validation, handle-bound permissions, linked database/sidecar refusal, identity-bound snapshots, retained Windows runtime copies and restricted late DLL search, with synthetic and installed acceptance.
+- [ ] Broaden filesystem stress and code-integrity coverage beyond that profile, including shared-file/sidecar races and initial Windows imports.
 - [ ] Broaden representative synthetic cases, including paraphrases, exceptions, ambiguous wording, missing evidence and extraction failures; investigate missed issues and false flags.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
 - [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.

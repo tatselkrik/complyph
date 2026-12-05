@@ -12,6 +12,25 @@ pub const THRESHOLD: u16 = 8000;
 pub const MODEL_SHA256: &str = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2";
 pub const RENDERER: &str = "pdfium-8165";
 
+#[cfg(windows)]
+pub const WINDOWS_RUNTIME_FILES: &[&str] = &[
+    "gif.dll",
+    "leptonica-1.87.0.dll",
+    "liblzma.dll",
+    "libpng16.dll",
+    "libsharpyuv.dll",
+    "libwebp.dll",
+    "libwebpdecoder.dll",
+    "libwebpdemux.dll",
+    "libwebpmux.dll",
+    "libz.dll",
+    "openjp2.dll",
+    "pdfium.dll",
+    "tesseract.dll",
+    "tiff.dll",
+    "eng.traineddata",
+];
+
 pub fn runtime_directory() -> Result<PathBuf, String> {
     // Developer override is a local directory, never a URL or document-derived value.
     #[cfg(debug_assertions)]

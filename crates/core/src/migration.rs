@@ -136,7 +136,6 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
     let parent = target.parent().ok_or_else(|| {
         WorkspaceError::InvalidDocument("Choose a destination with a parent folder.".into())
     })?;
-    fs::create_dir_all(parent)?;
     let stage = parent.join(format!(
         ".ComplyPH-migration-{}-{}",
         std::process::id(),
@@ -146,7 +145,7 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
     if stage.exists() {
         return Err(WorkspaceError::InvalidDocument("A migration staging folder already exists. Reopen ComplyPH and try again; the original remains intact.".into()));
     }
-    secure_directory(&stage)?;
+    let stage_guard = complyph_paths::protected_directory(&stage)?;
     let result = (|| {
         for (relative, maximum) in [
             ("private/workspace.sqlite3", crate::SCHEMA_VERSION),
@@ -158,7 +157,11 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
             }
             let destination = stage.join(relative);
             secure_directory(destination.parent().expect("fixed relative parent"))?;
-            let input = Connection::open_with_flags(&original, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            let original = complyph_paths::read_database_file(&original)?;
+            let input = Connection::open_with_flags(
+                original.path(),
+                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            )?;
             input.busy_timeout(Duration::from_secs(3))?;
             let version: i32 = input.query_row("PRAGMA user_version", [], |r| r.get(0))?;
             if version > maximum {
@@ -172,7 +175,11 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
                 ));
             }
             let before: i64 = input.query_row("PRAGMA data_version", [], |r| r.get(0))?;
-            let mut output = Connection::open(&destination)?;
+            let destination = complyph_paths::protected_file(&destination)?;
+            let mut output = Connection::open_with_flags(
+                destination.path(),
+                OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            )?;
             {
                 let backup = rusqlite::backup::Backup::new(&input, &mut output)?;
                 let deadline = Instant::now() + Duration::from_secs(30);
@@ -204,6 +211,7 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
             stage.join("migration.json"),
             serde_json::to_vec_pretty(&marker)?,
         )?;
+        drop(stage_guard);
         if target.exists() {
             fs::remove_dir(target)?;
         } // succeeds only while empty

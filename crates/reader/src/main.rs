@@ -9,6 +9,10 @@ use std::{
     sync::atomic::AtomicBool,
 };
 fn main() {
+    if complyph_paths::harden_dll_search().is_err() {
+        eprintln!("The reader DLL search policy could not be established.");
+        std::process::exit(2);
+    }
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     #[cfg(windows)]
     if args.len() == 2 && args[0] == "--broker" {

@@ -16,7 +16,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.17.4'
+$version = '0.17.5'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v2' -or $security.vulnerabilities.Count -ne 0 -or $security.direct_maintenance_warnings.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains a blocking advisory.' }
@@ -34,6 +34,7 @@ Copy-Item -LiteralPath $reader -Destination (Join-Path $stage 'complyph-reader.e
 Copy-Item -LiteralPath (Join-Path $root 'assets/icon.ico') -Destination (Join-Path $stage 'ComplyPH.ico')
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $root 'SECURITY.md') -Destination (Join-Path $stage 'Security.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs/FILE_ACCESS.md') -Destination (Join-Path $stage 'FILE_ACCESS.md')
 Copy-Item -LiteralPath $securityPath -Destination (Join-Path $stage 'Security-audit.json')
 Copy-Item -LiteralPath $nativePath -Destination (Join-Path $stage 'Native-audit.json')
 Copy-Item -LiteralPath (Join-Path $root 'target/security/native-components.spdx.json') -Destination (Join-Path $stage 'Native-components.spdx.json')
@@ -90,6 +91,8 @@ try {
     $compiledHash = [Convert]::ToHexString($compiled.GetHashAndReset()).ToLowerInvariant()
 } finally { $compiled.Dispose() }
 $manifest = [ordered]@{
+    file_access_profile = 'file-access-loading-v1'; installed_file_access_profile = 'file-access-installed-v1'
+    installed_file_access_negative_cases = 6; windows_default_dll_search = 'System32'; windows_held_runtime_copies = $true
     project = 'ComplyPH'; version = $version; milestone = 'Adversarial document rejection and recovery'
     adversarial_input_profile = 'document-input-regressions-v1'; duplicate_docx_parts_rejected = $true
     word_reading_profile = 'word-xml-3'; legacy_word_cache_revalidation = $true
