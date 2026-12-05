@@ -16,6 +16,10 @@ the opened leaf. Windows opens the directory chain without delete sharing,
 rejects reparse attributes and applies owner-only permissions to the inspected
 handle. Existing directories must belong to the current account. No ownership
 takeover is attempted. A linked ancestor is refused before creating its children.
+Windows files created by an elevated token may retain Administrators ownership,
+including legacy SQLite files. That trusted group owner is accepted for files
+inside the user-owned protected directory; another user's ownership is refused.
+The file owner is preserved when its DACL is restricted.
 
 Private workspace/catalog databases and the connection lock are opened before
 their consumers and retained for the consumer's lifetime. Existing nonregular,

@@ -225,14 +225,17 @@ fn walk(path: &Path, protect: bool) -> io::Result<DirectoryGuard> {
         _handles: handles,
     };
     if let Some(policy) = policy {
-        policy.apply(guard.handle())?;
+        policy.apply(guard.handle(), false)?;
     }
     Ok(guard)
 }
 
 #[cfg(windows)]
 pub(crate) fn protect_file(file: &File) -> io::Result<()> {
-    windows::Policy::new()?.apply(file)
+    // Elevated Windows tokens can create legacy SQLite files owned by the
+    // Administrators group even inside an explicitly user-owned directory.
+    // Keep that owner; administrators are already outside the privacy boundary.
+    windows::Policy::new()?.apply(file, true)
 }
 
 #[cfg(windows)]
@@ -340,7 +343,7 @@ mod windows {
                 bInheritHandle: 0,
             }
         }
-        pub(super) fn apply(&self, directory: &File) -> io::Result<()> {
+        pub(super) fn apply(&self, directory: &File, allow_admin_owner: bool) -> io::Result<()> {
             let mut existing = std::ptr::null_mut();
             let mut owner = std::ptr::null_mut();
             let result = unsafe {
@@ -359,7 +362,25 @@ mod windows {
                 return Err(io::Error::from_raw_os_error(result as i32));
             }
             let _existing = Allocation(existing);
-            if unsafe { EqualSid(owner, self.user_sid()) } == 0 {
+            let mut allowed_owner = unsafe { EqualSid(owner, self.user_sid()) } != 0;
+            if !allowed_owner && allow_admin_owner {
+                let mut administrators = [0u64; 9];
+                let mut length = std::mem::size_of_val(&administrators) as u32;
+                if unsafe {
+                    CreateWellKnownSid(
+                        WinBuiltinAdministratorsSid,
+                        std::ptr::null_mut(),
+                        administrators.as_mut_ptr().cast(),
+                        &mut length,
+                    )
+                } == 0
+                {
+                    return Err(io::Error::last_os_error());
+                }
+                allowed_owner =
+                    unsafe { EqualSid(owner, administrators.as_ptr().cast_mut().cast()) } != 0;
+            }
+            if !allowed_owner {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
                     "This application directory belongs to another Windows account.",

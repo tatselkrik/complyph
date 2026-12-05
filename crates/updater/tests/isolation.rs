@@ -35,7 +35,11 @@ fn unapproved_catalog_status_and_empty_batch_never_open_private_documents() {
             .arg(&library)
             .output()
             .unwrap();
-        assert!(result.status.success());
+        assert!(
+            result.status.success(),
+            "{mode}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
         let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
         if mode == "--check" {
             assert_eq!(value["checks"].as_array().unwrap().len(), 0);

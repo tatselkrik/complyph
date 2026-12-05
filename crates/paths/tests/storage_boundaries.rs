@@ -105,3 +105,16 @@ fn verified_copies_refuse_existing_targets_and_preserve_the_original() {
     assert!(fs::write(&destination, b"CHANGED").is_err());
     drop(guard);
 }
+
+#[test]
+fn existing_private_files_with_the_token_default_owner_remain_usable() {
+    let temp = tempfile::tempdir().unwrap();
+    let directory = temp.path().join("SYNTHETIC-private");
+    secure_directory(&directory).unwrap();
+    let path = directory.join("SYNTHETIC-existing.sqlite3");
+    fs::write(&path, b"SYNTHETIC EXISTING DATA").unwrap();
+    // The Windows elevated CI token's default file owner may be Administrators,
+    // unlike the explicit current-user owner of the protected directory.
+    let guard = complyph_paths::protected_file(&path).unwrap();
+    assert_eq!(fs::read(guard.path()).unwrap(), b"SYNTHETIC EXISTING DATA");
+}
