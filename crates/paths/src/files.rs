@@ -103,43 +103,52 @@ fn options(writable: bool) -> OpenOptions {
 
 fn inspect(file: &File, single_link: bool) -> io::Result<()> {
     regular_file(file)?;
-    let metadata = file.metadata()?;
     let mut invalid = false;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        invalid |= file.metadata()?.file_attributes() & 0x400 != 0;
+    }
+    invalid |= single_link && link_count(file)? != 1;
+    if invalid {
+        return Err(ambiguous_file());
+    }
+    Ok(())
+}
+
+fn ambiguous_file() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "Storage requires a regular file with an unambiguous local identity.",
+    )
+}
+
+fn link_count(file: &File) -> io::Result<u64> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        invalid |= single_link && metadata.nlink() != 1;
+        Ok(file.metadata()?.nlink())
     }
     #[cfg(windows)]
     {
-        use std::os::windows::{fs::MetadataExt, io::AsRawHandle};
+        use std::os::windows::io::AsRawHandle;
         use windows_sys::Win32::Storage::FileSystem::{
             FILE_STANDARD_INFO, FileStandardInfo, GetFileInformationByHandleEx,
         };
-        invalid |= metadata.file_attributes() & 0x400 != 0;
-        if single_link {
-            let mut info: FILE_STANDARD_INFO = unsafe { std::mem::zeroed() };
-            if unsafe {
-                GetFileInformationByHandleEx(
-                    file.as_raw_handle(),
-                    FileStandardInfo,
-                    (&mut info as *mut FILE_STANDARD_INFO).cast(),
-                    std::mem::size_of::<FILE_STANDARD_INFO>() as u32,
-                )
-            } == 0
-            {
-                return Err(io::Error::last_os_error());
-            }
-            invalid |= info.NumberOfLinks != 1;
+        let mut info: FILE_STANDARD_INFO = unsafe { std::mem::zeroed() };
+        if unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                FileStandardInfo,
+                (&mut info as *mut FILE_STANDARD_INFO).cast(),
+                std::mem::size_of::<FILE_STANDARD_INFO>() as u32,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
         }
+        Ok(info.NumberOfLinks.into())
     }
-    if invalid {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "Storage requires a regular file with an unambiguous local identity.",
-        ));
-    }
-    Ok(())
 }
 
 fn regular_file(file: &File) -> io::Result<()> {
@@ -256,6 +265,16 @@ fn protected_storage_file(path: &Path, public_catalog: bool) -> io::Result<FileG
     };
     let file = options(true).create(true).truncate(false).open(&path)?;
     inspect(&file, true)?;
+    protect_permissions(&file)?;
+    directory.allow_file_updates()?;
+    Ok(FileGuard {
+        file,
+        path,
+        _directory: directory,
+    })
+}
+
+fn protect_permissions(file: &File) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -268,18 +287,14 @@ fn protected_storage_file(path: &Path, public_catalog: bool) -> io::Result<FileG
         file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     }
     #[cfg(windows)]
-    crate::permissions::protect_file(&file)?;
-    directory.allow_file_updates()?;
-    Ok(FileGuard {
-        file,
-        path,
-        _directory: directory,
-    })
+    crate::permissions::protect_file(file)?;
+    Ok(())
 }
 
-/// Inspect an existing SQLite sidecar without locking out legitimate writers.
+/// Validate/protect an existing sidecar or credential record without excluding
+/// legitimate SQLite writers or treating a concurrently removed sidecar as live.
 pub fn validate_private_file(path: &Path) -> io::Result<()> {
-    let options = options(false);
+    let options = options(true);
     #[cfg(windows)]
     let options = {
         use std::os::windows::fs::OpenOptionsExt;
@@ -291,7 +306,17 @@ pub fn validate_private_file(path: &Path) -> io::Result<()> {
         options
     };
     match options.open(path) {
-        Ok(file) => inspect(&file, true),
+        Ok(file) => {
+            inspect(&file, false)?;
+            match link_count(&file)? {
+                0 => Ok(()),
+                1 => match protect_permissions(&file) {
+                    Err(_) if link_count(&file)? == 0 => Ok(()),
+                    result => result,
+                },
+                _ => Err(ambiguous_file()),
+            }
+        }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
     }

@@ -2,10 +2,12 @@
 
 The finite `file-access-loading-v1` profile covers private storage creation,
 SQLite/credential files, document snapshots and Windows helper/runtime loading.
-Synthetic regressions reproduced four gaps before the fixes: creation through a
+Synthetic regressions reproduced five gaps before the fixes: creation through a
 junction ancestor, migration-parent creation through an ancestor, migrations of
 a hard-linked unrelated database, and acceptance of a replaced document whose
-length and modification time matched the original.
+length and modification time matched the original. Installed acceptance also
+exposed Windows parent ACL propagation changing an otherwise refused hard-linked
+file's permissions; a direct local ACL regression reproduced that fifth case.
 
 ## Storage and snapshots
 
@@ -13,8 +15,8 @@ Directory creation walks each component and rejects symbolic links and Windows
 reparse points. Unix creation uses `openat`/`mkdirat` relative to an opened parent,
 checks trusted ancestor ownership/write permissions and applies mode 0700 through
 the opened leaf. Windows opens the directory chain without delete sharing,
-rejects reparse attributes and applies owner-only permissions to the inspected
-handle. Existing private directories must belong to the current account. No ownership
+rejects reparse attributes and applies owner-only permissions while the inspected
+objects and their directory chains remain pinned. Existing private directories must belong to the current account. No ownership
 takeover is attempted. A linked ancestor is refused before creating its children.
 Windows files created by an elevated token may retain Administrators ownership,
 including legacy SQLite files. That trusted group owner is accepted for files
@@ -23,6 +25,15 @@ The file owner is preserved when its DACL is restricted.
 Existing public catalog directories may also retain Administrators ownership;
 earlier public-library versions created those directories with ordinary Windows
 defaults. This exception does not apply to private workspace/connection roots.
+
+Windows directory updates use the documented target-only `SetFileSecurityW`
+operation while every component remains pinned against write/delete sharing.
+This older API is used for its nonpropagating behavior: `SetSecurityInfo` would
+apply inheritable ACEs to existing, uninspected children, including hard links.
+Regular files receive handle-based permissions only after validation. Existing
+sidecars/connection records are individually protected; a sidecar concurrently
+removed by SQLite is treated as absent. New children inherit the directory policy
+at creation. Owners are preserved throughout.
 
 Private workspace/catalog databases and the connection lock are opened before
 their consumers and retained for the consumer's lifetime. Existing nonregular,
@@ -59,7 +70,8 @@ native inventory. A cross-check rejects drift between that inventory and the
 compiled allowlist. No native version, model or sandbox capability is changed.
 
 These controls use Microsoft's documented [file sharing](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew),
-[handle-based permissions](https://learn.microsoft.com/en-us/windows/win32/api/aclapi/nf-aclapi-setsecurityinfo)
+[handle-based file permissions](https://learn.microsoft.com/en-us/windows/win32/api/aclapi/nf-aclapi-setsecurityinfo),
+[target-only directory permissions](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-setfilesecurityw)
 and [default DLL directories](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-setdefaultdlldirectories).
 
 ## Evidence and limits
@@ -67,7 +79,8 @@ and [default DLL directories](https://learn.microsoft.com/en-us/windows/win32/ap
 Rust regressions cover linked ancestors, unrelated hard-linked databases and
 sidecars, normal selected aliases, deterministic document replacement, Windows
 directory/file leases, verified copies and the DLL search positive/negative
-control. Existing migration, atomic credential-save, concurrent storage and
+control, unchanged refused-file ACLs and protected accepted legacy files/directories.
+Existing migration, atomic credential-save, concurrent storage and
 actual sandboxed helper tests remain required.
 
 Installed Windows profile `file-access-installed-v1` requires six refusals:

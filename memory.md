@@ -10,3 +10,4 @@ This file holds reusable project decisions and verified lessons. Current instruc
 ## 2026-12-05
 
 - SQLite migration sources need a shared-write identity lease rather than the exclusive read lease used for executable copies. The committed-WAL migration regression verifies that legitimate writer handles remain supported. Selected document aliases retain normal target semantics; private storage and executable/runtime paths use the stricter link policy documented in `docs/FILE_ACCESS.md`.
+- Windows `SetSecurityInfo` propagates inheritable directory ACLs to existing child objects, so refusing a hard-linked file afterward does not preserve its ACL. Directory hardening uses a target-only operation while its validated path chain is pinned; files/sidecars/connection records are validated before individual handle-based protection. Preserve the refused-link ACL and accepted-legacy-file regressions in `docs/FILE_ACCESS.md`.

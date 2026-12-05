@@ -247,7 +247,7 @@ fn walk_windows(path: &Path, protect: bool, allow_admin_owner: bool) -> io::Resu
         _handles: handles,
     };
     if let Some(policy) = policy {
-        policy.apply(guard.handle(), allow_admin_owner)?;
+        policy.apply(guard.handle(), allow_admin_owner, Some(guard.path()))?;
     }
     Ok(guard)
 }
@@ -257,7 +257,7 @@ pub(crate) fn protect_file(file: &File) -> io::Result<()> {
     // Elevated Windows tokens can create legacy SQLite files owned by the
     // Administrators group even inside an explicitly user-owned directory.
     // Keep that owner; administrators are already outside the privacy boundary.
-    windows::Policy::new()?.apply(file, true)
+    windows::Policy::new()?.apply(file, true, None)
 }
 
 #[cfg(windows)]
@@ -365,7 +365,12 @@ mod windows {
                 bInheritHandle: 0,
             }
         }
-        pub(super) fn apply(&self, directory: &File, allow_admin_owner: bool) -> io::Result<()> {
+        pub(super) fn apply(
+            &self,
+            directory: &File,
+            allow_admin_owner: bool,
+            pinned_directory: Option<&Path>,
+        ) -> io::Result<()> {
             let mut existing = std::ptr::null_mut();
             let mut owner = std::ptr::null_mut();
             let result = unsafe {
@@ -407,6 +412,26 @@ mod windows {
                     io::ErrorKind::PermissionDenied,
                     "This application directory belongs to another Windows account.",
                 ));
+            }
+            if let Some(path) = pinned_directory {
+                // SetSecurityInfo propagates inheritable ACEs to existing child
+                // objects, including hard links which have not been inspected.
+                // SetFileSecurityW changes only this directory. Its entire
+                // validated chain is still pinned without write/delete sharing,
+                // so the pathname cannot be replaced or changed into a reparse
+                // point while this operation reopens it. Future children still
+                // receive the policy's inheritable ACEs at creation.
+                if unsafe {
+                    SetFileSecurityW(
+                        wide(path).as_ptr(),
+                        DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                        self.descriptor.0,
+                    )
+                } == 0
+                {
+                    return Err(io::Error::last_os_error());
+                }
+                return Ok(());
             }
             let mut dacl = std::ptr::null_mut();
             let mut present = 0;

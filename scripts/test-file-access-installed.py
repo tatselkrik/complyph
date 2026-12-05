@@ -101,7 +101,8 @@ def main():
     database_path.rename(database_path.with_suffix('.retained'))
     os.link(database, database_path)
     invoke('database-refused', redirected, '--read-file', original, success=False)
-    assert digest(database) == initial_hash and acl(database) == initial_acl
+    assert digest(database) == initial_hash, 'Refused hard-linked database bytes changed'
+    assert acl(database) == initial_acl, 'Refused hard-linked database ACL changed'
     cases.append('hardlinked_workspace_refused_without_target_changes')
 
     catalog, initial_hash, initial_acl = victim('catalog')
@@ -111,7 +112,8 @@ def main():
     result = subprocess.run([str(updater), '--status', '--library-dir', str(library)],
                             capture_output=True, text=True, timeout=90)
     assert result.returncode != 0, 'A hard-linked public catalog was accepted'
-    assert digest(catalog) == initial_hash and acl(catalog) == initial_acl
+    assert digest(catalog) == initial_hash, 'Refused hard-linked catalog bytes changed'
+    assert acl(catalog) == initial_acl, 'Refused hard-linked catalog ACL changed'
     cases.append('hardlinked_catalog_refused_without_target_changes')
 
     for suffix in ('-wal', '-shm', '-journal'):
@@ -122,7 +124,8 @@ def main():
         assert not sidecar_path.exists(), 'SQLite did not finish closing its synthetic workspace'
         os.link(sidecar, sidecar_path)
         invoke('sidecar-refused' + suffix, data, '--read-file', original, success=False)
-        assert digest(sidecar) == initial_hash and acl(sidecar) == initial_acl
+        assert digest(sidecar) == initial_hash, 'Refused hard-linked sidecar bytes changed: ' + suffix
+        assert acl(sidecar) == initial_acl, 'Refused hard-linked sidecar ACL changed: ' + suffix
         cases.append('hardlinked_sidecar_refused' + suffix)
 
     documents = root / 'SYNTHETIC-selected-documents'

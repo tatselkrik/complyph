@@ -126,3 +126,98 @@ fn public_catalog_directories_with_the_token_default_owner_remain_usable() {
         complyph_paths::protected_catalog_file(&temp.path().join("catalog.sqlite3")).unwrap();
     assert_eq!(guard.file().metadata().unwrap().len(), 0);
 }
+
+#[cfg(windows)]
+fn dacl(path: &Path) -> (Vec<u8>, bool) {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows_sys::Win32::{
+        Foundation::LocalFree,
+        Security::{
+            Authorization::*, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl,
+            SE_DACL_PROTECTED,
+        },
+        Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS,
+    };
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)
+        .unwrap();
+    let mut descriptor = std::ptr::null_mut();
+    let mut acl = std::ptr::null_mut();
+    let status = unsafe {
+        GetSecurityInfo(
+            file.as_raw_handle(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut acl,
+            std::ptr::null_mut(),
+            &mut descriptor,
+        )
+    };
+    assert_eq!(status, 0);
+    assert!(!acl.is_null());
+    let bytes =
+        unsafe { std::slice::from_raw_parts(acl.cast::<u8>(), (*acl).AclSize as usize).to_vec() };
+    let mut control = 0;
+    let mut revision = 0;
+    assert_ne!(
+        unsafe { GetSecurityDescriptorControl(descriptor, &mut control, &mut revision) },
+        0
+    );
+    unsafe {
+        LocalFree(descriptor);
+    }
+    (bytes, control & SE_DACL_PROTECTED != 0)
+}
+
+#[cfg(windows)]
+#[test]
+fn refusing_a_hardlinked_private_file_preserves_its_unrelated_dacl() {
+    let temp = tempfile::tempdir().unwrap();
+    let victim = temp.path().join("SYNTHETIC-unrelated.bin");
+    fs::write(&victim, b"SYNTHETIC SENTINEL").unwrap();
+    let before = dacl(&victim);
+    let private = temp.path().join("SYNTHETIC-private");
+    secure_directory(&private).unwrap();
+    let linked = private.join("connections.bin");
+    fs::hard_link(&victim, &linked).unwrap();
+    assert!(
+        before == dacl(&victim),
+        "Creating the fixture link changed its ACL"
+    );
+    assert!(complyph_paths::protected_file(&linked).is_err());
+    assert_eq!(fs::read(&victim).unwrap(), b"SYNTHETIC SENTINEL");
+    assert!(
+        before == dacl(&victim),
+        "Private-directory protection changed a linked unrelated file's ACL"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn target_only_directories_and_validated_legacy_files_remain_protected() {
+    let temp = tempfile::tempdir().unwrap();
+    let private = temp.path().join("SYNTHETIC-private");
+    secure_directory(&private).unwrap();
+    assert!(
+        dacl(&private).1,
+        "Directory inheritance protection was lost"
+    );
+    let old = temp.path().join("SYNTHETIC-legacy.bin");
+    fs::write(&old, b"SYNTHETIC LEGACY RECORD").unwrap();
+    let record = private.join("connections.bin");
+    fs::rename(old, &record).unwrap();
+    assert!(
+        !dacl(&record).1,
+        "The synthetic legacy file was already protected"
+    );
+    complyph_paths::validate_private_file(&record).unwrap();
+    assert!(
+        dacl(&record).1,
+        "Validated record permissions were not protected"
+    );
+    assert_eq!(fs::read(&record).unwrap(), b"SYNTHETIC LEGACY RECORD");
+}

@@ -33,7 +33,8 @@ A clean advisory scan cannot establish application exploitability or detect unpu
 ## File access and Windows loading — 0.17.5
 
 The finite [file-access and loading profile](docs/FILE_ACCESS.md) validates complete
-private directory chains, applies permissions through opened handles, refuses
+private directory chains, applies file permissions through opened handles and
+target-only Windows directory permissions under pinned chains, refuses
 linked databases/sidecars and pins Windows database/helper/runtime identities.
 Migration refuses linked ancestors before parent creation. Snapshots compare file
 identity as well as size/time. Each Windows executable restricts late default DLL

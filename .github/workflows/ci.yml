@@ -161,6 +161,9 @@ jobs:
           }
           python -m unittest discover -s scripts/tests -p test_file_access_helpers.py
           if ($LASTEXITCODE -ne 0) { throw 'Installed file-access fixture host failed.' }
+      - name: Verify storage identities and ACL preservation
+        if: ${{ !inputs.reader_only }}
+        run: cargo test -p complyph-paths -p complyph-core --test storage_boundaries --locked
       - name: Verify network-helper isolation
         if: ${{ !inputs.reader_only }}
         run: cargo test -p complyph-updater -p complyph-ai-network --test isolation --locked
