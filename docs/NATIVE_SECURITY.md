@@ -51,6 +51,16 @@ changes require revalidation. There are no blanket severity or “only fixed”
 filters. Windows target package versions, port revisions, patch hashes, runtime
 file hashes, x64 imports and absent DLL activation manifests are verified.
 
+On **8 December 2026**, candidate CI detected a changed OSV commit-advisory
+fingerprint for Leptonica CVE-2026-137063. The current affected range names
+`c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd` as its fixed event. That exact patch
+is already applied by the unchanged, hash-bound overlay and rejects oversized
+streams before byte-array allocation/copy. The OSV review was revalidated against
+the current range and [upstream fix](https://github.com/DanBloomberg/leptonica/commit/c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd).
+Only that review's full advisory fingerprint/reason was refreshed. The inventory,
+native source/build bindings, other reviews, expiry and fail-closed fingerprint
+policy remain unchanged; a fresh full CI scan is still required.
+
 Grype review fingerprints use the explicit `vulnerability-content-v1` policy.
 Only daily EPSS exploit-probability telemetry and Grype's derived risk value
 are excluded from the fingerprint; both remain visible in the report and raw

@@ -131,10 +131,10 @@
       "component": "ocr-leptonica",
       "advisory": "CVE-2026-137063",
       "source": "osv-commit",
-      "advisory_sha256": "57181bedbf8a726db25d827d91b9ddc4ad480cb88d8b0b393deaa7bfd1f9a2e5",
+      "advisory_sha256": "f0afb395f899cf12e152c28fd68c96cabd1100784cdf03f96d06af706cb453dc",
       "disposition": "not_affected",
       "basis": "patched_code",
-      "reason": "The source-pinned Leptonica 1.87.0 overlay applies upstream c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd, rejecting streams larger than MaxArraySize before l_byteaCreate/memcpy. The installed target port revision and patch bytes are checked against the inventory.",
+      "reason": "Revalidated on 2026-12-08 against the current OSV GIT range, whose fixed event is c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd. The source-pinned Leptonica 1.87.0 overlay applies that exact bounds-check backport before l_byteaCreate/memcpy; overlay patch bytes, target port revision and build policy remain inventory-bound. The advisory payload changed; the patch, affected function and fixed commit remain consistent.",
       "evidence": [
         "https://github.com/DanBloomberg/leptonica/commit/c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd"
       ]
