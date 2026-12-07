@@ -263,7 +263,7 @@ const RULES: [Rule; 6] = [
             r"(?i)^normal daily working hours (?:are|shall be|is) ([0-9]{1,3}(?:\.[0-9]{1,2})?) hours(?: per day)?$",
             r"(?i)^normal working hours (?:are|shall be|is) ([0-9]{1,3}(?:\.[0-9]{1,2})?) hours per day$",
         ],
-        topic: r"(?i)normal.*(?:hours|workday)|daily working hours",
+        topic: r"(?i)\bnormal\b.*(?:\bhours\b|\bworkday\b)|\bdaily working hours\b",
     },
     Rule {
         id: "PH-LAB-087-01",
@@ -370,13 +370,40 @@ fn hundredths(value: &str) -> Option<u32> {
         .checked_mul(100)?
         .checked_add(scale)
 }
-fn segments(text: &str) -> Vec<String> {
-    split_statements(text, false)
+fn segments(text: &str, patterns: &[Regex]) -> Vec<String> {
+    raw_statements(text, true)
+        .into_iter()
+        .flat_map(|statement| {
+            let joined = normalize_statement(statement);
+            // A complete supported sentence may contain soft line breaks. Keep
+            // semicolon qualifiers attached even when their numeric prefix matches.
+            if statement.contains(';') || patterns.iter().any(|pattern| pattern.is_match(&joined)) {
+                vec![joined]
+            } else {
+                // Preserve existing complete line-based statements and inert
+                // headings. Unsupported fragments remain available for review.
+                statement
+                    .lines()
+                    .map(normalize_statement)
+                    .filter(|text| !text.is_empty())
+                    .collect()
+            }
+        })
+        .collect()
 }
 fn sil_sentences(text: &str) -> Vec<String> {
     split_statements(text, true)
 }
 fn split_statements(text: &str, preserve_qualifiers: bool) -> Vec<String> {
+    raw_statements(text, preserve_qualifiers)
+        .into_iter()
+        .map(normalize_statement)
+        .collect()
+}
+fn normalize_statement(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+fn raw_statements(text: &str, preserve_qualifiers: bool) -> Vec<&str> {
     let mut result = vec![];
     let mut start = 0;
     for (i, c) in text.char_indices() {
@@ -389,23 +416,13 @@ fn split_statements(text: &str, preserve_qualifiers: bool) -> Vec<String> {
             && !decimal
         {
             if start < i {
-                result.push(
-                    text[start..i]
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" "),
-                );
+                result.push(&text[start..i]);
             }
             start = i + c.len_utf8();
         }
     }
     if start < text.len() {
-        result.push(
-            text[start..]
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" "),
-        );
+        result.push(&text[start..]);
     }
     result
 }
@@ -424,15 +441,6 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
         && report.units.iter().all(|u| !u.text.trim().is_empty())
         && report.units.iter().map(|u| u.text.len()).sum::<usize>()
             <= complyph_extract::MAX_TEXT_BYTES;
-    let clauses: Vec<_> = report
-        .units
-        .iter()
-        .flat_map(|unit| {
-            segments(&unit.text)
-                .into_iter()
-                .map(move |text| (&unit.location, text))
-        })
-        .collect();
     let sil_clauses: Vec<_> = report
         .units
         .iter()
@@ -446,7 +454,7 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
     // unconditional numeric grant. Unrelated full policy interpretation is manual.
     static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)^(?:but\s+)?(?:if\b|unless\b|except\b|subject\s+to\b|provided\s+that\b)")
-            .expect("fixed SIL condition")
+            .expect("fixed following condition")
     });
     let sil_condition = sil_clauses
         .windows(2)
@@ -462,12 +470,20 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
         let mut evidence = vec![];
         let sil=rule.id=="PH-LAB-095-01";
         let mut ambiguous = sil && sil_condition;
-        for (location, text) in if sil {&sil_clauses} else {&clauses} {
+        let rule_clauses: Option<Vec<_>> = (!sil).then(|| report.units.iter().flat_map(|unit| {
+            segments(&unit.text, patterns).into_iter().map(move |text| (&unit.location, text))
+        }).collect());
+        let clauses=rule_clauses.as_deref().unwrap_or(&sil_clauses);
+        for (index,(location, text)) in clauses.iter().enumerate() {
             if !topic.is_match(text) { continue; }
             let number = patterns.iter().find_map(|p| p.captures(text).and_then(|c| hundredths(&c[1])));
             ambiguous |= number.is_none();
             // Bound saved evidence; exceeding this bound forces an unresolved result.
             if evidence.len() < 32 { evidence.push(Evidence { location: (*location).clone(), text: text.chars().take(1500).collect(), hundredths: number }); } else { ambiguous = true; }
+            if let Some((next_location,next))=clauses.get(index+1).filter(|(_,next)|FOLLOWING_CONDITION.is_match(next)) {
+                ambiguous=true;
+                if evidence.len()<32 {evidence.push(Evidence{location:(*next_location).clone(),text:next.chars().take(1500).collect(),hundredths:None});}
+            }
         }
         let values: Vec<_> = evidence.iter().filter_map(|e| e.hundredths).collect();
         let (outcome, explanation) = match context.applicability(rule.id) {

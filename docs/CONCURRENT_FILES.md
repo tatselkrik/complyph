@@ -1,0 +1,70 @@
+# Concurrent file stress — local development
+
+`concurrent-files-v1` adds finite local-filesystem contention coverage using only
+disposable synthetic files and saved reviews. It is development work, not a
+published release or a remote CI result.
+
+| Coverage | Bounded workload and required result |
+| --- | --- |
+| Snapshot validation | Sixteen rounds of five competing-thread changes: append, truncate, equal-length overwrite with changed time, equal-size/equal-time replacement and removal. All 80 captures must refuse the changed/missing input, then accept a stable retry with the expected bytes and SHA-256. |
+| Exclusive verified copies | Sixteen rounds of four contenders for one destination. Exactly one succeeds; all copies preserve source bytes, destination bytes and the winner's held identity. Existing-target refusal and successful copy after handle release/removal are separate controls. |
+| Windows pinned files | Sixteen rounds of four contenders, each attempting canonical/alias writes and opened-path rename/delete. All 256 operations must produce sharing violations and preserve bytes. After release, writes, deletion and rename must work. A spare alias may be renamed while the content lease still blocks writes through that renamed alias. |
+| WAL/reviewer contention | Twelve close/reopen rounds with four workspace connections, a concurrent sidecar validator and passive checkpoints. All contenders capture the same reviewer revision before release: exactly one note commits and three stale submissions return explicit conflicts per round. |
+| Windows deletion controls | Real legacy delete-pending state, permanent access denial from a read-only file, and a hard link recreated during retry. Deletion may recover; persistent denial and the recreated link must remain errors. |
+
+The WAL test observes both live and absent WAL/SHM phases, including actual
+last-connection cleanup and subsequent recreation. It validates WAL, SHM and
+journal paths while normal connections/checkpoints run. After every round it
+reopens the workspace and compares the original review, initial acknowledged
+event, all accepted notes, retained reading, original document bytes and history
+counts; SQLite `integrity_check` must return `ok`. Conflicting notes must never
+overwrite the winner. There are 12 accepted additional notes and 36 conflicts;
+this is intentional reviewer history, not unchanged event counts.
+
+## Demonstrated Windows deletion failure
+
+The initial repeated WAL run caught `Access is denied` while validating a closing
+SHM file. A deterministic regression using `FileDispositionInfo` reproduced the
+same error before the fix. Microsoft documents that a legacy deletion-pending
+file can reject new opens until the last handle closes with
+[`ERROR_ACCESS_DENIED`](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-deletefilew).
+
+Private-file validation now retries that Windows OS error for at most a 250 ms
+retry window, sleeping 5 ms between attempts. Each failed attempt releases its
+handle; every retry reopens and fully validates the current pathname. Success
+requires a validated file or actual `NotFound`. Persistent denial returns an
+error. Custom link/owner refusals are not retried, linked files remain refused
+before permission changes, and Unix validation behavior is unchanged. This does
+not clear file attributes, take ownership or relax ACL requirements.
+
+The deterministic deletion regression closes the held handle only after the
+first real failed validation. Its ordering does not depend on a guessed delay.
+The permanent-denial control verifies the retry bound, unchanged bytes and the
+read-only attribute; the replacement-link control requires a fresh link refusal.
+Existing refused-link ACL and accepted-legacy-storage regressions remain required.
+
+## Running and limits
+
+On Windows, run the early CI profile:
+
+```powershell
+cargo test -p complyph-paths --lib --locked
+cargo test -p complyph-core --lib snapshot_tests --locked
+cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
+```
+
+The same commands are configured early in Windows and Linux CI. Windows-specific
+sharing/deletion tests are excluded on Linux; Linux still runs competing copies,
+synchronized snapshots and the WAL/reviewer profile. Local Windows verification
+also covers existing storage/ACL, migration, credential and public-library
+regressions. Remote CI, installed acceptance and Linux execution remain pending
+for these changes.
+
+Snapshot mutations are coordinated after the bytes are read and before final
+metadata/identity validation. They do not force an edit between individual read
+chunks or prove atomic snapshots of a shared editable file. Restored timestamps
+on in-place edits, adversarial sidecar replacement after validation, network
+filesystems, process/OS crashes and exhaustive scheduling remain outside this
+finite profile. The validator's retry deadline bounds retrying, not OS call or
+scheduler latency. Neither these tests nor private handles protect against a
+compromised owning account, administrator or OS.

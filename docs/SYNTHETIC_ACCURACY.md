@@ -1,0 +1,87 @@
+# Expanded synthetic accuracy profile
+
+`synthetic-accuracy-v1` exercises the existing twenty numeric checks with broader
+wording and reading cases. Its hand-authored oracle is
+[`corpus.json`](../crates/checks/tests/fixtures/accuracy/corpus.json).
+Expected statements, exact hundredths and outcomes are fixed test inputs; they
+are not captured from the checking engine's current answers. Review contexts use
+the complete existing `expected-initial.json` fixture, with the higher/lower
+Pag-IBIG employee bands selected separately.
+
+## Coverage
+
+Twenty rule rows drive eight test groups. The groups include transformed inputs
+and repeated contexts; they are not independently reviewed legal opinions.
+
+| Group | Expected behavior |
+| --- | --- |
+| Supported wording | Exact values and outcomes survive uppercase text and soft line wrapping. Decimal and monetary comma groups remain intact. |
+| Unsupported wording | The twenty semantic paraphrases and prefixed/quoted examples require human review. A number in an unsupported sentence does not establish a numeric result. |
+| Explicit conditions | Semicolon qualifiers, following sentences and following paragraphs keep the term unresolved. The condition and its location remain in the evidence. |
+| Conflicts and repetition | Both orderings of contradictory figures require review and preserve both values. Equal repeated values remain consistent; more than 32 evidence entries forces review. |
+| Missing/incomplete readings | Missing statements need evidence. Partial text in non-ready reports, omitted-content warnings and an unknown reader engine cannot establish a numeric outcome. |
+| Legacy line boundaries | Complete line-based statements without punctuation remain supported. Wrapping and newline-adjacent conditions preserve their qualifiers. |
+| Rule isolation | Supported weekly-rest wording containing “normal workdays” does not contaminate the daily-hours finding. Both employee contribution bands are checked separately. |
+| Real documents | Nine Word and four PDF fixtures pass through the actual extractor and all twenty findings. Covered findings match their explicit oracles; the excluded employee band remains outside scope. |
+
+The thirteen test-only documents cover supported soft wrapping, attached and
+following conditions, conflicting figures, unsupported paraphrases, absent
+evidence, an omitted embedded object, malformed Word XML and the lower employee
+contribution band. Omitted content requires review, and malformed Word XML must
+produce no partial reading. The tests also check exact numeric evidence for
+accepted statements and the source-location type for generated Word/PDF evidence.
+
+Fixtures are stored under `crates/checks/tests/fixtures/accuracy`, separately from
+the installed Samples. Their names and contents are explicitly synthetic. The
+standard-library generator uses fixed ZIP metadata, stored entries and deterministic
+PDF objects; fixture verification needs no Office installation or additional Python
+packages.
+
+## Reproduced findings
+
+The new cases failed against the previous implementation and exposed three
+technical defects in the older labour comparisons:
+
+1. Splitting at a semicolon could detach an explicit condition and leave an
+   apparently unconditional supported numeric statement. Following conditions
+   also needed evidence retention across the six original comparisons.
+2. Splitting a supported statement at soft line breaks could hide its complete
+   wording. Complete supported sentences are now matched with normalized
+   whitespace, while complete legacy line-based statements retain their boundaries.
+3. The daily-hours topic matcher could also match the plural “normal workdays” in
+   a supported weekly-rest clause, producing an unrelated manual-review flag.
+   Word boundaries separate those terms.
+
+The corrections preserve the twenty checks, numeric thresholds, source
+pins, applicability facts, date profiles, persisted review schemas and native/OCR
+baseline. The compiled checking-profile hash changes with the implementation;
+earlier saved reviews keep their recorded findings and provenance.
+
+## Verification
+
+Run the fast gate before broader tests:
+
+```text
+python -m unittest discover -s scripts/tests -p test_accuracy_fixtures.py
+cargo test -p complyph-checks --test synthetic_accuracy --locked
+```
+
+Both the Windows and Linux CI jobs are configured to run this gate before their broader tests and
+expensive Windows OCR/build/install work. The generator's read-only check detects
+missing or changed fixture bytes; a separate test confirms it does not silently
+repair a changed fixture. Fixture names are constrained to the test directory.
+
+To verify bytes directly, run
+`python scripts/generate-accuracy-fixtures.py --check`. To deliberately regenerate
+the thirteen test documents after reviewing a corpus change, omit `--check`.
+The generator leaves the hand-authored expectations intact.
+
+## Interpretation limits
+
+Passing establishes the defined technical behaviors on these synthetic inputs.
+Numeric interpretation remains limited to the supported complete-statement
+patterns. Unsupported paraphrases continue to require review. The suite does not
+estimate real-world sensitivity/specificity, infer worker eligibility, refresh
+legal sources or establish legal completeness. Qualified Philippine legal review
+and independently reviewed real-world/AI evaluations remain separate roadmap work.
+Existing OCR accuracy, sandbox and installed acceptance profiles remain required.

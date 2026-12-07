@@ -1,0 +1,182 @@
+{
+  "profile": "synthetic-accuracy-v1",
+  "synthetic_only": true,
+  "basis": "Hand-transcribed examples of the existing twenty-check contract. Expected values and outcomes are not obtained from the checking engine. These are fictional technical controls, not reviewed legal opinions or employment templates.",
+  "rules": [
+    {
+      "id": "PH-LAB-083-01",
+      "meets": "Normal working hours shall be 8.00 hours per day.",
+      "meets_hundredths": 800,
+      "issue": "Normal working hours shall be 8.01 hours per day.",
+      "issue_hundredths": 801,
+      "paraphrase": "Normal daily working hours must not exceed eight hours."
+    },
+    {
+      "id": "PH-LAB-087-01",
+      "meets": "Overtime on ordinary working days shall be paid at the regular hourly wage plus 25.00%.",
+      "meets_hundredths": 2500,
+      "issue": "Overtime on ordinary working days shall be paid at the regular hourly wage plus 24.99%.",
+      "issue_hundredths": 2499,
+      "paraphrase": "Ordinary-day overtime attracts an additional twenty-five percent of the regular hourly wage."
+    },
+    {
+      "id": "PH-LAB-086-01",
+      "meets": "Night differential shall be 10.00% of the regular hourly wage for hours worked between 10 pm and 6 am.",
+      "meets_hundredths": 1000,
+      "issue": "Night differential shall be 9.99% of the regular hourly wage for hours worked between 10 pm and 6 am.",
+      "issue_hundredths": 999,
+      "paraphrase": "Night shift differential of ten percent is paid for work from ten in the evening to six in the morning."
+    },
+    {
+      "id": "PH-LAB-085-01",
+      "meets": "Time-off for regular meals shall be 60.00 minutes.",
+      "meets_hundredths": 6000,
+      "issue": "Time-off for regular meals shall be 59.99 minutes.",
+      "issue_hundredths": 5999,
+      "paraphrase": "Employees are entitled to a one-hour regular meal break."
+    },
+    {
+      "id": "PH-LAB-091-01",
+      "meets": "Employees shall receive 24.00 consecutive hours of weekly rest after every 6 consecutive normal workdays.",
+      "meets_hundredths": 2400,
+      "issue": "Employees shall receive 23.99 consecutive hours of weekly rest after every 6 consecutive normal workdays.",
+      "issue_hundredths": 2399,
+      "paraphrase": "A continuous weekly rest period of one day follows each six-day run of normal work."
+    },
+    {
+      "id": "PH-LAB-095-01",
+      "meets": "Paid service incentive leave entitlement shall be five days annually.",
+      "meets_hundredths": 500,
+      "issue": "Paid service incentive leave entitlement shall be four days annually.",
+      "issue_hundredths": 400,
+      "paraphrase": "Staff receive five paid days of annual service incentive leave."
+    },
+    {
+      "id": "PH-LAB-296-01",
+      "meets": "Probationary employment period shall be 6 months.",
+      "meets_hundredths": 600,
+      "issue": "Probationary employment period shall be 7 months.",
+      "issue_hundredths": 700,
+      "paraphrase": "The probationary employment term lasts no longer than six calendar months."
+    },
+    {
+      "id": "PH-OSH-016-01",
+      "meets": "Mandatory worker safety and health seminar duration shall be 8.00 hours.",
+      "meets_hundredths": 800,
+      "issue": "Mandatory worker safety and health seminar duration shall be 7.99 hours.",
+      "issue_hundredths": 799,
+      "paraphrase": "Every worker attends an eight-hour safety and health seminar."
+    },
+    {
+      "id": "PH-OSH-008-01",
+      "meets": "Worker charge for required PPE shall be PHP 0.00.",
+      "meets_hundredths": 0,
+      "issue": "Worker charge for required PPE shall be PHP 0.01.",
+      "issue_hundredths": 1,
+      "paraphrase": "Required PPE is supplied without any worker payment."
+    },
+    {
+      "id": "PH-NPC-038-01",
+      "meets": "Required breach notifications to the NPC and affected data subjects shall be sent within 72.00 hours of knowledge or reasonable belief.",
+      "meets_hundredths": 7200,
+      "issue": "Required breach notifications to the NPC and affected data subjects shall be sent within 72.01 hours of knowledge or reasonable belief.",
+      "issue_hundredths": 7201,
+      "paraphrase": "Required breach notifications reach the NPC and affected people no later than seventy-two hours after the stated trigger."
+    },
+    {
+      "id": "PH-BIR-024-01",
+      "meets": "Annual taxable compensation income zero-rate ceiling shall be PHP 250,000.00.",
+      "meets_hundredths": 25000000,
+      "issue": "Annual taxable compensation income zero-rate ceiling shall be PHP 249,999.99.",
+      "issue_hundredths": 24999999,
+      "paraphrase": "The zero-rate ceiling for annual taxable compensation is two hundred fifty thousand pesos."
+    },
+    {
+      "id": "PH-SSS-TOTAL-01",
+      "meets": "SSS total contribution rate shall be 15.00% of monthly salary credit.",
+      "meets_hundredths": 1500,
+      "issue": "SSS total contribution rate shall be 14.99% of monthly salary credit.",
+      "issue_hundredths": 1499,
+      "paraphrase": "The SSS total mandatory contribution amounts to fifteen percent of the monthly salary credit."
+    },
+    {
+      "id": "PH-SSS-EMPLOYER-01",
+      "meets": "SSS employer contribution rate shall be 10.00% of monthly salary credit.",
+      "meets_hundredths": 1000,
+      "issue": "SSS employer contribution rate shall be 9.99% of monthly salary credit.",
+      "issue_hundredths": 999,
+      "paraphrase": "The SSS employer contribution excluding EC equals ten percent of the monthly salary credit."
+    },
+    {
+      "id": "PH-SSS-EMPLOYEE-01",
+      "meets": "SSS employee contribution rate shall be 5.00% of monthly salary credit.",
+      "meets_hundredths": 500,
+      "issue": "SSS employee contribution rate shall be 4.99% of monthly salary credit.",
+      "issue_hundredths": 499,
+      "paraphrase": "The SSS employee contribution amounts to five percent of the monthly salary credit."
+    },
+    {
+      "id": "PH-PHIC-RATE-01",
+      "meets": "PhilHealth premium rate shall be 5.00% of monthly basic salary.",
+      "meets_hundredths": 500,
+      "issue": "PhilHealth premium rate shall be 4.99% of monthly basic salary.",
+      "issue_hundredths": 499,
+      "paraphrase": "The PhilHealth premium rate amounts to five percent of monthly basic salary."
+    },
+    {
+      "id": "PH-PHIC-FLOOR-01",
+      "meets": "PhilHealth income floor shall be PHP 10,000.00.",
+      "meets_hundredths": 1000000,
+      "issue": "PhilHealth income floor shall be PHP 9,999.99.",
+      "issue_hundredths": 999999,
+      "paraphrase": "The PhilHealth income floor amounts to ten thousand pesos."
+    },
+    {
+      "id": "PH-PHIC-CEILING-01",
+      "meets": "PhilHealth income ceiling shall be PHP 100,000.00.",
+      "meets_hundredths": 10000000,
+      "issue": "PhilHealth income ceiling shall be PHP 100,000.01.",
+      "issue_hundredths": 10000001,
+      "paraphrase": "The PhilHealth income ceiling amounts to one hundred thousand pesos."
+    },
+    {
+      "id": "PH-HDMF-EE-HIGH-01",
+      "meets": "Pag-IBIG employee mandatory savings rate shall be 2.00% of applicable fund salary.",
+      "meets_hundredths": 200,
+      "issue": "Pag-IBIG employee mandatory savings rate shall be 1.99% of applicable fund salary.",
+      "issue_hundredths": 199,
+      "paraphrase": "The Pag-IBIG employee mandatory savings for the confirmed higher band amount to two percent of fund salary."
+    },
+    {
+      "id": "PH-HDMF-EE-LOW-01",
+      "meets": "Pag-IBIG employee mandatory savings rate shall be 1.00% of applicable fund salary.",
+      "meets_hundredths": 100,
+      "issue": "Pag-IBIG employee mandatory savings rate shall be 0.99% of applicable fund salary.",
+      "issue_hundredths": 99,
+      "paraphrase": "The Pag-IBIG employee mandatory savings for the confirmed lower band amount to one percent of fund salary."
+    },
+    {
+      "id": "PH-HDMF-ER-01",
+      "meets": "Pag-IBIG employer mandatory savings rate shall be 2.00% of applicable fund salary.",
+      "meets_hundredths": 200,
+      "issue": "Pag-IBIG employer mandatory savings rate shall be 1.99% of applicable fund salary.",
+      "issue_hundredths": 199,
+      "paraphrase": "The Pag-IBIG employer mandatory savings amount to two percent of fund salary."
+    }
+  ],
+  "documents": [
+    {"name":"Synthetic accuracy wrapping.docx","kind":"wrapped","band":"high","status":"ready","expected":"stated_term_meets_minimum"},
+    {"name":"Synthetic accuracy inline conditions.docx","kind":"inline_condition","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy following conditions.docx","kind":"following_condition","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy conflicting figures.docx","kind":"conflict","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy unsupported wording.docx","kind":"paraphrase","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy missing evidence.docx","kind":"missing","band":"high","status":"ready","expected":"needs_evidence"},
+    {"name":"Synthetic accuracy omitted content.docx","kind":"embedded","band":"high","status":"ready","expected":"needs_review","warning":"embedded object"},
+    {"name":"Synthetic accuracy malformed.docx","kind":"malformed","band":"high","status":"unreadable","expected":"needs_review"},
+    {"name":"Synthetic accuracy lower band.docx","kind":"control","band":"low","status":"ready","expected":"stated_term_meets_minimum"},
+    {"name":"Synthetic accuracy wrapping.pdf","kind":"wrapped","band":"high","status":"ready","expected":"stated_term_meets_minimum"},
+    {"name":"Synthetic accuracy inline conditions.pdf","kind":"inline_condition","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy conflicting figures.pdf","kind":"conflict","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy missing evidence.pdf","kind":"missing","band":"high","status":"ready","expected":"needs_evidence"}
+  ]
+}

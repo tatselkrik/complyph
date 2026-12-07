@@ -65,6 +65,12 @@ Independent tests transcribe thresholds separately and cover both sides of bound
 
 ## Completion boundary
 
+The [expanded synthetic accuracy profile](SYNTHETIC_ACCURACY.md) adds wording,
+condition, conflict, reading-failure and rule-isolation regressions across all
+twenty existing comparisons, with a separate hand-authored oracle and thirteen
+test-only Word/PDF fixtures. It preserves the numeric/source/scope definitions
+and qualified-review boundary described here.
+
 Roadmap item 1 is complete for this **initial twenty-check set**. Broader labour rules, OSH matrices, privacy-notice/security requirements, full tax/payroll calculations, remittance deadlines and other special regimes are future expansion. Source adoption/revalidation remains item 5; qualified legal review and broader reliability evaluation remain item 6. AI review remains unimplemented.
 
 In 0.12.0, [library maintenance](LIBRARY_MAINTENANCE.md) upgrades the public catalog to schema 5 without changing the initial numeric definitions. Current-source changes and metadata/identity/period assessments can hold an affected finding. Complete unchanged supporting text plus a reviewed scope/evaluation assessment can bind future findings to an adopted source; changed support requires a new tested profile. Earlier reports retain their original source versions and conclusions.

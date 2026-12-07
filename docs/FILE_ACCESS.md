@@ -35,6 +35,13 @@ sidecars/connection records are individually protected; a sidecar concurrently
 removed by SQLite is treated as absent. New children inherit the directory policy
 at creation. Owners are preserved throughout.
 
+Local development adds the finite [concurrent file profile](CONCURRENT_FILES.md).
+It reproduced a Windows deletion-pending sidecar failure. Validation now retries
+Windows access-denied errors within a 250 ms window, releasing the failed handle
+and revalidating the current path each time. A persistent denial remains an error;
+only a validated file or actual absence succeeds. Link and owner checks remain
+required. This change is not part of the published 0.17.5 evidence.
+
 Private workspace/catalog databases and the connection lock are opened before
 their consumers and retained for the consumer's lifetime. Existing nonregular,
 reparse or multiply linked files are refused before file-permission changes.
@@ -95,7 +102,7 @@ Unix directory descriptors do not prevent an owning account from renaming paths;
 SQLite and export APIs still consume pathnames. Existing SQLite sidecars are
 checked before opening rather than held against all later SQLite operations.
 Exports retain atomic no-overwrite behavior. Concurrent in-place document writes,
-network filesystem semantics and broader filesystem stress require further
-assessment. The DLL policy begins at application entry, after initial executable
+network filesystem semantics and schedules beyond the finite concurrent profile
+require further assessment. The DLL policy begins at application entry, after initial executable
 imports. It is not executable signing, a full code-integrity policy, or protection
 against a compromised owning user, administrator, OS or previously altered package.

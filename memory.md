@@ -11,3 +11,18 @@ This file holds reusable project decisions and verified lessons. Current instruc
 
 - SQLite migration sources need a shared-write identity lease rather than the exclusive read lease used for executable copies. The committed-WAL migration regression verifies that legitimate writer handles remain supported. Selected document aliases retain normal target semantics; private storage and executable/runtime paths use the stricter link policy documented in `docs/FILE_ACCESS.md`.
 - Windows `SetSecurityInfo` propagates inheritable directory ACLs to existing child objects, so refusing a hard-linked file afterward does not preserve its ACL. Directory hardening uses a target-only operation while its validated path chain is pinned; files/sidecars/connection records are validated before individual handle-based protection. Preserve the refused-link ACL and accepted-legacy-file regressions in `docs/FILE_ACCESS.md`.
+
+## 2026-12-06
+
+- Kirk explicitly adopted the Windows CI checking process as a standing habit: validate affected code and test helpers before publishing, catch failures early, and require the full Windows job to pass on the exact candidate before moving it to `main`. Follow the **CI habit** section in `AGENTS.md`; existing release gates remain required.
+
+## 2026-12-07
+
+- Synthetic accuracy expectations belong to a hand-authored oracle, independently of engine output. Preserve qualifiers and exact evidence locations when comparing numeric terms; semicolon splitting, soft wraps and overlapping daily-hours/weekly-rest topics reproduced errors. The finite profile and deterministic test-only fixture workflow are documented in `docs/SYNTHETIC_ACCURACY.md`. Unsupported paraphrases retain manual-review outcomes; legal thresholds and source/scope definitions stay separately controlled.
+- Windows protocol fault tests use test-only unconfined actors with simulated readiness and the production broker/job lifecycle. Treat them as recovery coverage, never LPAC isolation proof or a substitute for real native/installed checks. The finite profile and its limits are documented in `docs/WINDOWS_READER_RECOVERY.md`.
+- Normal Windows SQLite sidecar deletion can transiently produce OS access-denied errors before the last handle closes. Private-file validation retries within 250 ms and fully revalidates each attempt; permanent denial and recreated hard links remain refusals. Preserve the real legacy-disposition and negative controls in `docs/CONCURRENT_FILES.md`.
+- A Windows read lease pins the opened file identity and denies content writes through aliases; it need not freeze every spare hard-link name. A spare-name rename reproduced without changing canonical identity or bypassing the content lease. Test the opened path/content guarantees and include successful operations after release.
+
+## 2026-12-08
+
+- The Rust OSV gate is version-based even when a matched advisory's relevant feature is disabled. The 8 December scan caught serde_json advisories after the prior release; updating to fixed 1.0.157 cleared them while preserving the gate. Feature analysis is evidence, not an exemption from that gate. Compatible AccessKit adapter updates can be adopted without upgrading eframe/the dialog, but do not themselves remove the zbus 5 maintenance notices; keep upstream migration constraints in `docs/DEPENDENCY_MAINTENANCE.md`.

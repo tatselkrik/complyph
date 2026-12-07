@@ -5,3 +5,10 @@ Read the project-root `memory.md` once before substantive work. Treat its entrie
 Maintain project memory by appending a short dated entry only for a new reusable project-specific preference, decision or verified lesson. Check for duplicates first. Keep temporary progress and test results in task checkpoints. Exclude credentials, contact details, private links, client or participant information, raw transcripts and hidden reasoning. Preserve useful superseded history in `memory.archive.md` before removing it from active memory.
 
 Use the existing README, security documentation and GitHub workflows for build and release requirements. Preserve unrelated user changes and existing review history. Use synthetic documents for automated acceptance checks.
+
+## CI habit
+
+- Before publishing a development commit, run the relevant local formatting, tests and warning checks for the changed code. Validate changed test helpers and fixtures too. Include Windows ownership, ACL, runtime and installer checks when affected.
+- Run quick syntax, fixture and targeted regression checks before expensive builds and installation tests. Add an early regression check when a newly found failure can be caught there.
+- Keep development changes on a branch. Move a candidate to `main` only after all required CI jobs, including **Test, build, and install**, pass for that exact commit. Preserve the existing exact-main and release-verification gates.
+- Record checks that cannot run locally and verify them in the appropriate CI environment. Investigate failures and fix their causes; report only checks that actually passed.

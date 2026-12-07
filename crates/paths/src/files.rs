@@ -294,6 +294,10 @@ fn protect_permissions(file: &File) -> io::Result<()> {
 /// Validate/protect an existing sidecar or credential record without excluding
 /// legitimate SQLite writers or treating a concurrently removed sidecar as live.
 pub fn validate_private_file(path: &Path) -> io::Result<()> {
+    retry_private_validation(|| validate_private_file_once(path))
+}
+
+fn validate_private_file_once(path: &Path) -> io::Result<()> {
     let options = options(true);
     #[cfg(windows)]
     let options = {
@@ -319,6 +323,37 @@ pub fn validate_private_file(path: &Path) -> io::Result<()> {
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
+    }
+}
+
+fn retry_private_validation(mut validate: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+    #[cfg(not(windows))]
+    {
+        validate()
+    }
+    #[cfg(windows)]
+    {
+        use std::time::{Duration, Instant};
+        use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
+        let started = Instant::now();
+        loop {
+            let result = validate();
+            // A legacy delete-pending file can reject opens or ACL updates with
+            // ACCESS_DENIED until its last handle closes. Drop the failed
+            // attempt's handle, then revalidate the current path from scratch.
+            // Never turn an access error into success or retry a link/owner
+            // refusal. A permanent denial retains its error after this bound.
+            if result
+                .as_ref()
+                .err()
+                .is_some_and(|error| error.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32))
+                && started.elapsed() < Duration::from_millis(250)
+            {
+                std::thread::sleep(Duration::from_millis(5));
+                continue;
+            }
+            return result;
+        }
     }
 }
 
@@ -367,4 +402,121 @@ pub fn verified_copy(source: &Path, target: &Path, maximum_bytes: u64) -> io::Re
     }
     drop(directory);
     Ok(copied)
+}
+
+#[cfg(all(test, windows))]
+mod sidecar_tests {
+    use super::*;
+    use std::{
+        os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+        time::{Duration, Instant},
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_DISPOSITION_INFO, FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FileDispositionInfo, SetFileInformationByHandle,
+    };
+
+    fn pending_sidecar(path: &Path) -> File {
+        std::fs::write(path, b"SYNTHETIC temporary sidecar").unwrap();
+        let pending = OpenOptions::new()
+            .read(true)
+            .access_mode(FILE_GENERIC_READ | DELETE)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .open(path)
+            .unwrap();
+        let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+        // Explicit legacy disposition, rather than optional POSIX unlink,
+        // retains the pending name until the last handle is closed.
+        assert_ne!(
+            unsafe {
+                SetFileInformationByHandle(
+                    pending.as_raw_handle(),
+                    FileDispositionInfo,
+                    (&disposition as *const FILE_DISPOSITION_INFO).cast(),
+                    std::mem::size_of_val(&disposition) as u32,
+                )
+            },
+            0
+        );
+        pending
+    }
+
+    #[test]
+    fn delete_pending_open_is_retried_until_the_real_file_disappears() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("SYNTHETIC-workspace.sqlite3-shm");
+        let mut pending = Some(pending_sidecar(&path));
+        let mut attempts = 0;
+        let result = retry_private_validation(|| {
+            let result = validate_private_file_once(&path);
+            if attempts == 0 {
+                assert_eq!(result.as_ref().err().unwrap().raw_os_error(), Some(5));
+                // Release only after observing the real first failed open. This
+                // makes the failure/recovery ordering independent of scheduling.
+                drop(pending.take());
+            }
+            attempts += 1;
+            result
+        });
+        result.expect("A disappearing sidecar must not abort validation");
+        assert!(attempts >= 2);
+        assert!(!path.try_exists().unwrap());
+    }
+
+    #[test]
+    fn a_hard_link_recreated_during_retry_is_still_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("SYNTHETIC-workspace.sqlite3-wal");
+        let unrelated = temp.path().join("SYNTHETIC unrelated.bin");
+        let bytes = b"SYNTHETIC unrelated file must not change";
+        std::fs::write(&unrelated, bytes).unwrap();
+        let mut pending = Some(pending_sidecar(&path));
+        let mut attempts = 0;
+        let result = retry_private_validation(|| {
+            let result = validate_private_file_once(&path);
+            if attempts == 0 {
+                assert_eq!(result.as_ref().err().unwrap().raw_os_error(), Some(5));
+                drop(pending.take());
+                std::fs::hard_link(&unrelated, &path).unwrap();
+            }
+            attempts += 1;
+            result
+        });
+        let error = result.unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(
+            error.raw_os_error(),
+            None,
+            "A link refusal must not be retried as a transient OS denial"
+        );
+        assert_eq!(attempts, 2);
+        assert!(error.to_string().contains("unambiguous local identity"));
+        assert_eq!(std::fs::read(&unrelated).unwrap(), bytes);
+    }
+
+    #[test]
+    fn permanent_access_denial_remains_an_error_after_the_bounded_retry() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("SYNTHETIC-readonly.sqlite3-shm");
+        let bytes = b"SYNTHETIC must stay unchanged";
+        std::fs::write(&path, bytes).unwrap();
+        let original = path.metadata().unwrap().permissions();
+        let mut readonly = original.clone();
+        readonly.set_readonly(true);
+        std::fs::set_permissions(&path, readonly).unwrap();
+        let started = Instant::now();
+        let result = validate_private_file(&path);
+        let elapsed = started.elapsed();
+        let after = std::fs::read(&path).unwrap();
+        let stayed_readonly = path.metadata().unwrap().permissions().readonly();
+        std::fs::set_permissions(&path, original).unwrap();
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(5));
+        assert!(elapsed >= Duration::from_millis(250));
+        assert!(elapsed < Duration::from_secs(3));
+        assert_eq!(after, bytes);
+        assert!(
+            stayed_readonly,
+            "Validation must not clear the refused file's attributes"
+        );
+    }
 }

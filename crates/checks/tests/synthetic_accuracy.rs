@@ -1,0 +1,470 @@
+//! Independent synthetic oracles for the existing finite twenty-check contract.
+use complyph_checks::{Applicability, Context, Finding, Outcome, review};
+use complyph_extract::{Format, Location, Report, Status, TextUnit};
+use serde::Deserialize;
+use std::{collections::BTreeSet, fs, path::Path};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Corpus {
+    profile: String,
+    synthetic_only: bool,
+    basis: String,
+    rules: Vec<RuleCase>,
+    documents: Vec<DocumentCase>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleCase {
+    id: String,
+    meets: String,
+    meets_hundredths: u32,
+    issue: String,
+    issue_hundredths: u32,
+    paraphrase: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DocumentCase {
+    name: String,
+    kind: String,
+    band: String,
+    status: Status,
+    expected: Outcome,
+    warning: Option<String>,
+}
+fn corpus() -> Corpus {
+    let corpus: Corpus =
+        serde_json::from_str(include_str!("fixtures/accuracy/corpus.json")).unwrap();
+    assert_eq!(corpus.profile, "synthetic-accuracy-v1");
+    assert!(corpus.synthetic_only && !corpus.basis.is_empty());
+    let ids: BTreeSet<_> = corpus.rules.iter().map(|case| case.id.as_str()).collect();
+    assert_eq!(ids.len(), corpus.rules.len());
+    let compiled = review(
+        &input(&["Fictional note."]),
+        "synthetic",
+        Context::default(),
+    );
+    assert_eq!(
+        ids,
+        compiled
+            .findings
+            .iter()
+            .map(|finding| finding.rule_id.as_str())
+            .collect()
+    );
+    corpus
+}
+fn context(low_band: bool) -> Context {
+    // Reuse the complete fixture context, including every required legacy field.
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../examples/expected-initial.json")).unwrap();
+    let mut context: Context = serde_json::from_value(
+        fixture["cases"]["Synthetic seven-domain baseline.docx"]["context"].clone(),
+    )
+    .unwrap();
+    if low_band {
+        context
+            .additional_checks
+            .get_mut("PH-HDMF-EE-HIGH-01")
+            .unwrap()
+            .coverage = Applicability::OutsideScope;
+        context
+            .additional_checks
+            .get_mut("PH-HDMF-EE-LOW-01")
+            .unwrap()
+            .coverage = Applicability::Covered;
+        context.additional_checks.get_mut("PH-HDMF-EE-LOW-01").unwrap().basis = "Fictional lower-band member earning PHP 1500; current period, fund salary and exceptions separately confirmed. Synthetic facts only.".into();
+    }
+    context
+}
+fn input(paragraphs: &[&str]) -> Report {
+    Report {
+        reading: None,
+        engine: complyph_extract::ENGINE.into(),
+        ocr: None,
+        format: Format::Docx,
+        status: Status::Ready,
+        summary: "SYNTHETIC ACCURACY FIXTURE ONLY".into(),
+        warnings: vec![],
+        units: paragraphs
+            .iter()
+            .enumerate()
+            .map(|(index, text)| TextUnit {
+                location: Location::WordParagraph {
+                    part: "word/document.xml".into(),
+                    paragraph: index + 1,
+                    table_cell: None,
+                },
+                text: (*text).into(),
+            })
+            .collect(),
+    }
+}
+fn finding(report: &Report, rule: &RuleCase) -> Finding {
+    review(
+        report,
+        "synthetic-only",
+        context(rule.id == "PH-HDMF-EE-LOW-01"),
+    )
+    .findings
+    .into_iter()
+    .find(|finding| finding.rule_id == rule.id)
+    .unwrap()
+}
+fn check(report: &Report, rule: &RuleCase, expected: Outcome, scenario: &str) -> Finding {
+    let result = finding(report, rule);
+    assert_eq!(
+        result.outcome, expected,
+        "{} / {scenario}: {}",
+        rule.id, result.explanation
+    );
+    result
+}
+fn wrapped(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .chunks(4)
+        .map(|words| words.join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn supported_values_keep_exact_numbers_across_case_and_soft_line_wrapping() {
+    for rule in corpus().rules {
+        for (text, expected, number) in [
+            (
+                &rule.meets,
+                Outcome::StatedTermMeetsMinimum,
+                rule.meets_hundredths,
+            ),
+            (&rule.issue, Outcome::PotentialIssue, rule.issue_hundredths),
+        ] {
+            for (label, text) in [
+                ("plain", text.clone()),
+                ("uppercase", text.to_uppercase()),
+                ("soft wrap", wrapped(text)),
+            ] {
+                let result = check(&input(&[&text]), &rule, expected, label);
+                assert!(
+                    result
+                        .evidence
+                        .iter()
+                        .any(|evidence| evidence.hundredths == Some(number)),
+                    "{} / {label}: expected exact {number}",
+                    rule.id
+                );
+                assert!(result.evidence.iter().all(|evidence| matches!(
+                    &evidence.location,
+                    Location::WordParagraph { paragraph: 1, .. }
+                )));
+            }
+        }
+    }
+}
+
+#[test]
+fn unsupported_paraphrases_and_quoted_examples_never_become_numeric_verdicts() {
+    for rule in corpus().rules {
+        for text in [
+            rule.paraphrase.clone(),
+            format!("For illustration only: {}", rule.meets),
+            format!("\"{}\"", rule.issue),
+        ] {
+            let result = check(
+                &input(&[&text]),
+                &rule,
+                Outcome::NeedsReview,
+                "unsupported or quoted wording",
+            );
+            assert!(
+                !result.evidence.is_empty(),
+                "{}: relevant unsupported wording was lost",
+                rule.id
+            );
+        }
+    }
+}
+
+#[test]
+fn attached_or_following_conditions_keep_the_term_unresolved_and_preserve_the_condition() {
+    for rule in corpus().rules {
+        for condition in [
+            "Unless the separately reviewed exception applies to this stated term.",
+            "Subject to separate approval.",
+            "But except for the separately reviewed case.",
+        ] {
+            for paragraphs in [
+                vec![format!("{}; {condition}", rule.meets.trim_end_matches('.'))],
+                vec![format!("{} {condition}", rule.meets)],
+                vec![rule.meets.clone(), condition.into()],
+            ] {
+                let references: Vec<_> = paragraphs.iter().map(String::as_str).collect();
+                let result = check(
+                    &input(&references),
+                    &rule,
+                    Outcome::NeedsReview,
+                    "explicit condition",
+                );
+                assert!(
+                    result
+                        .evidence
+                        .iter()
+                        .any(|evidence| evidence.text.contains(condition.trim_end_matches('.'))),
+                    "{}: condition missing from evidence",
+                    rule.id
+                );
+                if paragraphs.len() == 2 {
+                    assert!(
+                        result.evidence.iter().any(|evidence| matches!(
+                            evidence.location,
+                            Location::WordParagraph { paragraph: 2, .. }
+                        )),
+                        "{}: condition lost its location",
+                        rule.id
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn conflicting_values_cannot_be_cherry_picked_and_repeated_equal_values_are_not_conflicts() {
+    for rule in corpus().rules {
+        for paragraphs in [
+            [rule.meets.as_str(), rule.issue.as_str()],
+            [rule.issue.as_str(), rule.meets.as_str()],
+        ] {
+            let result = check(
+                &input(&paragraphs),
+                &rule,
+                Outcome::NeedsReview,
+                "conflicting values",
+            );
+            for number in [rule.meets_hundredths, rule.issue_hundredths] {
+                assert!(
+                    result
+                        .evidence
+                        .iter()
+                        .any(|evidence| evidence.hundredths == Some(number)),
+                    "{}: conflict evidence lost",
+                    rule.id
+                );
+            }
+        }
+        check(
+            &input(&[&rule.meets, &rule.meets]),
+            &rule,
+            Outcome::StatedTermMeetsMinimum,
+            "consistent repetition",
+        );
+        let repeated = vec![rule.meets.as_str(); 33];
+        let result = check(
+            &input(&repeated),
+            &rule,
+            Outcome::NeedsReview,
+            "evidence overflow",
+        );
+        assert_eq!(result.evidence.len(), 32);
+    }
+}
+
+#[test]
+fn missing_evidence_and_incomplete_or_untrusted_readings_cannot_establish_a_numeric_result() {
+    for rule in corpus().rules {
+        check(
+            &input(&["Fictional administrative note only."]),
+            &rule,
+            Outcome::NeedsEvidence,
+            "missing evidence",
+        );
+        for status in [
+            Status::NeedsOcr,
+            Status::PasswordProtected,
+            Status::Unreadable,
+            Status::LimitExceeded,
+        ] {
+            let mut report = input(&[&rule.meets]);
+            report.status = status;
+            check(
+                &report,
+                &rule,
+                Outcome::NeedsReview,
+                "non-ready reading with partial text",
+            );
+        }
+        let mut report = input(&[&rule.meets]);
+        report
+            .warnings
+            .push("SYNTHETIC omitted content must be inspected.".into());
+        check(
+            &report,
+            &rule,
+            Outcome::NeedsReview,
+            "omitted content warning",
+        );
+        report.warnings.clear();
+        report.engine = "SYNTHETIC-untrusted-reader".into();
+        check(
+            &report,
+            &rule,
+            Outcome::NeedsReview,
+            "untrusted reader provenance",
+        );
+    }
+}
+
+#[test]
+fn complete_legacy_lines_and_wrapped_conditions_keep_their_boundaries() {
+    for rule in corpus().rules.into_iter().filter(|rule| {
+        matches!(
+            rule.id.as_str(),
+            "PH-LAB-083-01" | "PH-LAB-087-01" | "PH-LAB-086-01" | "PH-LAB-085-01" | "PH-LAB-091-01"
+        )
+    }) {
+        let term = rule.meets.trim_end_matches('.');
+        check(
+            &input(&[&format!("Fictional heading\n{term}\n{term}")]),
+            &rule,
+            Outcome::StatedTermMeetsMinimum,
+            "complete line statements without punctuation",
+        );
+        for text in [
+            format!("{}; Subject to separate approval.", wrapped(term)),
+            format!("{term}\nUnless the separately reviewed exception applies."),
+        ] {
+            let result = check(
+                &input(&[&text]),
+                &rule,
+                Outcome::NeedsReview,
+                "wrapped explicit condition",
+            );
+            assert!(
+                result
+                    .evidence
+                    .iter()
+                    .any(|evidence| evidence.text.contains("Subject to")
+                        || evidence.text.contains("Unless")),
+                "{}: wrapped condition missing from evidence",
+                rule.id
+            );
+        }
+    }
+}
+
+#[test]
+fn other_supported_terms_do_not_invalidate_the_correct_daily_hours_statement() {
+    let corpus = corpus();
+    for low_band in [false, true] {
+        let context = context(low_band);
+        let paragraphs: Vec<_> = corpus
+            .rules
+            .iter()
+            .filter(|rule| context.applicability(&rule.id) != Applicability::OutsideScope)
+            .map(|rule| rule.meets.as_str())
+            .collect();
+        let result = review(&input(&paragraphs), "synthetic-only", context.clone());
+        for rule in &corpus.rules {
+            let finding = result
+                .findings
+                .iter()
+                .find(|finding| finding.rule_id == rule.id)
+                .unwrap();
+            let expected = if context.applicability(&rule.id) == Applicability::OutsideScope {
+                Outcome::OutsideScope
+            } else {
+                Outcome::StatedTermMeetsMinimum
+            };
+            assert_eq!(
+                finding.outcome, expected,
+                "{}: another supported rule polluted this finding",
+                rule.id
+            );
+        }
+    }
+}
+
+#[test]
+fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
+    let corpus = corpus();
+    assert_eq!(corpus.documents.len(), 13);
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accuracy");
+    for case in &corpus.documents {
+        assert!(
+            case.name.starts_with("Synthetic accuracy ")
+                && Path::new(&case.name).file_name().unwrap() == case.name.as_str()
+        );
+        let format = if case.name.ends_with(".pdf") {
+            Format::Pdf
+        } else {
+            Format::Docx
+        };
+        let bytes = fs::read(directory.join(&case.name)).unwrap();
+        let report = complyph_extract::extract(format, &bytes);
+        assert_eq!(
+            report.status, case.status,
+            "{}: {}",
+            case.name, report.summary
+        );
+        if let Some(warning) = &case.warning {
+            assert!(
+                report.warnings.iter().any(|text| text.contains(warning)),
+                "{}: warning missing",
+                case.name
+            );
+        }
+        if case.kind == "malformed" {
+            assert!(
+                report.units.is_empty(),
+                "A malformed document leaked a partial reading"
+            );
+        }
+        let context = context(case.band == "low");
+        let result = review(&report, "synthetic-only", context.clone());
+        for rule in &corpus.rules {
+            let expected = if context.applicability(&rule.id) == Applicability::OutsideScope {
+                Outcome::OutsideScope
+            } else {
+                case.expected
+            };
+            let result = result
+                .findings
+                .iter()
+                .find(|finding| finding.rule_id == rule.id)
+                .unwrap();
+            assert_eq!(
+                result.outcome, expected,
+                "{} / {}: {}",
+                case.name, rule.id, result.explanation
+            );
+            if expected == Outcome::StatedTermMeetsMinimum {
+                assert!(
+                    result
+                        .evidence
+                        .iter()
+                        .any(|evidence| evidence.hundredths == Some(rule.meets_hundredths)),
+                    "{} / {}: expected exact evidence",
+                    case.name,
+                    rule.id
+                );
+            }
+            assert!(
+                result
+                    .evidence
+                    .iter()
+                    .all(|evidence| match (&format, &evidence.location) {
+                        (Format::Pdf, Location::PdfPage { page }) => *page >= 1,
+                        (
+                            Format::Docx,
+                            Location::WordParagraph {
+                                part, paragraph, ..
+                            },
+                        ) => part == "word/document.xml" && *paragraph >= 1,
+                        _ => false,
+                    })
+            );
+        }
+    }
+}

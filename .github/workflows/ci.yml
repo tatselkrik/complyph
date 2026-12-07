@@ -129,6 +129,16 @@ jobs:
               sudo chmod go-w "$file"
             fi
           done
+      - name: Verify synthetic accuracy fixtures and outcomes
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_accuracy_fixtures.py
+          cargo test -p complyph-checks --test synthetic_accuracy --locked
+      - name: Verify concurrent files and saved histories
+        timeout-minutes: 10
+        run: |
+          cargo test -p complyph-paths --lib --locked
+          cargo test -p complyph-core --lib snapshot_tests --locked
+          cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
       - name: Test Linux confinement and public-library workflows
         run: cargo test -p complyph-ai -p complyph-ai-network -p complyph-paths -p complyph-extract -p complyph-ocr -p complyph-library -p complyph-checks -p complyph-core -p complyph-reports -p complyph-updater --locked
       - name: Check Linux Rust warnings
@@ -161,9 +171,37 @@ jobs:
           }
           python -m unittest discover -s scripts/tests -p test_file_access_helpers.py
           if ($LASTEXITCODE -ne 0) { throw 'Installed file-access fixture host failed.' }
+      - name: Verify synthetic accuracy fixtures and outcomes
+        if: ${{ !inputs.reader_only }}
+        shell: pwsh
+        run: |
+          python -m unittest discover -s scripts/tests -p test_accuracy_fixtures.py
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic accuracy fixture verification failed.' }
+          cargo test -p complyph-checks --test synthetic_accuracy --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic accuracy outcomes failed.' }
       - name: Verify storage identities and ACL preservation
         if: ${{ !inputs.reader_only }}
         run: cargo test -p complyph-paths -p complyph-core --test storage_boundaries --locked
+      - name: Verify concurrent files and saved histories
+        if: ${{ !inputs.reader_only }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          cargo test -p complyph-paths --lib --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Private-file validation regressions failed.' }
+          cargo test -p complyph-core --lib snapshot_tests --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Concurrent snapshot validation failed.' }
+          cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Concurrent file and history stress failed.' }
+      - name: Verify Windows reader fault recovery
+        # Test-only actors need no OCR runtime; catch broker/job failures early.
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          rustfmt --edition 2024 --check crates/reader/tests/support/protocol_fault_worker.rs
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic fault actor formatting failed.' }
+          cargo test -p complyph-reader --lib --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Windows reader fault recovery failed.' }
       - name: Verify network-helper isolation
         if: ${{ !inputs.reader_only }}
         run: cargo test -p complyph-updater -p complyph-ai-network --test isolation --locked

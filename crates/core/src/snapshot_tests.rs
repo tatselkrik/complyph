@@ -1,4 +1,5 @@
 use super::*;
+use std::{io::Write, sync::mpsc, thread};
 
 #[test]
 fn same_metadata_replacement_cannot_be_accepted_as_the_opened_document() {
@@ -30,5 +31,97 @@ fn same_metadata_replacement_cannot_be_accepted_as_the_opened_document() {
     assert!(
         result.is_err(),
         "A replacement with matching metadata was accepted"
+    );
+}
+
+#[test]
+fn synchronized_writer_changes_are_refused_and_a_stable_retry_recovers() {
+    let temp = tempfile::tempdir().unwrap();
+    let wait = Duration::from_secs(10);
+    for round in 0..16 {
+        for change in ["append", "truncate", "overwrite", "replace", "remove"] {
+            let path = temp.path().join(format!("SYNTHETIC-{round}-{change}.docx"));
+            let original = b"SYNTHETIC-A";
+            let updated = b"SYNTHETIC-B";
+            fs::write(&path, original).unwrap();
+            let modified = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+            let set_time = |path: &Path, modified| {
+                fs::OpenOptions::new()
+                    .write(true)
+                    .open(path)
+                    .unwrap()
+                    .set_times(fs::FileTimes::new().set_modified(modified))
+                    .unwrap();
+            };
+            set_time(&path, modified);
+            let (release, start) = mpsc::channel();
+            let (finished, done) = mpsc::channel();
+            thread::scope(|scope| {
+                let path = &path;
+                let worker = scope.spawn(move || {
+                    start
+                        .recv_timeout(wait)
+                        .expect("Snapshot did not reach validation boundary");
+                    match change {
+                        "append" => fs::OpenOptions::new()
+                            .append(true)
+                            .open(path)
+                            .unwrap()
+                            .write_all(b" EXTRA")
+                            .unwrap(),
+                        "truncate" => fs::OpenOptions::new()
+                            .write(true)
+                            .open(path)
+                            .unwrap()
+                            .set_len(3)
+                            .unwrap(),
+                        "overwrite" => {
+                            fs::write(path, updated).unwrap();
+                            set_time(path, modified + Duration::from_secs(2));
+                        }
+                        "replace" => {
+                            let replacement = path.with_extension("replacement");
+                            fs::write(&replacement, updated).unwrap();
+                            set_time(&replacement, modified);
+                            fs::rename(path, path.with_extension("retained")).unwrap();
+                            fs::rename(replacement, path).unwrap();
+                        }
+                        "remove" => fs::remove_file(path).unwrap(),
+                        _ => unreachable!(),
+                    }
+                    finished.send(()).unwrap();
+                });
+                // Coordinate a real competing thread during the snapshot's
+                // final validation window, after bytes and before metadata/ID.
+                let result = snapshot_after_read(path, || {
+                    release.send(()).unwrap();
+                    done.recv_timeout(wait)
+                        .expect("Synthetic writer did not finish");
+                });
+                worker.join().unwrap();
+                match result {
+                    Err(WorkspaceError::InvalidDocument(_)) if change != "remove" => {}
+                    Err(WorkspaceError::Io(error)) if change == "remove" => {
+                        assert_eq!(error.kind(), std::io::ErrorKind::NotFound)
+                    }
+                    result => panic!(
+                        "Round {round}/{change}: unexpected snapshot outcome {}",
+                        if result.is_ok() {
+                            "accepted changed input"
+                        } else {
+                            "unrelated error"
+                        }
+                    ),
+                }
+            });
+            fs::write(&path, updated).unwrap();
+            let recovered = document_snapshot(&path).unwrap();
+            assert_eq!(recovered.bytes, updated);
+            assert_eq!(recovered.sha256, format!("{:x}", Sha256::digest(updated)));
+            assert_eq!(fs::read(&path).unwrap(), updated);
+        }
+    }
+    eprintln!(
+        "Concurrent snapshot validation passed: 16 rounds, five changes, 80 refusals and stable retries"
     );
 }

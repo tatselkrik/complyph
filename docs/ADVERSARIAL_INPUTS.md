@@ -51,8 +51,11 @@ after receiving a synthetic document frame. The broker must refuse incomplete
 results and terminate/reap the child; subsequent healthy requests must work.
 These Python fault fixtures deliberately simulate readiness and run outside
 confinement. They test broker lifecycle/error handling and are not isolation
-proofs. Windows runs the actual hostile-file/recovery corpus under LPAC;
-equivalent forced-crash protocol fixtures on Windows remain future coverage.
+proofs. Windows runs the actual hostile-file/recovery corpus under LPAC. The
+separate [Windows reader recovery profile](WINDOWS_READER_RECOVERY.md), currently
+local development, adds 24 simulated-readiness failure/cleanup scenarios with
+real Windows job control, fresh-worker recovery and saved-history comparisons.
+It also is not confinement proof.
 
 ## Installed Windows acceptance
 

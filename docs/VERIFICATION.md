@@ -1,5 +1,53 @@
 # Verification — ComplyPH 0.17.5
 
+## Local development: dependency reassessment (8 December)
+
+The [dependency reassessment](DEPENDENCY_MAINTENANCE.md) updates the compatible
+AccessKit adapter/consumer series and pins serde_json 1.0.157. A fresh scan of
+502 public registry packages changes from two vulnerability matches to zero;
+four transitive maintenance notices remain, with no direct maintenance warning.
+Local regression, desktop unit/AI safeguard, build and workspace warning checks
+pass. The broader desktop integration hit the known native station error 183
+and is not claimed as passing. Full exact-candidate CI, installed/native checks,
+Linux execution and interactive assistive technology remain pending. The latest
+PDF extractor still requires lopdf 0.42, and the AccessKit Unix stack still uses
+zbus 5; the separate upstream migrations are not represented as completed.
+
+## Local development: concurrent file stress
+
+The [concurrent file profile](CONCURRENT_FILES.md) adds 80 synchronized
+snapshot-change/refusal/retry cases, sixteen four-way copy rounds, sixteen
+four-way Windows lease rounds and twelve four-way WAL/reviewer rounds with
+concurrent sidecar validation and passive checkpoints. Local runs preserve
+original bytes, retained evidence and committed reviewer history across reopen.
+Three Windows deletion controls reproduce a deletion-pending failure and verify
+its bounded retry without accepting permanent denial or a replacement hard link.
+Relevant storage, ACL, migration, credential and public-library regressions pass
+locally. Early Windows/Linux gates are configured; remote CI, Linux execution and
+installed acceptance remain pending for these unpublished changes.
+
+## Local development: Windows reader recovery
+
+The [Windows reader recovery profile](WINDOWS_READER_RECOVERY.md) adds 24
+synthetic failure/cleanup scenarios in three test groups. Local Windows runs
+passed, including rejected readiness, forced termination, malformed replies,
+blocked input, deadlines/cancellation, fresh requests and unchanged retained
+reviewer/reading history after reopening. The fixtures use production broker and
+job control but simulate readiness outside AppContainer; they are not isolation
+proofs. A fast Windows CI gate is configured before native build/install checks.
+Remote CI, native integration and installed acceptance have not been run for
+these local changes; prior release evidence remains separate.
+
+## Local development: expanded synthetic accuracy
+
+The [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) adds a hand-authored
+twenty-rule corpus and thirteen test-only Word/PDF fixtures. New cases reproduced
+condition detachment, missed soft-wrapped terms and daily-hours interference from
+weekly-rest wording. Targeted checking, extraction, saved-history, library and
+report regressions verify the corresponding corrections. Fast fixture/oracle
+gates are configured in both Windows and Linux CI. This development work has not
+been published as a new release; the 0.17.5 release evidence below remains distinct.
+
 ## File access and Windows loading (0.17.5)
 
 The [finite profile](FILE_ACCESS.md) adds ancestor, hard-link, same-metadata
@@ -26,7 +74,8 @@ eligible; older Word cache profiles require a fresh confined read and keep their
 historical provenance. The installed Windows test independently builds a duplicate
 ZIP, injects a labelled synthetic legacy cache, and requires rejection, recovery,
 unchanged review/note/retained reading rows and an unchanged default workspace.
-Forced-crash protocol fixtures are Linux-only and are not confinement proofs.
+The 0.17.4 forced-crash protocol fixtures are Linux-only and are not confinement
+proofs; the local-development Windows profile above is additional coverage.
 
 ## Windows reader lifecycle and advisory fingerprints (0.17.3)
 

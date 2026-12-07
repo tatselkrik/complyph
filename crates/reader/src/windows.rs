@@ -1,5 +1,7 @@
 //! Ephemeral capability-free LPAC, explicit inherited pipes and a kill-on-close job.
 mod desktop;
+#[cfg(test)]
+mod fault_tests;
 mod network;
 use crate::{
     process::{Control, Process},
@@ -433,8 +435,10 @@ pub fn spawn(source: &Path, startup: &Startup, runtime: &Path) -> Result<Process
         input: Some(Box::new(write_in)),
         output: Some(Box::new(read_out)),
         control: Box::new(WindowsControl {
-            process: child.process,
-            job: child.job,
+            worker: WorkerControl {
+                process: child.process,
+                job: child.job,
+            },
             _profile: profile,
             _files: files,
         }),
@@ -712,12 +716,29 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
     Ok(code)
 }
 struct WindowsControl {
-    process: OwnedHandle,
-    job: OwnedHandle,
+    worker: WorkerControl,
     _profile: Profile,
     _files: Vec<complyph_paths::FileGuard>,
 }
 impl Control for WindowsControl {
+    fn status(&mut self) -> Result<Option<bool>, String> {
+        self.worker.status()
+    }
+    fn stop(&mut self) {
+        self.worker.stop();
+    }
+}
+impl Drop for WindowsControl {
+    fn drop(&mut self) {
+        // Terminate before releasing the profile and pinned runtime files.
+        self.stop();
+    }
+}
+struct WorkerControl {
+    process: OwnedHandle,
+    job: OwnedHandle,
+}
+impl Control for WorkerControl {
     fn status(&mut self) -> Result<Option<bool>, String> {
         let wait = unsafe { WaitForSingleObject(self.process.as_raw_handle(), 0) };
         if wait == WAIT_TIMEOUT {
@@ -746,11 +767,6 @@ impl Control for WindowsControl {
         unsafe {
             WaitForSingleObject(self.process.as_raw_handle(), 5000);
         }
-    }
-}
-impl Drop for WindowsControl {
-    fn drop(&mut self) {
-        self.stop();
     }
 }
 fn pipe() -> Result<(fs::File, fs::File), String> {

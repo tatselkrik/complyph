@@ -170,7 +170,19 @@ fn run_for(
     let _profile_lease = windows::ProfileLease::acquire(cancel, timeout)?;
     let session = Session::new(format, settings, probe)?;
     let ocr = session.startup.settings.is_some();
-    let mut child = spawn(executable, &session.startup, &session.runtime)?;
+    let child = spawn(executable, &session.startup, &session.runtime)?;
+    exchange(child, bytes, cancel, timeout, ocr)
+}
+
+// Shared broker transport after the platform-specific secure spawn. Production
+// callers retain the session and profile lease until this exchange has finished.
+fn exchange(
+    mut child: process::Process,
+    bytes: Vec<u8>,
+    cancel: &AtomicBool,
+    timeout: Duration,
+    ocr: bool,
+) -> Result<Reply, String> {
     let mut input = child
         .input
         .take()
