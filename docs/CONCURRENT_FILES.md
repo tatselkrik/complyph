@@ -21,6 +21,15 @@ counts; SQLite `integrity_check` must return `ok`. Conflicting notes must never
 overwrite the winner. There are 12 accepted additional notes and 36 conflicts;
 this is intentional reviewer history, not unchanged event counts.
 
+The presence observer has an explicit unknown state for a Windows access-denied
+metadata probe during deletion. It still performs full private-file validation;
+unknown observations increment neither the present nor the absent counter.
+Stable phases must supply real observations. Deterministic regressions require
+validation for unknown probes, reject persistent validation denial and preserve
+unexpected probe errors. This corrects an intermittent observer panic caught by
+the 8 December main CI run without reducing the contention workload or weakening
+production validation.
+
 ## Demonstrated Windows deletion failure
 
 The initial repeated WAL run caught `Access is denied` while validating a closing

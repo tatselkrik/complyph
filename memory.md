@@ -26,3 +26,4 @@ This file holds reusable project decisions and verified lessons. Current instruc
 ## 2026-12-08
 
 - The Rust OSV gate is version-based even when a matched advisory's relevant feature is disabled. The 8 December scan caught serde_json advisories after the prior release; updating to fixed 1.0.157 cleared them while preserving the gate. Feature analysis is evidence, not an exemption from that gate. Compatible AccessKit adapter updates can be adopted without upgrading eframe/the dialog, but do not themselves remove the zbus 5 maintenance notices; keep upstream migration constraints in `docs/DEPENDENCY_MAINTENANCE.md`.
+- Sidecar stress-test telemetry can itself see Windows deletion-pending access denial. Treat that existence observation as unknown, not absence, and still execute full private-file validation. Deterministic observer controls must preserve unexpected probe errors and all real validation failures; counters require actual present/absent observations.

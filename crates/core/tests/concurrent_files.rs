@@ -4,7 +4,7 @@ use complyph_core::{
 };
 use complyph_extract::{Format, Status};
 use std::{
-    fs,
+    fs, io,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -37,6 +37,98 @@ impl Drop for StopOnDrop {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
     }
+}
+
+fn validated_presence(
+    observation: io::Result<bool>,
+    validate: impl FnOnce() -> io::Result<()>,
+) -> io::Result<Option<bool>> {
+    // Metadata observation is only telemetry. Validate the actual current path
+    // even if that earlier probe raced a Windows delete-pending transition.
+    validate()?;
+    match observation {
+        Ok(exists) => Ok(Some(exists)),
+        #[cfg(windows)]
+        Err(error) if error.raw_os_error() == Some(5) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+#[test]
+fn presence_samples_require_validation_and_preserve_unexpected_errors() {
+    use std::cell::Cell;
+    let calls = Cell::new(0);
+    for exists in [true, false] {
+        assert_eq!(
+            validated_presence(Ok(exists), || {
+                calls.set(calls.get() + 1);
+                Ok(())
+            })
+            .unwrap(),
+            Some(exists)
+        );
+        let error = validated_presence(Ok(exists), || {
+            Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "SYNTHETIC validation refusal",
+            ))
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+    }
+    assert_eq!(calls.get(), 2);
+    let observation = Err(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "SYNTHETIC unexpected probe refusal",
+    ));
+    assert_eq!(
+        validated_presence(observation, || Ok(()))
+            .unwrap_err()
+            .to_string(),
+        "SYNTHETIC unexpected probe refusal"
+    );
+    #[cfg(not(windows))]
+    assert_eq!(
+        validated_presence(Err(io::Error::from_raw_os_error(5)), || Ok(()))
+            .unwrap_err()
+            .raw_os_error(),
+        Some(5)
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn delete_pending_probe_is_unknown_and_cannot_bypass_validation() {
+    use std::cell::Cell;
+    let called = Cell::new(false);
+    let sample = validated_presence(Err(io::Error::from_raw_os_error(5)), || {
+        called.set(true);
+        Ok(())
+    });
+    assert!(
+        called.get(),
+        "An unknown metadata probe must still execute real validation"
+    );
+    assert_eq!(
+        sample.unwrap(),
+        None,
+        "A deletion transition is not evidence of absence"
+    );
+    let error = validated_presence(Err(io::Error::from_raw_os_error(5)), || {
+        Err(io::Error::from_raw_os_error(5))
+    })
+    .unwrap_err();
+    assert_eq!(
+        error.raw_os_error(),
+        Some(5),
+        "A persistent validation denial must still fail the test"
+    );
+    let error = validated_presence(Err(io::Error::from_raw_os_error(32)), || Ok(())).unwrap_err();
+    assert_eq!(
+        error.raw_os_error(),
+        Some(32),
+        "Unrelated probe errors must not be hidden"
+    );
 }
 
 #[test]
@@ -108,14 +200,14 @@ fn wal_churn_and_competing_reviewers_preserve_committed_history() {
                     );
                     for suffix in ["-wal", "-shm", "-journal"] {
                         let path = sidecar(database, suffix);
-                        let exists = path.try_exists().unwrap();
-                        complyph_paths::validate_private_file(&path).unwrap_or_else(|error| {
-                            panic!("Normal sidecar churn {suffix}: {error}")
-                        });
+                        let observation = validated_presence(path.try_exists(), || {
+                            complyph_paths::validate_private_file(&path)
+                        })
+                        .unwrap_or_else(|error| panic!("Normal sidecar churn {suffix}: {error}"));
                         if suffix != "-journal" {
-                            if exists {
+                            if observation == Some(true) {
                                 observed_present.fetch_add(1, Ordering::Release);
-                            } else {
+                            } else if observation == Some(false) {
                                 observed_absent.fetch_add(1, Ordering::Release);
                             }
                         }
