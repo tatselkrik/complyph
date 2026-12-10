@@ -28,6 +28,7 @@ workspaces. It does not run in the desktop or add app network requests.
 | Tesseract: nine advisories for 5.5.4 | Upgrade to upstream 5.5.5. Legacy OCR, curl/archive, graphics and OpenMP are disabled. |
 | Leptonica CVE-2026-137063 | Apply upstream `c493a776…`: check stream size before creating/copying the byte array. |
 | OpenJPEG CVE-2026-6192 and OSV-2025-219 | Apply upstream `839936aa…` and `91d08b11…` to the separate codec. The pinned PDFium copy already contains equivalent patches 0050 and 0047. |
+| OpenJPEG/OpenJPIP CVE-2026-147812 | The optional OpenJPIP server is excluded by the pinned OCR features and PDFium codec target; this is a build-specific assessment, not an upstream patch claim. |
 | HarfBuzz CVE-2026-113679 / CVE-2026-113680 | Experimental WebAssembly shaper requires `HAVE_WASM`, which the pinned PDFium build does not enable. |
 | HarfBuzz GHSA-r62p-jr5f-3mjm | Reported path is layout-table font subsetting/instancing. PDFium defines `HB_NO_SUBSET_LAYOUT`; ComplyPH exposes rendering, with no font-subsetting or generated-font output. |
 | simdutf GHSA-2hcf-vh97-g9vq | Affects LoongArch64 LASX, outside the x64 release architecture. |
@@ -60,6 +61,24 @@ the current range and [upstream fix](https://github.com/DanBloomberg/leptonica/c
 Only that review's full advisory fingerprint/reason was refreshed. The inventory,
 native source/build bindings, other reviews, expiry and fail-closed fingerprint
 policy remain unchanged; a fresh full CI scan is still required.
+
+On **10 December 2026**, a fresh candidate scan stopped on seven changed
+advisory fingerprints and two new matches for **CVE-2026-147812**. The existing
+Leptonica/OpenJPEG fixed events still match their pinned backports; HarfBuzz's
+WASM guard and the excluded gzip-writer assessment remain applicable.
+The Grype zlib fingerprint gained a Siemens reference. Each affected review was
+revalidated against the complete current advisory payload and bound source.
+
+The new notice concerns OpenJPIP's optional server/socket module. The pinned
+`tesseract[core]` dependency graph requests neither OpenJPEG `jpip` nor `tools`;
+the inventory-hashed port sets `BUILD_JPIP` from that absent feature. PDFium's
+[pinned codec target](https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/BUILD.gn#419)
+lists decoder sources without the affected OpenJPIP server. The two exact
+[OSV matches](https://osv.dev/vulnerability/CVE-2026-147812) therefore have separate,
+build-specific reviews; this does not claim the upstream server code is fixed.
+The inventory, build/native source bindings, patch bytes, scanner fingerprint
+policy and **2027-01-01** expiry are unchanged. All matches remain visible and a
+fresh full CI assessment is required.
 
 Grype review fingerprints use the explicit `vulnerability-content-v1` policy.
 Only daily EPSS exploit-probability telemetry and Grype's derived risk value
