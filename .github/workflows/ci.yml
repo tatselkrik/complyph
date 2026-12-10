@@ -33,6 +33,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test and verify candidate commit signature
+        env:
+          COMPLYPH_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_commit_signature.py
+          mkdir -p dist/security
+          gh api "repos/$GITHUB_REPOSITORY/commits/$COMPLYPH_SOURCE_COMMIT" --jq '{sha, commit: {verification: (.commit.verification | {verified, reason})}}' > dist/security/commit-signature.json
+          python3 scripts/verify_commit_signature.py --commit "$COMPLYPH_SOURCE_COMMIT" --metadata dist/security/commit-signature.json
       - name: Test and run the advisory gate
         run: |
           python3 -m unittest discover -s scripts/tests -p test_security_audit.py

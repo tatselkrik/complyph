@@ -12,3 +12,9 @@ Use the existing README, security documentation and GitHub workflows for build a
 - Run quick syntax, fixture and targeted regression checks before expensive builds and installation tests. Add an early regression check when a newly found failure can be caught there.
 - Keep development changes on a branch. Move a candidate to `main` only after all required CI jobs, including **Test, build, and install**, pass for that exact commit. Preserve the existing exact-main and release-verification gates.
 - Record checks that cannot run locally and verify them in the appropriate CI environment. Investigate failures and fix their causes; report only checks that actually passed.
+
+## Commit signatures
+
+- Sign every future commit. Use a signing-capable publication path and confirm GitHub reports `commit.verification.verified` is true for the exact candidate before promoting it to `main`. If signing is unavailable, resolve it before creating or publishing commits; do not fall back to unsigned commits.
+
+Follow [the signed publication workflow](docs/COMMIT_WORKFLOW.md). CI must check the actual PR head or pushed commit, not only a generated merge commit.
