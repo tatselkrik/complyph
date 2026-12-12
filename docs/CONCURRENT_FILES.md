@@ -77,3 +77,8 @@ filesystems, process/OS crashes and exhaustive scheduling remain outside this
 finite profile. The validator's retry deadline bounds retrying, not OS call or
 scheduler latency. Neither these tests nor private handles protect against a
 compromised owning account, administrator or OS.
+
+The separate [synthetic process-crash profile](PROCESS_CRASH_RECOVERY.md) covers
+terminated SQLite writers with pending/committed WAL state and preserved review
+history. OS crashes, power loss and network-filesystem durability remain outside
+both finite profiles.

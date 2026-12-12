@@ -102,6 +102,37 @@ because an EPSS date or percentile changes. Upstream GitHub/OSV advisory
 fingerprints, review expiry, source bindings and fresh-database gates retain
 their existing requirements.
 
+## Early source-advisory preflight
+
+Before publishing a development commit, run this from the repository root with
+a new ignored report path:
+
+```text
+python scripts/preflight-native-osv.py --output dist/security/native-osv-preflight.json
+```
+
+The platform-independent script reuses the full gate's OSV source-commit queries,
+overlay checks and exact review matcher. It validates inventory, source/build
+bindings and review dates before making requests. New advisories and any changed
+OSV payload, including metadata timestamps, remain unresolved until assessed.
+It never refreshes review hashes automatically. Exit status is 0 for no unresolved
+OSV matches, 1 for matches needing review, and 2 for validation/service errors.
+Existing evidence files are never overwritten. Only public source-commit IDs
+are sent to OSV; private document storage and native binaries are not opened.
+
+This catches the OSV metadata drift observed during development earlier on
+12 December before expensive CI begins. It excludes Grype/CPE and upstream GitHub
+advisory feeds. Every report is marked diagnostic and ineligible for release;
+the full fresh native gate, source-bound report verifier and exact-source CI
+remain required. A clear preflight is dated evidence, not a guarantee that later
+CI will pass or that no vulnerabilities exist.
+
+The native report verifier refuses Python optimization (`-O` or
+`PYTHONOPTIMIZE`). A synthetic regression demonstrated that optimization removed
+the verifier's assertions and previously allowed a diagnostic record through.
+Refusing optimization preserves those provenance checks before report parsing;
+normal verification and packaging requirements remain unchanged.
+
 ## Packaged evidence and limits
 
 The installer and portable ZIP include `Native-audit.json`,

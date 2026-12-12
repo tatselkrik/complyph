@@ -10,6 +10,7 @@ Use the existing README, security documentation and GitHub workflows for build a
 
 - Before publishing a development commit, run the relevant local formatting, tests and warning checks for the changed code. Validate changed test helpers and fixtures too. Include Windows ownership, ACL, runtime and installer checks when affected.
 - Run quick syntax, fixture and targeted regression checks before expensive builds and installation tests. Add an early regression check when a newly found failure can be caught there.
+- Before publishing, run `python scripts/preflight-native-osv.py --output <new-ignored-report-path>` from the repository root to catch native source-advisory drift early. Unresolved matches or validation/service failures block publication until assessed. This diagnostic check never replaces the full native advisory gate or exact-source CI.
 - Keep development changes on a branch. Move a candidate to `main` only after all required CI jobs, including **Test, build, and install**, pass for that exact commit. Preserve the existing exact-main and release-verification gates.
 - Record checks that cannot run locally and verify them in the appropriate CI environment. Investigate failures and fix their causes; report only checks that actually passed.
 

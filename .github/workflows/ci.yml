@@ -46,6 +46,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p test_security_audit.py
           python3 -m unittest discover -s scripts/tests -p test_ocr_runtime.py
           python3 -m unittest discover -s scripts/tests -p test_native_audit.py
+          python3 -m unittest discover -s scripts/tests -p test_native_preflight.py
           mkdir -p dist/security
           python3 scripts/audit-dependencies.py --output dist/security/dependency-audit.json
           python3 scripts/audit-dependencies.py --lock fuzz/Cargo.lock --output dist/security/dependency-audit-fuzz.json
@@ -171,6 +172,7 @@ jobs:
           cargo test -p complyph-paths --lib --locked
           cargo test -p complyph-core --lib snapshot_tests --locked
           cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
+          cargo test -p complyph-core --test crash_recovery --locked
       - name: Test Linux confinement and public-library workflows
         run: cargo test -p complyph-ai -p complyph-ai-network -p complyph-paths -p complyph-extract -p complyph-ocr -p complyph-library -p complyph-checks -p complyph-core -p complyph-reports -p complyph-updater --locked
       - name: Check Linux Rust warnings
@@ -239,6 +241,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Concurrent snapshot validation failed.' }
           cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
           if ($LASTEXITCODE -ne 0) { throw 'Concurrent file and history stress failed.' }
+          cargo test -p complyph-core --test crash_recovery --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic process-crash recovery failed.' }
       - name: Verify Windows reader fault recovery
         # Test-only actors need no OCR runtime; catch broker/job failures early.
         timeout-minutes: 5

@@ -13,7 +13,12 @@ session to invoke it, or another signing-capable path. The connector's plain
 Git-data `create_commit` operation is not a signing substitute.
 
 1. Review the complete local change, fixtures and publication privacy boundary.
-   Run the checks required by `AGENTS.md`. Record the reviewed tree and parent.
+   Run the checks required by `AGENTS.md`. Before publication, run the fast native
+   OSV preflight from the repository root, using a new ignored evidence path:
+   `python scripts/preflight-native-osv.py --output dist/security/native-osv-preflight.json`.
+   Assess unresolved matches and service/validation failures before publishing.
+   The diagnostic preflight does not qualify packaging or replace full CI.
+   Record the reviewed tree and parent.
 2. Check `gh auth status --hostname github.com`. If authentication has expired,
    the account owner renews it locally with
    `gh auth login --hostname github.com --git-protocol https --web --scopes workflow`.

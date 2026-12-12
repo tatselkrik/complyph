@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('native_audit', ROOT / 'scripts/audit-native.py')
@@ -13,6 +14,8 @@ spec.loader.exec_module(audit)
 
 
 def verify(report_bytes, bom_bytes, inventory_bytes, reviews_bytes, now=None):
+    if sys.flags.optimize:
+        raise ValueError('Native report verification must run without Python optimization.')
     now = now or dt.datetime.now(dt.timezone.utc)
     report, bom, reviews = map(json.loads, (report_bytes, bom_bytes, reviews_bytes))
     inventory = audit.load_inventory(inventory_bytes)
