@@ -66,6 +66,12 @@ impl ReaderView {
     pub fn is_reading(&self) -> bool {
         matches!(self.state, State::Reading)
     }
+    pub fn failure(&self) -> Option<&str> {
+        match &self.state {
+            State::Failed(error) => Some(error),
+            _ => None,
+        }
+    }
     pub fn focus_find(&mut self) {
         self.focus_search = true;
     }

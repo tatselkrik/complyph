@@ -141,10 +141,19 @@ pub struct DocumentSnapshot {
 
 /// Read a bounded snapshot locally. Hashes and private bytes never go to the updater.
 pub fn document_snapshot(path: &Path) -> Result<DocumentSnapshot> {
-    snapshot_after_read(path, || {})
+    snapshot_with_observer(path, || {}, |_| {})
 }
 
+#[cfg(test)]
 fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<DocumentSnapshot> {
+    snapshot_with_observer(path, after_read, |_| {})
+}
+
+fn snapshot_with_observer(
+    path: &Path,
+    after_read: impl FnOnce(),
+    mut after_chunk: impl FnMut(usize),
+) -> Result<DocumentSnapshot> {
     let mut file = complyph_paths::open_input_file(path)?;
     let identity = complyph_paths::FileIdentity::of(&file)?;
     let before = file.metadata()?;
@@ -153,6 +162,7 @@ fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<Documen
             "Choose a PDF or DOCX file of 32 MiB or less.".into(),
         ));
     }
+    let original_change = change_time(&file)?;
     let mut bytes = Vec::new();
     file.by_ref()
         .take(complyph_extract::MAX_INPUT_BYTES as u64 + 1)
@@ -170,7 +180,7 @@ fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<Documen
     }
     file.rewind()?;
     let mut buffer = [0; 32 * 1024];
-    for chunk in bytes.chunks(buffer.len()) {
+    for (index, chunk) in bytes.chunks(buffer.len()).enumerate() {
         let actual = &mut buffer[..chunk.len()];
         match file.read_exact(actual) {
             Ok(()) if actual == chunk => {}
@@ -180,11 +190,13 @@ fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<Documen
             }
             Err(error) => return Err(error.into()),
         }
+        after_chunk(index);
     }
     let after = file.metadata()?;
     if complyph_paths::FileIdentity::at(path)? != identity
         || after.len() != before.len()
         || before.modified().ok() != after.modified().ok()
+        || change_time(&file)? != original_change
     {
         return Err(changed());
     }
@@ -193,6 +205,38 @@ fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<Documen
         bytes,
         modified_at: after.modified().ok().and_then(unix_seconds),
     })
+}
+
+// A writer can restore mtime after editing a chunk we already compared.
+// Query the same handle's change time, never creation time or last access.
+// Filesystem timestamp granularity still limits this extra check.
+#[cfg(unix)]
+fn change_time(file: &fs::File) -> std::io::Result<(i64, i64)> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = file.metadata()?;
+    Ok((metadata.ctime(), metadata.ctime_nsec()))
+}
+
+#[cfg(windows)]
+fn change_time(file: &fs::File) -> std::io::Result<i64> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_BASIC_INFO, FileBasicInfo, GetFileInformationByHandleEx,
+    };
+    let mut info = FILE_BASIC_INFO::default();
+    // SAFETY: the file is live and FileBasicInfo writes a FILE_BASIC_INFO of this size.
+    if unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileBasicInfo,
+            (&mut info as *mut FILE_BASIC_INFO).cast(),
+            std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(info.ChangeTime)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -241,15 +285,12 @@ impl Workspace {
     pub fn open(paths: &WorkspacePaths) -> Result<Self> {
         complyph_paths::secure_directory(&paths.root)?;
         let database = complyph_paths::protected_file(&paths.database)?;
-        for suffix in ["-wal", "-shm", "-journal"] {
-            let mut sidecar = database.path().as_os_str().to_os_string();
-            sidecar.push(suffix);
-            complyph_paths::validate_private_file(Path::new(&sidecar))?;
-        }
-        let mut connection = Connection::open_with_flags(
-            database.path(),
-            OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
+        let mut connection = database.open_database(|path| -> Result<_> {
+            Ok(Connection::open_with_flags(
+                path,
+                OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            )?)
+        })?;
         connection.busy_timeout(Duration::from_secs(5))?;
         // Serialize schema inspection with migrations, including concurrent first opens.
         let transaction =

@@ -55,7 +55,7 @@ permissions and keeps the existing data-version/integrity checks.
 
 Selected document links keep their normal target semantics. A snapshot compares
 two bounded reads of the same regular-file handle, then checks size, modification
-time and the current pathname's identity (Unix device/inode or Windows volume/file
+time, change time and the current pathname's identity (Unix device/inode or Windows volume/file
 identifier). This detects the tested replacements and [in-place changes with
 restored timestamps](CONCURRENT_FILES.md). Shared documents can still change
 after comparison.
@@ -100,8 +100,9 @@ tests and installed storage tests provide different evidence.
 
 This is bounded regression coverage, not a proof against every filesystem race.
 Unix directory descriptors do not prevent an owning account from renaming paths;
-SQLite and export APIs still consume pathnames. Existing SQLite sidecars are
-checked before opening rather than held against all later SQLite operations.
+SQLite and export APIs still consume pathnames. Workspace and library sidecars
+are checked before and after opening the database. A later SQLite operation
+can still encounter a different file.
 Exports retain atomic no-overwrite behavior. Concurrent in-place document writes,
 network filesystem semantics and schedules beyond the finite concurrent profile
 require further assessment. The DLL policy begins at application entry, after initial executable

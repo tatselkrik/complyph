@@ -25,6 +25,32 @@ Custom navigation, document rows and action buttons expose keyboard focus. Searc
 
 A missing original or malformed document cannot produce a new numeric review. **Read again** retries the current original locally after it is restored or repaired. Reading attempts never silently rerun the checking rules or alter historical findings, reviewer actions or exact retained readings. A late reply from a cancelled earlier read cannot replace a selected historical reading.
 
+## Restart after abrupt desktop termination
+
+Run the separate test-only profile with
+`cargo test --locked -p complyph-desktop --bin complyph app::quality::crash -- --nocapture`.
+It uses the desktop app's egui controls and an isolated synthetic workspace.
+Each child navigates to Reports, opens a review and types into the reviewer
+and note fields. The parent waits up to 90 seconds for confirmation of the
+expected saved history, then terminates only that child.
+
+| State at termination | Expected after restart |
+| --- | --- |
+| Draft with Save enabled | No new history entry |
+| Saved note | One entry with the original reviewer and text |
+| Saved note followed by another draft | Only the saved entry |
+
+The parent moves the original document before restarting the app. Reports
+must reopen as the remembered page. The test saves a new note, clicks
+**Open connected review**, checks the exact retained reading and review
+fingerprint, then reopens storage to check history and original bytes.
+Unsaved text is transient. These tests do not add automatic draft recovery.
+
+This is a headless test build. The child entry point is absent from shipped
+binaries. The test does not exercise a physical display, an OS crash or power
+loss. The [SQLite writer tests](PROCESS_CRASH_RECOVERY.md) separately cover
+termination during an open transaction.
+
 ## Acceptance profile
 
 The developer-only `--desktop-quality-check --output NEW-JSON --data-dir UNUSED-FIXTURE-DIRECTORY` action requires a new result file and unused fixture directory. It creates fictional data and drives the actual shipped egui rendering/input/accessibility path without opening a native display. It does not use an existing workspace or approve network URLs. Ordinary users do not need this command.

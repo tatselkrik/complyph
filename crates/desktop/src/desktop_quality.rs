@@ -9,6 +9,10 @@ use std::{collections::HashMap, ffi::OsString, fs, path::Path};
 
 pub const PROFILE: &str = "initial-desktop-quality-v1";
 
+#[cfg(test)]
+#[path = "desktop_crash.rs"]
+mod crash;
+
 #[derive(Serialize)]
 struct CaseResult {
     name: &'static str,
@@ -405,6 +409,23 @@ fn finish_reading(h: &mut Harness, app: &mut ComplyApp) -> Result<(), String> {
     h.settle(app);
     Ok(())
 }
+
+fn require_reading(
+    app: &ComplyApp,
+    expected: complyph_extract::Status,
+    case: &str,
+) -> Result<(), String> {
+    if let Some(error) = app.reader_view.failure() {
+        return Err(format!("{case} Reader failed: {error}"));
+    }
+    require(
+        app.reader_view
+            .current()
+            .is_some_and(|saved| saved.report.status == expected),
+        case,
+    )
+}
+
 fn recovery_checks(
     app: &mut ComplyApp,
     doc: &Document,
@@ -471,10 +492,9 @@ fn recovery_checks(
     fs::rename(&moved, &doc.path).map_err(|e| e.to_string())?;
     h.click(app, "Read again")?;
     finish_reading(&mut h, app)?;
-    require(
-        app.reader_view
-            .current()
-            .is_some_and(|s| s.report.status == complyph_extract::Status::Ready),
+    require_reading(
+        app,
+        complyph_extract::Status::Ready,
         "Retry did not recover the restored original.",
     )?;
     results.push(passed("missing_original_and_retry"));
@@ -482,10 +502,9 @@ fn recovery_checks(
         .map_err(|e| e.to_string())?;
     h.click(app, "Read again")?;
     finish_reading(&mut h, app)?;
-    require(
-        app.reader_view
-            .current()
-            .is_some_and(|s| s.report.status == complyph_extract::Status::Unreadable),
+    require_reading(
+        app,
+        complyph_extract::Status::Unreadable,
         "Malformed Word content did not fail closed.",
     )?;
     let output = h.settle(app);
@@ -499,10 +518,9 @@ fn recovery_checks(
     fs::write(&doc.path, bytes).map_err(|e| e.to_string())?;
     h.click(app, "Read again")?;
     finish_reading(&mut h, app)?;
-    require(
-        app.reader_view
-            .current()
-            .is_some_and(|s| s.report.status == complyph_extract::Status::Ready),
+    require_reading(
+        app,
+        complyph_extract::Status::Ready,
         "Repair did not restore reading.",
     )?;
     let workspace = app.workspace.as_ref().unwrap();

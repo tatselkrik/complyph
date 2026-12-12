@@ -1,5 +1,20 @@
 # Verification — ComplyPH 0.17.5
 
+## Local development — 13 December reliability checks
+
+The Windows workspace, library and path suites passed the [sidecar and
+snapshot regressions](CONCURRENT_FILES.md), including the existing SQLite
+writer crash cases. Desktop unit tests passed the three [headless restart
+scenarios](DESKTOP_QUALITY.md) using saved readings and synthetic notes.
+
+The separate `local_desktop_quality` executable test **failed** during the
+restored-original retry. Both that test and a direct synthetic Word read
+reported Windows error 183 at the trusted launcher's private window station
+creation step. The diagnostic now includes the reader failure in the failed
+assertion. Reader isolation and the required successful reread remain in
+place. The local process-restart checks do not establish fresh native reader
+startup or installed acceptance.
+
 ## Local development: dependency reassessment (8 December)
 
 The [dependency reassessment](DEPENDENCY_MAINTENANCE.md) updates the compatible

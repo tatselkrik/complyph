@@ -20,6 +20,27 @@ impl FileGuard {
     pub fn path(&self) -> &Path {
         &self.path
     }
+
+    /// Check private sidecars before opening SQLite and again before handing
+    /// the connection to its first statement. The callback must only open it.
+    /// SQLite still owns later creation and removal of these files.
+    pub fn open_database<T, E: From<io::Error>>(
+        &self,
+        open: impl FnOnce(&Path) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let validate = || -> io::Result<()> {
+            for suffix in ["-wal", "-shm", "-journal"] {
+                let mut path = self.path.as_os_str().to_os_string();
+                path.push(suffix);
+                validate_private_file(Path::new(&path))?;
+            }
+            Ok(())
+        };
+        validate()?;
+        let connection = open(self.path())?;
+        validate()?;
+        Ok(connection)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -2,6 +2,75 @@ use complyph_paths::secure_directory;
 use std::{fs, path::Path};
 
 #[cfg(unix)]
+fn permission_state(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).unwrap().permissions().mode()
+}
+
+#[cfg(windows)]
+use self::dacl as permission_state;
+
+#[test]
+fn sidecar_changes_during_database_open_are_checked_before_use() {
+    use std::{io, thread};
+    let temp = tempfile::tempdir().unwrap();
+    let sentinel = temp.path().join("SYNTHETIC-unrelated.bin");
+    fs::write(&sentinel, b"SYNTHETIC unrelated content").unwrap();
+    let permissions = permission_state(&sentinel);
+    for catalog in [false, true] {
+        let directory = temp
+            .path()
+            .join(if catalog { "library" } else { "private" });
+        let path = directory.join("SYNTHETIC.sqlite3");
+        let guard = if catalog {
+            complyph_paths::protected_catalog_file(&path)
+        } else {
+            complyph_paths::protected_file(&path)
+        }
+        .unwrap();
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let sidecar = directory.join(format!("SYNTHETIC.sqlite3{suffix}"));
+            for _ in 0..8 {
+                for replace in [false, true] {
+                    if replace {
+                        fs::write(&sidecar, b"SYNTHETIC temporary file").unwrap();
+                    }
+                    // Stand in for the open call. No SQLite code ever sees the test link.
+                    let result: io::Result<()> = guard.open_database(|_| {
+                        thread::scope(|scope| {
+                            scope
+                                .spawn(|| {
+                                    if replace {
+                                        fs::remove_file(&sidecar).unwrap();
+                                    }
+                                    fs::hard_link(&sentinel, &sidecar).unwrap();
+                                })
+                                .join()
+                                .unwrap()
+                        });
+                        Ok(())
+                    });
+                    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+                    // The initial check must still reject the link before calling open.
+                    let blocked: io::Result<()> =
+                        guard.open_database(|_| panic!("opened linked storage"));
+                    assert_eq!(blocked.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+                    assert_eq!(fs::read(&sentinel).unwrap(), b"SYNTHETIC unrelated content");
+                    assert_eq!(permission_state(&sentinel), permissions);
+                    fs::remove_file(&sidecar).unwrap();
+                    // Real SQLite cleanup and recreation are valid transitions.
+                    guard
+                        .open_database(|_| fs::write(&sidecar, b"SYNTHETIC new"))
+                        .unwrap();
+                    guard.open_database(|_| fs::remove_file(&sidecar)).unwrap();
+                    assert!(!sidecar.try_exists().unwrap());
+                }
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
 fn directory_link(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
 }

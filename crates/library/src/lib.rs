@@ -217,15 +217,12 @@ impl LibraryCatalog {
     /// Only the public-library directory is passed in. Bundled data is local.
     pub fn open(directory: &Path) -> Result<Self> {
         let database = complyph_paths::protected_catalog_file(&directory.join("catalog.sqlite3"))?;
-        for suffix in ["-wal", "-shm", "-journal"] {
-            let mut sidecar = database.path().as_os_str().to_os_string();
-            sidecar.push(suffix);
-            complyph_paths::validate_private_file(Path::new(&sidecar))?;
-        }
-        let mut connection = Connection::open_with_flags(
-            database.path(),
-            rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
+        let mut connection = database.open_database(|path| -> Result<_> {
+            Ok(Connection::open_with_flags(
+                path,
+                rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            )?)
+        })?;
         // First import writes a substantial local bundle; allow another process to finish.
         connection.busy_timeout(Duration::from_secs(30))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;

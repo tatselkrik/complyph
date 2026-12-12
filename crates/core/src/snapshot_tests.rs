@@ -2,6 +2,82 @@ use super::*;
 use std::{io::Write, sync::mpsc, thread};
 
 #[test]
+fn concurrent_edits_during_comparison_are_refused_on_both_sides_of_the_cursor() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("SYNTHETIC-edit.docx");
+    let alias = temp.path().join("SYNTHETIC-other-name.docx");
+    let mut expected = vec![b'A'; 96 * 1024 + 17];
+    fs::write(&path, &expected).unwrap();
+    fs::hard_link(&path, &alias).unwrap();
+    let modified = path.metadata().unwrap().modified().unwrap();
+    for target in [&path, &alias] {
+        for (boundary, offset) in [
+            (0, 65536),
+            (0, 0),
+            (1, 32767),
+            (2, expected.len() - 1),
+            (3, 32768),
+        ] {
+            let byte = expected[offset] ^ 1;
+            let mut edited = false;
+            let previous = change_time(&fs::File::open(&path).unwrap()).unwrap();
+            let result = snapshot_with_observer(
+                &path,
+                || {},
+                |index| {
+                    if index != boundary {
+                        return;
+                    }
+                    thread::scope(|scope| {
+                        scope
+                            .spawn(|| {
+                                // Make the test exercise a distinct filesystem clock tick even
+                                // on fast runners. A same-tick edit is outside this guarantee.
+                                let started = Instant::now();
+                                loop {
+                                    let mut writer =
+                                        fs::OpenOptions::new().write(true).open(target).unwrap();
+                                    writer
+                                        .seek(std::io::SeekFrom::Start(offset as u64))
+                                        .unwrap();
+                                    writer.write_all(&[byte]).unwrap();
+                                    writer
+                                        .set_times(fs::FileTimes::new().set_modified(modified))
+                                        .unwrap();
+                                    drop(writer);
+                                    if change_time(&fs::File::open(target).unwrap()).unwrap()
+                                        != previous
+                                    {
+                                        break;
+                                    }
+                                    assert!(
+                                        started.elapsed() < Duration::from_secs(5),
+                                        "Change time did not advance"
+                                    );
+                                    thread::sleep(Duration::from_millis(2));
+                                }
+                            })
+                            .join()
+                            .unwrap();
+                    });
+                    edited = true;
+                },
+            );
+            assert!(edited);
+            assert_eq!(path.metadata().unwrap().modified().unwrap(), modified);
+            assert!(
+                matches!(result, Err(WorkspaceError::InvalidDocument(_))),
+                "Accepted edit at {offset} after comparing chunk {boundary}"
+            );
+            expected[offset] = byte;
+            let stable = document_snapshot(&path).unwrap();
+            assert_eq!(stable.bytes, expected);
+            assert_eq!(stable.sha256, format!("{:x}", Sha256::digest(&expected)));
+        }
+    }
+}
+
+#[test]
 fn same_metadata_replacement_cannot_be_accepted_as_the_opened_document() {
     let temp = tempfile::tempdir().unwrap();
     let original = temp.path().join("SYNTHETIC-original.docx");

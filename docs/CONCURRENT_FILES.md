@@ -11,6 +11,22 @@ published release or a remote CI result.
 | Windows pinned files | Sixteen rounds of four contenders, each attempting canonical/alias writes and opened-path rename/delete. All 256 operations must produce sharing violations and preserve bytes. After release, writes, deletion and rename must work. A spare alias may be renamed while the content lease still blocks writes through that renamed alias. |
 | WAL/reviewer contention | Twelve close/reopen rounds with four workspace connections, a concurrent sidecar validator and passive checkpoints. All contenders capture the same reviewer revision before release: exactly one note commits and three stale submissions return explicit conflicts per round. |
 | Windows deletion controls | Real legacy delete-pending state, permanent access denial from a read-only file, and a hard link recreated during retry. Deletion may recover; persistent denial and the recreated link must remain errors. |
+| Database opening | Eight rounds for each workspace and catalog sidecar name, with both insertion and replacement. All 96 linked paths must be refused without changing unrelated data or permissions. |
+| Edits during byte comparison | Five timed positions through each of two names for the same file. All ten changed captures must fail and all stable retries must match the edited bytes and SHA-256. |
+
+## Changes while opening a database
+
+The workspace and public library check the WAL, shared-memory and rollback
+journal paths before opening SQLite. They now repeat the checks after opening
+and before returning the connection for its first statement. A failed second
+check drops the connection. The existing Windows deletion retry policy applies
+to both passes.
+
+The test uses a stand-in for the open call so a competing thread can install a
+synthetic hard link at a known point without exposing SQLite to that link.
+It verifies both passes separately, compares the unrelated file's bytes and
+Windows DACL or Unix mode, then requires successful ordinary recreation and
+deletion. The separate WAL workload below uses actual SQLite connections.
 
 The WAL test observes both live and absent WAL/SHM phases, including actual
 last-connection cleanup and subsequent recreation. It validates WAL, SHM and
@@ -41,6 +57,14 @@ allocation. A mismatch or early end requires a fresh capture. Five single-byte
 edits exercise the first byte, chunk boundaries and the short last chunk.
 Stable retries must return the edited bytes and matching digest.
 
+An additional regression changed byte zero after the comparison had already
+passed it. Restoring modification time left the previous capture looking valid.
+Snapshots now compare the open handle's change time before reading and after
+comparison (Windows `ChangeTime` or Unix `ctime`). The synchronized cases
+edit both upcoming and already compared regions, including just after the
+final short chunk. The writer must establish a distinct change-time tick
+within five seconds. A metadata-only change may also require a retry.
+
 ## Demonstrated Windows deletion failure
 
 The initial repeated WAL run caught `Access is denied` while validating a closing
@@ -69,20 +93,19 @@ On Windows, run the early CI profile:
 
 ```powershell
 cargo test -p complyph-paths --lib --locked
+cargo test -p complyph-paths --test storage_boundaries --locked
 cargo test -p complyph-core --lib snapshot_tests --locked
 cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
 ```
 
-The same commands are configured early in Windows and Linux CI. Windows-specific
-sharing/deletion tests are excluded on Linux; Linux still runs competing copies,
-synchronized snapshots and the WAL/reviewer profile. The 13 December extension
-passed local Windows snapshot, contention and migration tests. Remote CI,
-installed acceptance and Linux execution remain pending for this extension.
+Windows CI runs the storage tests early. Linux includes storage boundaries in
+the broader package suite and runs the snapshot and contention checks early.
+Windows sharing and deletion controls only run on Windows.
 
-Snapshot mutations are coordinated between the first read and byte comparison.
-An edit after the corresponding comparison chunk can still escape detection if
-metadata is restored. The two reads do not provide an atomic snapshot of a
-shared editable file. Adversarial sidecar replacement after validation, network
+Two reads and a change-time check cannot provide an atomic snapshot. Edits
+within a single filesystem clock tick, timestamps that do not reflect the
+change and writes after the final observation can escape detection. The
+two sidecar passes do not pin paths for SQLite. Later replacements, network
 filesystems, process/OS crashes and exhaustive scheduling remain outside this
 finite profile. The validator's retry deadline bounds retrying, not OS call or
 scheduler latency. Neither these tests nor private handles protect against a
