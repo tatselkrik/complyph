@@ -39,7 +39,15 @@ fn synchronized_writer_changes_are_refused_and_a_stable_retry_recovers() {
     let temp = tempfile::tempdir().unwrap();
     let wait = Duration::from_secs(10);
     for round in 0..16 {
-        for change in ["append", "truncate", "overwrite", "replace", "remove"] {
+        for change in [
+            "append",
+            "truncate",
+            "overwrite",
+            "replace",
+            "remove",
+            "restored",
+            "alias",
+        ] {
             let path = temp.path().join(format!("SYNTHETIC-{round}-{change}.docx"));
             let original = b"SYNTHETIC-A";
             let updated = b"SYNTHETIC-B";
@@ -79,6 +87,22 @@ fn synchronized_writer_changes_are_refused_and_a_stable_retry_recovers() {
                             fs::write(path, updated).unwrap();
                             set_time(path, modified + Duration::from_secs(2));
                         }
+                        "restored" | "alias" => {
+                            let target = if change == "alias" {
+                                let alias = path.with_extension("alias");
+                                fs::hard_link(path, &alias).unwrap();
+                                alias
+                            } else {
+                                path.to_owned()
+                            };
+                            let mut writer =
+                                fs::OpenOptions::new().write(true).open(&target).unwrap();
+                            writer.write_all(updated).unwrap();
+                            drop(writer);
+                            set_time(&target, modified);
+                            assert_eq!(path.metadata().unwrap().modified().unwrap(), modified);
+                            assert_eq!(fs::read(path).unwrap(), updated);
+                        }
                         "replace" => {
                             let replacement = path.with_extension("replacement");
                             fs::write(&replacement, updated).unwrap();
@@ -92,7 +116,7 @@ fn synchronized_writer_changes_are_refused_and_a_stable_retry_recovers() {
                     finished.send(()).unwrap();
                 });
                 // Coordinate a real competing thread during the snapshot's
-                // final validation window, after bytes and before metadata/ID.
+                // validation window, before byte and metadata/ID checks.
                 let result = snapshot_after_read(path, || {
                     release.send(()).unwrap();
                     done.recv_timeout(wait)
@@ -122,6 +146,30 @@ fn synchronized_writer_changes_are_refused_and_a_stable_retry_recovers() {
         }
     }
     eprintln!(
-        "Concurrent snapshot validation passed: 16 rounds, five changes, 80 refusals and stable retries"
+        "Concurrent snapshot validation passed: 16 rounds, seven changes, 112 refusals and stable retries"
     );
+}
+
+#[test]
+fn restored_time_edits_at_chunk_boundaries_and_in_the_tail_are_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("SYNTHETIC-long.pdf");
+    let mut expected = vec![b'A'; 96 * 1024 + 13];
+    fs::write(&path, &expected).unwrap();
+    let modified = path.metadata().unwrap().modified().unwrap();
+    for index in [0, 32767, 32768, 65536, expected.len() - 1] {
+        let result = snapshot_after_read(&path, || {
+            let mut file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+            file.seek(std::io::SeekFrom::Start(index as u64)).unwrap();
+            file.write_all(b"B").unwrap();
+            file.set_times(fs::FileTimes::new().set_modified(modified))
+                .unwrap();
+        });
+        assert_eq!(path.metadata().unwrap().modified().unwrap(), modified);
+        assert!(matches!(result, Err(WorkspaceError::InvalidDocument(_))));
+        expected[index] = b'B';
+        let stable = document_snapshot(&path).unwrap();
+        assert_eq!(stable.bytes, expected);
+        assert_eq!(stable.sha256, format!("{:x}", Sha256::digest(&expected)));
+    }
 }

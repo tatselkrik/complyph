@@ -10,7 +10,7 @@ Pag-IBIG employee bands selected separately.
 
 ## Coverage
 
-Twenty rule rows drive eight test groups. The groups include transformed inputs
+Twenty rule rows drive eleven test groups. The groups include transformed inputs
 and repeated contexts; they are not independently reviewed legal opinions.
 
 | Group | Expected behavior |
@@ -18,6 +18,9 @@ and repeated contexts; they are not independently reviewed legal opinions.
 | Supported wording | Exact values and outcomes survive uppercase text and soft line wrapping. Decimal and monetary comma groups remain intact. |
 | Unsupported wording | The twenty semantic paraphrases and prefixed/quoted examples require human review. A number in an unsupported sentence does not establish a numeric result. |
 | Explicit conditions | Semicolon qualifiers, following sentences and following paragraphs keep the term unresolved. The condition and its location remain in the evidence. |
+| Exception wording | Five following clauses qualify both passing and adverse terms across all twenty checks. The similar word “Exceptional” alone leaves the original comparison intact. |
+| Mixed restatements | An unsupported restatement of an adverse term beside a supported passing term requires review in either order. Both passages remain visible. |
+| Truncated containers | The intact Word and PDF wrapping fixtures must read successfully. Cutting either file at eight bytes or halfway through must leave no extracted units or numeric evidence. |
 | Conflicts and repetition | Both orderings of contradictory figures require review and preserve both values. Equal repeated values remain consistent; more than 32 evidence entries forces review. |
 | Missing/incomplete readings | Missing statements need evidence. Partial text in non-ready reports, omitted-content warnings and an unknown reader engine cannot establish a numeric outcome. |
 | Legacy line boundaries | Complete line-based statements without punctuation remain supported. Wrapping and newline-adjacent conditions preserve their qualifiers. |
@@ -51,6 +54,13 @@ technical defects in the older labour comparisons:
 3. The daily-hours topic matcher could also match the plural “normal workdays” in
    a supported weekly-rest clause, producing an unrelated manual-review flag.
    Word boundaries separate those terms.
+
+The 13 December follow-up reproduced a passing numeric finding despite a
+following “Only if” restriction. A shared clause matcher now recognizes that
+form, “Provided, however, that”, explicit exclusions, labelled exceptions and
+“However, this applies only when”. It keeps the original value and the
+qualifying paragraph together for review. This finite phrasing list cannot
+resolve which exclusions apply to a particular person.
 
 The corrections preserve the twenty checks, numeric thresholds, source
 pins, applicability facts, date profiles, persisted review schemas and native/OCR

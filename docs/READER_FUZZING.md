@@ -12,7 +12,12 @@ synthetic seeds reuse the message shapes and failure boundaries exercised by the
   against a small independent wire-format oracle. It checks zero/exact/over-limit
   frames, truncated input, preserved trailing data, output refusal before writing,
   short writes, JSON flush failures and typed handshake/reply/probe/startup
-  roundtrips. It never treats malformed input as a required successful parse.
+  roundtrips. A second path constructs two valid frames, limits each read to
+  three bytes and injects a single interruption or broken pipe at an input-selected
+  offset. Interrupted reads must resume and leave the second frame intact.
+  Broken pipes must fail at the exact offset even when more bytes are available.
+  Stable replay covers every header and body offset for payload lengths 0–64
+  and four boundary positions at the 8192-byte maximum.
 - `reader_readiness` decodes arbitrary proofs and tests accepted proofs by changing
   each required boolean and identity control individually. Each change must
   invalidate acceptance. A proof for one OCR mode must fail for the other. The

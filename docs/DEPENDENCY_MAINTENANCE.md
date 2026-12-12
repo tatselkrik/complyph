@@ -5,6 +5,21 @@ released GUI/accessibility paths on 3 December 2026. The 8 December reassessment
 below is local development, not a new release. Four transitive maintenance
 notices remain visible; no claim that they are resolved is made.
 
+## Compatibility review — 13 December 2026
+
+The public crate registry still lists [pdf-extract 0.12.1](https://crates.io/api/v1/crates/pdf-extract/0.12.1/dependencies)
+with `lopdf ^0.42`, excluding 0.48.0. [AccessKit Unix 0.24.2](https://crates.io/api/v1/crates/accesskit_unix/0.24.2/dependencies)
+requires `zbus ^5.19`, and [AT-SPI common 0.21.2](https://crates.io/api/v1/crates/accesskit_atspi_common/0.21.2/dependencies)
+requires `zvariant ^5.15`. Even [AT-SPI 0.30.0](https://crates.io/api/v1/crates/atspi/0.30.0/dependencies)
+requires `zbus ^5.5`. The published zbus 6.6.0 release is outside those zbus
+ranges. Keep the PDF types, accessibility support and lockfiles unchanged
+until compatible upstream releases can be tested.
+
+The local OSV scan of 502 registry packages found zero vulnerability matches,
+zero direct maintenance notices and the same four transitive notices below.
+The native diagnostic separately returned zero unresolved matches across
+15 source queries. Full native and exact-source CI checks are still required.
+
 ## Local development reassessment — 8 December 2026
 
 Released public registry metadata was checked again. The lockfile now adopts

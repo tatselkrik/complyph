@@ -426,6 +426,18 @@ fn raw_statements(text: &str, preserve_qualifiers: bool) -> Vec<&str> {
     }
     result
 }
+// All twenty checks use the same explicit next-clause cues. They suspend a
+// numeric comparison without deciding whether the exception actually applies.
+static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)^(?:but\s+|however,?\s+)?(?:",
+        r"if\b|unless\b|except\b|exceptions?\s*:|subject\s+to\b|",
+        r"provided(?:,\s*however,)?\s+that\b|only\s+(?:if|when)\b|",
+        r"this(?:\s+(?:provision|rule|term))?\s+(?:does\s+not\s+apply\b|applies\s+only\b))"
+    ))
+    .expect("fixed following condition")
+});
+
 /// Applicability is asserted by a human. Never inferred from a job title or document.
 pub fn review(report: &Report, document_sha256: &str, context: Context) -> Review {
     let ocr = report.ocr.is_some() || report.engine == complyph_extract::OCR_ENGINE;
@@ -452,10 +464,6 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
         .collect();
     // A following explicit condition cannot be detached into an apparently
     // unconditional numeric grant. Unrelated full policy interpretation is manual.
-    static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)^(?:but\s+)?(?:if\b|unless\b|except\b|subject\s+to\b|provided\s+that\b)")
-            .expect("fixed following condition")
-    });
     let sil_condition = sil_clauses
         .windows(2)
         .any(|pair| MATCHERS[5].1.is_match(&pair[0].1) && FOLLOWING_CONDITION.is_match(&pair[1].1))

@@ -14,7 +14,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
@@ -158,16 +158,35 @@ fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<Documen
         .take(complyph_extract::MAX_INPUT_BYTES as u64 + 1)
         .read_to_end(&mut bytes)?;
     after_read();
+    // A same-length in-place save can restore the original timestamp. Compare
+    // against the same open file before the final metadata and pathname checks.
+    let changed = || {
+        WorkspaceError::InvalidDocument(
+            "The document changed while being read. Save it and try again.".into(),
+        )
+    };
+    if bytes.len() as u64 != before.len() {
+        return Err(changed());
+    }
+    file.rewind()?;
+    let mut buffer = [0; 32 * 1024];
+    for chunk in bytes.chunks(buffer.len()) {
+        let actual = &mut buffer[..chunk.len()];
+        match file.read_exact(actual) {
+            Ok(()) if actual == chunk => {}
+            Ok(()) => return Err(changed()),
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
+                return Err(changed());
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
     let after = file.metadata()?;
     if complyph_paths::FileIdentity::at(path)? != identity
-        || bytes.len() > complyph_extract::MAX_INPUT_BYTES
-        || bytes.len() as u64 != before.len()
         || after.len() != before.len()
         || before.modified().ok() != after.modified().ok()
     {
-        return Err(WorkspaceError::InvalidDocument(
-            "The document changed while being read. Save it and try again.".into(),
-        ));
+        return Err(changed());
     }
     Ok(DocumentSnapshot {
         sha256: format!("{:x}", Sha256::digest(&bytes)),

@@ -36,8 +36,9 @@ The finite [file-access and loading profile](docs/FILE_ACCESS.md) validates comp
 private directory chains, applies file permissions through opened handles and
 target-only Windows directory permissions under pinned chains, refuses
 linked databases/sidecars and pins Windows database/helper/runtime identities.
-Migration refuses linked ancestors before parent creation. Snapshots compare file
-identity as well as size/time. Each Windows executable restricts late default DLL
+Migration refuses linked ancestors before parent creation. Snapshots compare two
+reads of the same handle and check identity, size and modification time.
+Each Windows executable restricts late default DLL
 searches to System32. Synthetic regressions and six installed storage-refusal
 cases retain normal document aliases, atomic saves and saved reviews.
 

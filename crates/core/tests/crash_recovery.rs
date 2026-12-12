@@ -147,6 +147,12 @@ fn crash_actor() {
     } else {
         None
     };
+    let wal = sidecar(&paths.database, "-wal");
+    let before_pending = if wal.try_exists().unwrap() {
+        fs::metadata(&wal).unwrap().len()
+    } else {
+        0
+    };
     let transaction = if mode != "committed" {
         let tx = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -174,10 +180,14 @@ fn crash_actor() {
     };
     // Small cache forces pending pages into the real WAL, rather than testing
     // only discarded application memory. No commit/checkpoint follows this.
-    let wal_bytes = fs::metadata(sidecar(&paths.database, "-wal"))
-        .unwrap()
-        .len();
+    let wal_bytes = fs::metadata(&wal).unwrap().len();
     assert!(wal_bytes > 32, "The crash case did not produce WAL frames");
+    if transaction.is_some() {
+        assert!(
+            wal_bytes > before_pending,
+            "Pending writes did not grow the WAL"
+        );
+    }
     let ready = json!({"nonce":nonce,"committed_event":committed,
                        "pending_rows":if transaction.is_some() {PENDING} else {0},
                        "wal_bytes":wal_bytes});
@@ -194,10 +204,19 @@ fn crash_actor() {
     park_until_terminated();
 }
 
+fn action_count(db: &Connection, review: i64) -> i64 {
+    db.query_row(
+        "SELECT COUNT(*) FROM review_actions WHERE review_id=?1",
+        [review],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
 #[test]
 fn process_crashes_preserve_committed_history_and_discard_pending_wal() {
     let mut crashes = 0;
-    for round in 0..2 {
+    for round in 0..4 {
         for mode in ["pending", "committed", "mixed"] {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path();
@@ -245,6 +264,18 @@ fn process_crashes_preserve_committed_history_and_discard_pending_wal() {
             drop(workspace);
             wait_for_absence(&sidecar(&paths.database, "-wal"));
             wait_for_absence(&sidecar(&paths.database, "-shm"));
+            // Keep the original cold-reopen cases. In the other two rounds
+            // pin a second reviewer's snapshot before the writer even starts.
+            let reader = (round >= 2).then(|| {
+                let db = Connection::open_with_flags(
+                    &paths.database,
+                    OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+                )
+                .unwrap();
+                db.execute_batch("BEGIN").unwrap();
+                assert_eq!(action_count(&db, saved.id), 1);
+                db
+            });
             let nonce = format!("SYNTHETIC-{}-{round}-{mode}", std::process::id());
             fs::write(root.join("SYNTHETIC marker"), &nonce).unwrap();
             let config = json!({"mode":mode,"review_id":saved.id,"initial_event":initial.id,
@@ -290,13 +321,7 @@ fn process_crashes_preserve_committed_history_and_discard_pending_wal() {
             )
             .unwrap();
             assert_eq!(
-                visible
-                    .query_row(
-                        "SELECT COUNT(*) FROM review_actions WHERE review_id=?1",
-                        [saved.id],
-                        |r| r.get::<_, i64>(0)
-                    )
-                    .unwrap(),
+                action_count(&visible, saved.id),
                 1 + i64::from(mode != "pending"),
                 "Uncommitted rows leaked to another connection"
             );
@@ -308,6 +333,13 @@ fn process_crashes_preserve_committed_history_and_discard_pending_wal() {
                 "Actor exited normally instead of being terminated"
             );
             crashes += 1;
+            if let Some(db) = &reader {
+                assert_eq!(
+                    action_count(db, saved.id),
+                    1,
+                    "Older reader changed at writer death"
+                );
+            }
             let reopened = Workspace::open(&paths).unwrap();
             let view = reopened.review_workflow(saved.id).unwrap();
             assert_eq!(serde_json::to_value(&view.saved).unwrap(), original_review);
@@ -377,6 +409,27 @@ fn process_crashes_preserve_committed_history_and_discard_pending_wal() {
                 )
                 .unwrap();
             drop(reopened);
+            if let Some(db) = reader {
+                assert_eq!(
+                    action_count(&db, saved.id),
+                    1,
+                    "Older reader changed during recovery"
+                );
+                db.execute_batch("COMMIT").unwrap();
+                assert_eq!(
+                    action_count(&db, saved.id),
+                    2 + i64::from(mode != "pending")
+                );
+                assert_eq!(
+                    db.query_row(
+                        "SELECT MAX(id) FROM review_actions WHERE review_id=?1",
+                        [saved.id],
+                        |row| row.get::<_, i64>(0)
+                    )
+                    .unwrap(),
+                    recovered.id
+                );
+            }
             let second = Workspace::open(&paths)
                 .unwrap()
                 .review_workflow(saved.id)
@@ -394,5 +447,5 @@ fn process_crashes_preserve_committed_history_and_discard_pending_wal() {
             );
         }
     }
-    assert_eq!(crashes, 6);
+    assert_eq!(crashes, 12);
 }

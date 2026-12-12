@@ -231,6 +231,105 @@ fn attached_or_following_conditions_keep_the_term_unresolved_and_preserve_the_co
 }
 
 #[test]
+fn exception_phrasing_blocks_both_numeric_outcomes_but_similar_words_do_not() {
+    for rule in corpus().rules {
+        for (text, plain, value) in [
+            (
+                &rule.meets,
+                Outcome::StatedTermMeetsMinimum,
+                rule.meets_hundredths,
+            ),
+            (&rule.issue, Outcome::PotentialIssue, rule.issue_hundredths),
+        ] {
+            for condition in [
+                "Only if the separate approval is on file.",
+                "Provided, however, that the reviewer confirms coverage.",
+                "This provision does not apply to the excluded category.",
+                "Exceptions: staff in the separate pilot program.",
+                "However, this applies only when the annex is signed.",
+            ] {
+                let result = check(
+                    &input(&[text, condition]),
+                    &rule,
+                    Outcome::NeedsReview,
+                    condition,
+                );
+                assert!(result.evidence.iter().any(|e| e.hundredths == Some(value)
+                    && matches!(e.location, Location::WordParagraph { paragraph: 1, .. })));
+                assert!(result.evidence.iter().any(|e| e.hundredths.is_none()
+                    && e.text == condition.trim_end_matches('.')
+                    && matches!(e.location, Location::WordParagraph { paragraph: 2, .. })));
+            }
+            check(
+                &input(&[text, "Exceptional service awards are recorded separately."]),
+                &rule,
+                plain,
+                "unrelated similar word",
+            );
+        }
+    }
+}
+
+#[test]
+fn unsupported_restatements_do_not_disappear_beside_supported_figures() {
+    for rule in corpus().rules {
+        let paraphrase = rule
+            .issue
+            .replace("shall be", "is expected to be")
+            .replace("shall receive", "are expected to receive");
+        assert_ne!(paraphrase, rule.issue, "{}", rule.id);
+        for (first, second) in [(&paraphrase, &rule.meets), (&rule.meets, &paraphrase)] {
+            let result = check(
+                &input(&[first, second]),
+                &rule,
+                Outcome::NeedsReview,
+                "mixed wording",
+            );
+            assert!(
+                result
+                    .evidence
+                    .iter()
+                    .any(|e| e.hundredths == Some(rule.meets_hundredths))
+            );
+            assert!(
+                result
+                    .evidence
+                    .iter()
+                    .any(|e| e.hundredths.is_none() && e.text == paraphrase.trim_end_matches('.'))
+            );
+        }
+    }
+}
+
+#[test]
+fn truncated_containers_cannot_supply_numeric_evidence() {
+    for (format, bytes) in [
+        (
+            Format::Docx,
+            include_bytes!("fixtures/accuracy/Synthetic accuracy wrapping.docx").as_slice(),
+        ),
+        (
+            Format::Pdf,
+            include_bytes!("fixtures/accuracy/Synthetic accuracy wrapping.pdf").as_slice(),
+        ),
+    ] {
+        assert_eq!(
+            complyph_extract::extract(format, bytes).status,
+            Status::Ready
+        );
+        for length in [8, bytes.len() / 2] {
+            let damaged = complyph_extract::extract(format, &bytes[..length]);
+            assert_ne!(damaged.status, Status::Ready, "{format:?} {length}");
+            assert!(damaged.units.is_empty());
+            for rule in corpus().rules {
+                let result = check(&damaged, &rule, Outcome::NeedsReview, "truncated container");
+                assert!(result.evidence.is_empty());
+            }
+        }
+    }
+}
+
+#[test]
 fn conflicting_values_cannot_be_cherry_picked_and_repeated_equal_values_are_not_conflicts() {
     for rule in corpus().rules {
         for paragraphs in [

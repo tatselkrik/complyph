@@ -53,11 +53,12 @@ concurrent stores remain supported. Migration uses SQLite's backup API with a
 read-only source lease that permits committed WAL activity, preserves its source
 permissions and keeps the existing data-version/integrity checks.
 
-Selected document links keep their normal target semantics. A snapshot reads
-one regular-file handle, then compares its identity with the current pathname
-(Unix device/inode or Windows volume/file identifier), along with size/time.
-An equal-size/equal-time replacement is refused. This detects the tested
-replacement race; it does not make a shared editable document immutable.
+Selected document links keep their normal target semantics. A snapshot compares
+two bounded reads of the same regular-file handle, then checks size, modification
+time and the current pathname's identity (Unix device/inode or Windows volume/file
+identifier). This detects the tested replacements and [in-place changes with
+restored timestamps](CONCURRENT_FILES.md). Shared documents can still change
+after comparison.
 
 ## Windows executable and DLL preparation
 

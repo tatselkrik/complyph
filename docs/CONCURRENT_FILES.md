@@ -6,7 +6,7 @@ published release or a remote CI result.
 
 | Coverage | Bounded workload and required result |
 | --- | --- |
-| Snapshot validation | Sixteen rounds of five competing-thread changes: append, truncate, equal-length overwrite with changed time, equal-size/equal-time replacement and removal. All 80 captures must refuse the changed/missing input, then accept a stable retry with the expected bytes and SHA-256. |
+| Snapshot validation | Sixteen rounds of seven competing-thread changes cover append, truncate, equal-length overwrite with changed time, equal-size/equal-time replacement, removal and timestamp-restored writes through the original path and a hard link. All 112 captures must refuse the changed or missing input, then accept a stable retry with the expected bytes and SHA-256. |
 | Exclusive verified copies | Sixteen rounds of four contenders for one destination. Exactly one succeeds; all copies preserve source bytes, destination bytes and the winner's held identity. Existing-target refusal and successful copy after handle release/removal are separate controls. |
 | Windows pinned files | Sixteen rounds of four contenders, each attempting canonical/alias writes and opened-path rename/delete. All 256 operations must produce sharing violations and preserve bytes. After release, writes, deletion and rename must work. A spare alias may be renamed while the content lease still blocks writes through that renamed alias. |
 | WAL/reviewer contention | Twelve close/reopen rounds with four workspace connections, a concurrent sidecar validator and passive checkpoints. All contenders capture the same reviewer revision before release: exactly one note commits and three stale submissions return explicit conflicts per round. |
@@ -29,6 +29,17 @@ validation for unknown probes, reject persistent validation denial and preserve
 unexpected probe errors. This corrects an intermittent observer panic caught by
 the 8 December main CI run without reducing the contention workload or weakening
 production validation.
+
+## In-place saves with restored timestamps
+
+An equal-length overwrite reproduced a stale snapshot when the writer restored
+the modification time. Both the file identity and metadata still matched.
+The reader now rewinds the same handle and compares the captured bytes in
+32 KiB chunks before checking final metadata and pathname identity. This costs
+one extra read of up to 32 MiB per capture, without a second document-sized
+allocation. A mismatch or early end requires a fresh capture. Five single-byte
+edits exercise the first byte, chunk boundaries and the short last chunk.
+Stable retries must return the edited bytes and matching digest.
 
 ## Demonstrated Windows deletion failure
 
@@ -64,15 +75,14 @@ cargo test -p complyph-paths -p complyph-core --test concurrent_files --locked
 
 The same commands are configured early in Windows and Linux CI. Windows-specific
 sharing/deletion tests are excluded on Linux; Linux still runs competing copies,
-synchronized snapshots and the WAL/reviewer profile. Local Windows verification
-also covers existing storage/ACL, migration, credential and public-library
-regressions. Remote CI, installed acceptance and Linux execution remain pending
-for these changes.
+synchronized snapshots and the WAL/reviewer profile. The 13 December extension
+passed local Windows snapshot, contention and migration tests. Remote CI,
+installed acceptance and Linux execution remain pending for this extension.
 
-Snapshot mutations are coordinated after the bytes are read and before final
-metadata/identity validation. They do not force an edit between individual read
-chunks or prove atomic snapshots of a shared editable file. Restored timestamps
-on in-place edits, adversarial sidecar replacement after validation, network
+Snapshot mutations are coordinated between the first read and byte comparison.
+An edit after the corresponding comparison chunk can still escape detection if
+metadata is restored. The two reads do not provide an atomic snapshot of a
+shared editable file. Adversarial sidecar replacement after validation, network
 filesystems, process/OS crashes and exhaustive scheduling remain outside this
 finite profile. The validator's retry deadline bounds retrying, not OS call or
 scheduler latency. Neither these tests nor private handles protect against a

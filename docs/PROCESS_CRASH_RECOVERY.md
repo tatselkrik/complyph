@@ -1,7 +1,8 @@
 # Synthetic process-crash recovery
 
 `sqlite-process-recovery-v1` exercises abrupt termination against disposable
-synthetic workspaces. It runs three cases twice, each with a fresh database:
+synthetic workspaces. It runs three cases four times each with fresh databases.
+Six terminations exercise cold reopening. Six more keep an older reader active.
 
 | Case | State at the explicit crash barrier | Required recovery |
 | --- | --- | --- |
@@ -11,10 +12,17 @@ synthetic workspaces. It runs three cases twice, each with a fresh database:
 
 Before termination, a separate read-only connection must see only committed
 events. The writer reports its barrier after checking its pending row count and
-actual WAL frames. The parent then terminates its own still-running test process
+actual WAL frames. Pending cases require WAL growth beyond the size recorded
+before the pending transaction, even after a committed note. The parent then
+terminates its own still-running test process
 and waits for termination; the actor is never allowed to exit normally. A cleanup
 guard reaps the owned actor on failure. Barriers and normal sidecar cleanup have
 30-second bounds. The child runs without a visible window on Windows.
+
+In the additional rounds a read-only transaction establishes a one-event view
+before the actor starts. It must still see exactly one event after termination
+and after a recovery write. Ending the transaction must expose the expected
+committed count and the exact new event ID through that same connection.
 
 After each crash the production workspace opener must recover successfully,
 retaining the original review, reading, initial event, committed event, finding

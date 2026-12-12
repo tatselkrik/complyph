@@ -3,7 +3,7 @@ pub mod metadata;
 
 use complyph_reader::protocol::{self, Handshake, Probe, Ready, Reply, Startup};
 use serde::{Serialize, de::DeserializeOwned};
-use std::io::{self, Cursor, Write};
+use std::io::{self, Cursor, Read, Write};
 
 pub const MAX_CASE: usize = 16 * 1024;
 
@@ -49,10 +49,72 @@ pub fn frames(data: &[u8]) {
             }
         }
     }
+    // Treat part of the input as a valid payload even when its original
+    // header was malformed. The last two bytes select the fault position.
+    let payload = &data[..data.len().min(protocol::MAX_READY)];
+    let selector = data
+        .iter()
+        .rev()
+        .take(2)
+        .fold(0usize, |n, b| (n << 8) | usize::from(*b));
+    fragmented_frames(payload, selector % (payload.len() + 4));
     typed::<Handshake>(data);
     typed::<Reply>(data);
     typed::<Probe>(data);
     typed::<Startup>(data);
+}
+
+// A single injected error is followed by readable bytes. Only Interrupted
+// may be retried. Short reads must never consume the next frame.
+struct Fragmented<'a> {
+    bytes: &'a [u8],
+    position: usize,
+    fault: usize,
+    error: Option<io::ErrorKind>,
+}
+
+impl Read for Fragmented<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.position == self.fault
+            && let Some(kind) = self.error.take()
+        {
+            return Err(kind.into());
+        }
+        let end = if self.error.is_some() {
+            self.fault
+        } else {
+            self.bytes.len()
+        };
+        let n = buf.len().min(3).min(end - self.position);
+        buf[..n].copy_from_slice(&self.bytes[self.position..self.position + n]);
+        self.position += n;
+        Ok(n)
+    }
+}
+
+fn fragmented_frames(payload: &[u8], fault: usize) {
+    let mut wire = (payload.len() as u32).to_le_bytes().to_vec();
+    wire.extend_from_slice(payload);
+    wire.extend_from_slice(b"\x02\0\0\0OK");
+    for kind in [io::ErrorKind::Interrupted, io::ErrorKind::BrokenPipe] {
+        let mut stream = Fragmented {
+            bytes: &wire,
+            position: 0,
+            fault,
+            error: Some(kind),
+        };
+        let result = protocol::read_bytes(protocol::MAX_READY, &mut stream);
+        assert!(stream.error.is_none(), "fault was never reached");
+        if kind == io::ErrorKind::Interrupted {
+            assert_eq!(result.unwrap(), payload);
+            assert_eq!(stream.position, payload.len() + 4);
+            assert_eq!(protocol::read_bytes(2, &mut stream).unwrap(), b"OK");
+            assert_eq!(stream.position, wire.len());
+        } else {
+            assert!(result.is_err());
+            assert_eq!(stream.position, fault);
+        }
+    }
 }
 
 fn typed<T: DeserializeOwned + Serialize>(data: &[u8]) {
@@ -205,6 +267,20 @@ mod tests {
                 );
                 readiness(&bytes);
             }
+        }
+    }
+
+    #[test]
+    fn injected_read_faults_cover_header_body_and_last_byte() {
+        for length in 0..=64 {
+            let payload = vec![0xa5; length];
+            for fault in 0..length + 4 {
+                fragmented_frames(&payload, fault);
+            }
+        }
+        let largest = vec![0; protocol::MAX_READY];
+        for fault in [0, 3, 4, largest.len() + 3] {
+            fragmented_frames(&largest, fault);
         }
     }
 

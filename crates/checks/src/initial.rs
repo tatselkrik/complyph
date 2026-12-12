@@ -125,10 +125,6 @@ pub(crate) fn evaluate(report: &Report, context: &Context, readable: bool) -> Ve
                 .map(move |text| (&u.location, text))
         })
         .collect();
-    static CONDITION: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)^(?:but\s+)?(?:if\b|unless\b|except\b|subject\s+to\b|provided\s+that\b)")
-            .unwrap()
-    });
     let duplicate_band = ["PH-HDMF-EE-HIGH-01", "PH-HDMF-EE-LOW-01"]
         .iter()
         .all(|id| {
@@ -144,7 +140,7 @@ pub(crate) fn evaluate(report: &Report, context: &Context, readable: bool) -> Ve
             let value=pattern.captures(text).and_then(|c|crate::hundredths(&c[1].replace(',',"")));
             ambiguous|=value.is_none();
             if evidence.len()<32 {evidence.push(Evidence{location:(*location).clone(),text:text.chars().take(1500).collect(),hundredths:value});} else {ambiguous=true;}
-            if let Some((next_location,next))=clauses.get(index+1).filter(|(_,next)|CONDITION.is_match(next)) {
+            if let Some((next_location,next))=clauses.get(index+1).filter(|(_,next)|crate::FOLLOWING_CONDITION.is_match(next)) {
                 ambiguous=true;
                 if evidence.len()<32 {evidence.push(Evidence{location:(*next_location).clone(),text:next.chars().take(1500).collect(),hundredths:None});}
             }
