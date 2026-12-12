@@ -278,7 +278,7 @@ jobs:
         run: python scripts/prepare-reader-diagnostics.py
       - name: Verify concurrent text and native OCR startup
         if: ${{ !inputs.reader_only }}
-        run: cargo test -p complyph-reader --test isolation --locked
+        run: cargo test -p complyph-reader --test isolation --locked -- --test-threads=6
       - name: Compare bounded startup cases across feature graphs
         if: ${{ !cancelled() }}
         run: python scripts/test-reader-startup.py

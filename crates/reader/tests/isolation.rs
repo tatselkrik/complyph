@@ -1,6 +1,20 @@
 //! Actual helper boundaries using fictional files and documents only.
 use complyph_extract::{Format, Status};
-use std::{fs, path::Path, process::Command, sync::atomic::AtomicBool};
+use std::{
+    fs,
+    path::Path,
+    process::Command,
+    sync::{Mutex, MutexGuard, atomic::AtomicBool},
+};
+
+fn scenario_lock() -> MutexGuard<'static, ()> {
+    // These scenarios share the Windows per-user profile queue. Isolate their
+    // workloads; the four-way thread/process probes inside each stay concurrent.
+    static SCENARIO: Mutex<()> = Mutex::new(());
+    SCENARIO
+        .lock()
+        .expect("A reader isolation scenario panicked")
+}
 fn helper() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_complyph-reader"))
 }
@@ -9,6 +23,7 @@ fn examples() -> std::path::PathBuf {
 }
 #[test]
 fn canaries_are_denied_and_selectable_text_matches_the_pure_reader() {
+    let _scenario = scenario_lock();
     let temp = tempfile::tempdir().unwrap();
     let protected = temp.path().join("protected");
     complyph_paths::secure_directory(&protected).unwrap();
@@ -55,6 +70,7 @@ fn canaries_are_denied_and_selectable_text_matches_the_pure_reader() {
 }
 #[test]
 fn confined_ocr_uses_prepared_code_and_model_and_preserves_originals() {
+    let _scenario = scenario_lock();
     if !cfg!(windows) && std::env::var_os("COMPLYPH_OCR_DIR").is_none() {
         assert_ne!(
             std::env::var("COMPLYPH_REQUIRE_READER_OCR").as_deref(),
@@ -107,6 +123,7 @@ fn confined_ocr_uses_prepared_code_and_model_and_preserves_originals() {
 #[cfg(windows)]
 #[test]
 fn concurrent_readers_keep_public_runtimes_and_denials_isolated() {
+    let _scenario = scenario_lock();
     let temp = tempfile::tempdir().unwrap();
     let protected = temp.path().join("protected");
     complyph_paths::secure_directory(&protected).unwrap();
@@ -160,6 +177,7 @@ fn concurrent_readers_keep_public_runtimes_and_denials_isolated() {
 #[cfg(windows)]
 #[test]
 fn separate_broker_processes_coordinate_profiles_and_preserve_denials() {
+    let _scenario = scenario_lock();
     let temp = tempfile::tempdir().unwrap();
     let protected = temp.path().join("protected");
     complyph_paths::secure_directory(&protected).unwrap();
@@ -203,6 +221,7 @@ fn separate_broker_processes_coordinate_profiles_and_preserve_denials() {
 }
 #[test]
 fn missing_or_cancelled_helper_cannot_receive_document_bytes() {
+    let _scenario = scenario_lock();
     let cancelled = AtomicBool::new(true);
     let missing = Path::new("this-reader-helper-does-not-exist");
     let error = complyph_reader::read(
@@ -221,6 +240,7 @@ fn missing_or_cancelled_helper_cannot_receive_document_bytes() {
 }
 #[test]
 fn direct_worker_without_valid_broker_metadata_never_opens_a_workspace() {
+    let _scenario = scenario_lock();
     let output = Command::new(helper())
         .args(["--worker", "{}"])
         .output()
