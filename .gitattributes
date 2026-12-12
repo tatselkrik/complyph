@@ -10,6 +10,11 @@
 library/starter/raw/** binary
 library/starter/text/** -whitespace
 
+# Protocol corpora are byte-exact, including JSON and truncated frames.
+fuzz/seeds/** -text
+fuzz/regressions/reader_frames/** -text
+fuzz/regressions/reader_readiness/** -text
+
 # Preserved reference publications are data for the offline legal library.
 library/starter/** linguist-vendored=true
 

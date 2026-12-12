@@ -48,6 +48,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p test_native_audit.py
           mkdir -p dist/security
           python3 scripts/audit-dependencies.py --output dist/security/dependency-audit.json
+          python3 scripts/audit-dependencies.py --lock fuzz/Cargo.lock --output dist/security/dependency-audit-fuzz.json
       - name: Prepare hash-pinned native advisory scanner
         run: bash scripts/prepare-native-audit.sh "$RUNNER_TEMP/complyph-native-tools"
       - name: Assess native dependencies
@@ -116,7 +117,30 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the pinned Rust toolchain
-        run: rustup toolchain install 1.100.0 --profile minimal --component clippy
+        run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt --component clippy
+      - name: Verify synthetic reader fuzz seeds and replay
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_reader_fuzz.py
+          python3 scripts/reader_fuzz_seeds.py
+          cargo fmt --manifest-path fuzz/Cargo.toml --check
+          cargo test --manifest-path fuzz/Cargo.toml --lib --locked
+          cargo clippy --manifest-path fuzz/Cargo.toml --lib --tests --locked -- -D warnings
+      - name: Prepare the pinned isolated fuzz tools
+        run: |
+          rustup toolchain install nightly-2026-12-11 --profile minimal
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          cargo fetch --manifest-path fuzz/Cargo.toml --locked
+      - name: Fuzz bounded reader protocol inputs with ASan
+        timeout-minutes: 12
+        run: python3 scripts/run-reader-fuzz.py --seconds 20 --output-directory dist/reader-fuzz
+      - name: Preserve synthetic fuzz evidence and failing inputs
+        if: ${{ always() && hashFiles('dist/reader-fuzz/summary.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: complyph-reader-fuzz
+          path: dist/reader-fuzz/
+          if-no-files-found: error
+          retention-days: 14
       - name: Protect the CI resolver runtime files
         run: |
           set -euo pipefail
@@ -169,6 +193,20 @@ jobs:
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt --component clippy
       - name: Check formatting
         run: cargo fmt --all --check
+      - name: Verify synthetic reader fuzz seeds and replay
+        if: ${{ !inputs.reader_only }}
+        shell: pwsh
+        run: |
+          python -m unittest discover -s scripts/tests -p test_reader_fuzz.py
+          if ($LASTEXITCODE -ne 0) { throw 'Fuzz runner/seed checks failed.' }
+          python scripts/reader_fuzz_seeds.py
+          if ($LASTEXITCODE -ne 0) { throw 'Fuzz seed integrity failed.' }
+          cargo fmt --manifest-path fuzz/Cargo.toml --check
+          if ($LASTEXITCODE -ne 0) { throw 'Fuzz harness formatting failed.' }
+          cargo test --manifest-path fuzz/Cargo.toml --lib --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Windows fuzz seed replay failed.' }
+          cargo clippy --manifest-path fuzz/Cargo.toml --lib --tests --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { throw 'Fuzz harness warnings failed.' }
       - name: Check installer verification syntax
         shell: pwsh
         run: |

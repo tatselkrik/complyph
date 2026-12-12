@@ -1,0 +1,7 @@
+{
+  "profile": "reader-fuzz-toolchain-v1",
+  "nightly": "nightly-2026-12-11",
+  "cargo_fuzz": "0.13.2",
+  "libfuzzer_sys": "0.4.13",
+  "target": "x86_64-unknown-linux-gnu"
+}

@@ -1,0 +1,43 @@
+[package]
+name = "complyph-reader-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+resolver = "3"
+
+[features]
+fuzzing = ["dep:libfuzzer-sys"]
+
+[dependencies]
+complyph-reader = { path = "../crates/reader" }
+serde = "=1.0.229"
+serde_json = "=1.0.157"
+libfuzzer-sys = { version = "=0.4.13", optional = true }
+
+[[bin]]
+name = "reader_frames"
+path = "fuzz_targets/reader_frames.rs"
+test = false
+doc = false
+required-features = ["fuzzing"]
+
+[[bin]]
+name = "reader_readiness"
+path = "fuzz_targets/reader_readiness.rs"
+test = false
+doc = false
+required-features = ["fuzzing"]
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false

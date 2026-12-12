@@ -220,3 +220,5 @@ The [dependency maintenance pass](docs/DEPENDENCY_MAINTENANCE.md) replaces direc
 Windows document readers coordinate profile creation and cleanup across application processes, with cancellable, bounded waiting before document transfer. The [CI/startup investigation](docs/CI_FAILURE_INVESTIGATION.md) records the reproduced failures and regression checks. Native review fingerprints retain live risk telemetry without treating daily EPSS dates as changed vulnerability content.
 
 Word files with duplicate ZIP part names are rejected before extraction. A [bounded adversarial-input profile](docs/ADVERSARIAL_INPUTS.md) exercises corrupt documents, compressed-data limits, hostile XML, worker failures and recovery while preserving originals and saved reviews.
+
+The development-only [reader protocol fuzzing profile](docs/READER_FUZZING.md) adds byte-exact synthetic seeds, stable Windows/Linux replay and bounded coverage-guided Linux checks of framing and readiness validation. It does not launch workers or fuzz native document parsers; real confinement and recovery checks remain separate.
