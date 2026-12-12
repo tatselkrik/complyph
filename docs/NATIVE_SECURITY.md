@@ -80,6 +80,18 @@ The inventory, build/native source bindings, patch bytes, scanner fingerprint
 policy and **2027-01-01** expiry are unchanged. All matches remain visible and a
 fresh full CI assessment is required.
 
+On **12 December 2026**, candidate CI stopped on three changed OSV fingerprints.
+OpenJPIP CVE-2026-147812 gained duplicate affected-range extraction provenance
+and reordered references; its description, affected commits/versions and
+server-only scope are unchanged. Zlib CVE-2026-85091 changed record and
+signature-modification timestamps while retaining the same affected range,
+`gzwrite` description, fixed commit and Vanir code signatures. The exact current
+payloads were compared with the prior assessments and the three reviews were
+revalidated against the unchanged pinned features/call surface described above.
+Only their full fingerprints and reasons changed. Source/build bindings,
+inventory, other reviews, scanner policy and expiry remain unchanged; a new
+full CI scan is required. The unpatched unused gzip writer remains visible.
+
 Grype review fingerprints use the explicit `vulnerability-content-v1` policy.
 Only daily EPSS exploit-probability telemetry and Grype's derived risk value
 are excluded from the fingerprint; both remain visible in the report and raw

@@ -221,10 +221,10 @@
       "component": "pdfium-zlib",
       "advisory": "CVE-2026-85091",
       "source": "osv-commit",
-      "advisory_sha256": "75f775f38d5f3a6f4fbd41b13b434f09b995e5e29b214101c1c28ccec4e4a124",
+      "advisory_sha256": "97aec3c777ad3bce7500b9f0e5c9e2fcf040aa41ec914e2273c9be6ba5e51770",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
-      "reason": "Revalidated on 2026-12-10: the current OSV advisory still concerns gzwrite state after a failed gzip-file write, with fixed event df84af25dc1942490e1d1c899a07619152a46148. The defect requires the gz* file-writing API, an underlying failed write and a subsequent write using the same gzip state. ComplyPH uses PDFium only to render a memory buffer into bitmaps; it exposes no PDF/font/gzip file-output API. Confined workers also cannot open output files. The bundled upstream zlib base remains affected in that unused writer path; this is a bounded call-surface assessment, not a claim that all zlib code is patched.",
+      "reason": "Revalidated on 2026-12-12: OSV changes its record/signature-modification timestamps while retaining the same gzwrite description, affected range, fixed commit df84af25dc1942490e1d1c899a07619152a46148 and Vanir code signatures. The defect requires the gz* file-writing API, an underlying failed write and a subsequent write using the same gzip state. ComplyPH uses PDFium only to render a memory buffer into bitmaps; it exposes no PDF/font/gzip file-output API. Confined workers also cannot open output files. The bundled upstream zlib base remains affected in that unused writer path; this is a bounded call-surface assessment, not a claim that all zlib code is patched.",
       "evidence": [
         "https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148",
         "https://github.com/tatselkrik/complyph/blob/35b876cb482e0ae1eb6007537615f76ae15c5e16/crates/ocr/src/native.rs"
@@ -234,10 +234,10 @@
       "component": "ocr-openjpeg",
       "advisory": "CVE-2026-147812",
       "source": "osv-commit",
-      "advisory_sha256": "0b72dfd050ca20bd0b2880854b2c62ce31187e771f3310d85aa11a9abae2b71b",
+      "advisory_sha256": "74bae69823756e351287d3afb070f81ca6d585acf60f0da9d0214e1a71541c49",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
-      "reason": "Reviewed on 2026-12-10. This advisory concerns the optional OpenJPIP server's sock_manager.c receive_stream network path, not the OpenJPEG decoder. The bound preparation script installs tesseract[core]; its Leptonica dependency selects the ordinary OpenJPEG codec without jpip or tools features. The inventory-hashed OpenJPEG port maps the absent jpip feature to BUILD_JPIP=OFF. The affected OpenJPIP server target is therefore excluded from this pinned Windows build. This is a feature-specific assessment, not a claim that the upstream OpenJPIP code is patched.",
+      "reason": "Revalidated on 2026-12-12: OSV adds duplicate affected-range extraction provenance and reorders unchanged references; the description, affected commits/versions and OpenJPIP-only scope are unchanged. This advisory concerns the optional OpenJPIP server's sock_manager.c receive_stream network path, not the OpenJPEG decoder. The bound preparation script installs tesseract[core]; its Leptonica dependency selects the ordinary OpenJPEG codec without jpip or tools features. The inventory-hashed OpenJPEG port maps the absent jpip feature to BUILD_JPIP=OFF. The affected OpenJPIP server target is therefore excluded from this pinned Windows build. This is a feature-specific assessment, not a claim that the upstream OpenJPIP code is patched.",
       "evidence": [
         "https://osv.dev/vulnerability/CVE-2026-147812",
         "https://github.com/tatselkrik/complyph/blob/0b08bbb0534a0189c378ed0add29aa44766c5040/scripts/prepare-ocr-windows.ps1#L41",
@@ -250,10 +250,10 @@
       "component": "pdfium-openjpeg",
       "advisory": "CVE-2026-147812",
       "source": "osv-commit",
-      "advisory_sha256": "0b72dfd050ca20bd0b2880854b2c62ce31187e771f3310d85aa11a9abae2b71b",
+      "advisory_sha256": "74bae69823756e351287d3afb070f81ca6d585acf60f0da9d0214e1a71541c49",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
-      "reason": "Reviewed on 2026-12-10. This advisory is in the OpenJPIP server's sock_manager.c receive_stream path. The pinned PDFium third_party/BUILD.gn fx_libopenjpeg target lists the codec source files and does not compile the OpenJPIP server/socket module. ComplyPH uses the memory-only PDF rendering API, not a JPIP server. This applies to the inventory-bound PDFium producer/source/archive; the existing prebuilt-binary association and reproducibility limits remain.",
+      "reason": "Revalidated on 2026-12-12: OSV adds duplicate affected-range extraction provenance and reorders unchanged references; the description, affected commits/versions and OpenJPIP-only scope are unchanged. This advisory is in the OpenJPIP server's sock_manager.c receive_stream path. The pinned PDFium third_party/BUILD.gn fx_libopenjpeg target lists the codec source files and does not compile the OpenJPIP server/socket module. ComplyPH uses the memory-only PDF rendering API, not a JPIP server. This applies to the inventory-bound PDFium producer/source/archive; the existing prebuilt-binary association and reproducibility limits remain.",
       "evidence": [
         "https://osv.dev/vulnerability/CVE-2026-147812",
         "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/BUILD.gn#419",
