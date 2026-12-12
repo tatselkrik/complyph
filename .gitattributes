@@ -14,6 +14,7 @@ library/starter/text/** -whitespace
 fuzz/seeds/** -text
 fuzz/regressions/reader_frames/** -text
 fuzz/regressions/reader_readiness/** -text
+fuzz/regressions/reading_metadata/** -text
 
 # Preserved reference publications are data for the offline legal library.
 library/starter/** linguist-vendored=true

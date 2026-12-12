@@ -33,3 +33,7 @@ This file holds reusable project decisions and verified lessons. Current instruc
 ## 2026-12-10
 
 - CI signature verification must target the actual PR head, not GitHub's generated merge commit, and bind the response to that exact SHA. Require the boolean `verified` value and `reason: valid`; do not accept truthy strings or another commit's signature. GitHub's documented GraphQL `createCommitOnBranch` path supports server-side signing; its returned signature and tree still require verification before promotion.
+
+## 2026-12-12
+
+- Keep coverage-guided tooling in the excluded `fuzz/` workspace, with its own lockfile and dated nightly. Stable Windows/Linux replay must include healthy accepted controls as well as malformed seeds; an always-rejecting validator must fail. Retain byte-exact synthetic seeds and minimized failures, preserve the application toolchain, and treat pure protocol/metadata checks separately from real OS confinement, native parsing and recognition accuracy. Follow `docs/READER_FUZZING.md`.

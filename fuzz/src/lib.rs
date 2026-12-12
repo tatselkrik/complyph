@@ -1,4 +1,6 @@
 //! Synthetic, memory-only protocol oracles shared by fuzzing and stable replay.
+pub mod metadata;
+
 use complyph_reader::protocol::{self, Handshake, Probe, Ready, Reply, Startup};
 use serde::{Serialize, de::DeserializeOwned};
 use std::io::{self, Cursor, Write};

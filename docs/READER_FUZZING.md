@@ -2,7 +2,7 @@
 
 The isolated `fuzz/` workspace tests ComplyPH's pure protocol code. It is excluded
 from the application workspace, has its own committed lockfile, and does not
-change the stable app toolchain or shipped dependencies. Its 48 deterministic
+change the stable app toolchain or shipped dependencies. Its 73 deterministic
 synthetic seeds reuse the message shapes and failure boundaries exercised by the
 [Windows recovery tests](WINDOWS_READER_RECOVERY.md).
 
@@ -19,6 +19,14 @@ synthetic seeds reuse the message shapes and failure boundaries exercised by the
   optional Landlock field must remain optional. Stable replay requires healthy
   platform/version seeds to be accepted, so rejecting every proof cannot produce
   a passing result. Both Windows socket-denial forms are seeded and replayed.
+- `reading_metadata` checks pure saved-reading validators. Healthy current and
+  legacy OCR records must remain accepted; mixed provenance, incorrect model,
+  renderer or confidence thresholds, missing/misaligned pages, more than twenty
+  pages and invalid processing metadata must fail. It checks UTF-8 uncertainty
+  boundaries, reversed/overflowing ranges and confidence limits. Processing tests
+  cover zero/maximum image dimensions, signed skew extremes and invalid contrast
+  bounds. Word cache checks require the current reading profile and keep OCR
+  metadata separate from plain-text caches. No OCR recognition is performed.
 
 Inputs are capped at 16 KiB. Frame decoding uses limits of 0, 1, 64 and 8192 bytes;
 these bounded protocol targets do not allocate the full document/report limits.
@@ -74,7 +82,7 @@ limits; ASan needs a large virtual address space. CI also bounds the overall ste
 and job. A fixed engine seed aids comparison; execution counts and explored paths
 can still vary with host speed.
 
-The existing Linux job runs both targets; no required CI job is removed or
+The existing Linux job runs all three targets; no required CI job is removed or
 renamed. The Windows job runs seed/regression replay and warning checks. The
 security job audits the separate fuzz lockfile as well as the application graph.
 Linux evidence in `complyph-reader-fuzz` includes tool/build logs, summary,

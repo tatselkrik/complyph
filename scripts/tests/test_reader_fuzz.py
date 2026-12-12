@@ -16,7 +16,7 @@ spec.loader.exec_module(runner)
 
 class ReaderFuzz(unittest.TestCase):
     def test_reviewed_seeds_are_deterministic_and_version_bound(self):
-        self.assertEqual(seeds.verify(), 48)
+        self.assertEqual(seeds.verify(), 73)
         self.assertNotEqual(seeds.seeds('synthetic-old'), seeds.seeds('synthetic-new'))
 
     def test_modified_missing_or_unexpected_seed_is_rejected(self):

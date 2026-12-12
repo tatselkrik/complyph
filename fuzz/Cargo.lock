@@ -182,6 +182,7 @@ dependencies = [
 name = "complyph-reader-fuzz"
 version = "0.0.0"
 dependencies = [
+ "complyph-extract",
  "complyph-reader",
  "libfuzzer-sys",
  "serde",

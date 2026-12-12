@@ -1,5 +1,6 @@
 """Generate/check synthetic protocol seeds; never read document or user storage."""
 import argparse
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -8,7 +9,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_CASE = 16 * 1024
-TARGETS = ('reader_frames', 'reader_readiness')
+TARGETS = ('reader_frames', 'reader_readiness', 'reading_metadata')
 
 
 def encoded(value):
@@ -90,7 +91,67 @@ def seeds(version):
     add('reader_readiness', 'wrong-type.json', encoded(dict(linux, tcp_denied='true')))
     add('reader_readiness', 'missing-fields.json', b'{}\n')
     add('reader_readiness', 'truncated.json', encoded(linux)[:64])
+    for name, value in metadata_cases().items():
+        add('reading_metadata', name, encoded(value))
     return result
+
+
+def metadata_cases():
+    processing = dict(width=2800, height=2800, deskew_hundredths=300,
+                      contrast_stretched=False, contrast_low=0, contrast_high=255,
+                      skew_limit_reached=False, table_lines_detected=False)
+    unit = dict(location=dict(type='pdf_page', page=1), text='é₱😀 SYNTHETIC')
+    page = dict(page=1, words=1, uncertain=[dict(start=0, end=2, confidence=7999)],
+                processing=processing)
+    current = dict(engine='complyph-ocr-2', format='pdf', status='ready',
+                   summary='SYNTHETIC OCR METADATA ONLY', units=[unit], warnings=[],
+                   ocr=dict(engine_version='synthetic', renderer='pdfium-8165', language='eng',
+                            model_sha256='7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2',
+                            confidence_threshold=8000, pages=[page],
+                            processing=dict(profile='complyph-raster-1', settings=dict(
+                                rotation='none', layout='auto', enhance_scan=True))))
+    legacy = copy.deepcopy(current)
+    legacy['engine'] = 'complyph-ocr-1'
+    del legacy['ocr']['processing']
+    del legacy['ocr']['pages'][0]['processing']
+    word = dict(engine='complyph-text-2', format='docx', status='ready',
+                summary='SYNTHETIC CACHE METADATA ONLY', warnings=[],
+                units=[dict(location=dict(type='word_paragraph', part='word/document.xml',
+                                          paragraph=1, table_cell=None), text='SYNTHETIC WORD')],
+                reading=dict(profile='word-xml-3', details=[]))
+    old_word = copy.deepcopy(word)
+    old_word['reading']['profile'] = 'word-xml-2'
+    missing_word = copy.deepcopy(word)
+    del missing_word['reading']
+    pdf = dict(engine='complyph-text-2', format='pdf', status='ready',
+               summary='SYNTHETIC PDF CACHE ONLY', warnings=[], units=[unit])
+    cases = {'ocr-current.json': current, 'ocr-legacy.json': legacy,
+             'text-word-current.json': word, 'text-word-old.json': old_word,
+             'text-word-missing-profile.json': missing_word, 'text-pdf.json': pdf}
+    for count, name in [(20, 'ocr-twenty-pages.json'), (21, 'ocr-too-many-pages.json')]:
+        report = copy.deepcopy(current)
+        report['units'] = [dict(location=dict(type='pdf_page', page=i), text=unit['text'])
+                           for i in range(1, count + 1)]
+        report['ocr']['pages'] = [dict(copy.deepcopy(page), page=i) for i in range(1, count + 1)]
+        cases[name] = report
+    for field, value in [('start', 1), ('end', 1), ('end', 18446744073709551615),
+                         ('confidence', 8000)]:
+        report = copy.deepcopy(current)
+        report['ocr']['pages'][0]['uncertain'][0][field] = value
+        cases[f'ocr-unsafe-{field}-{value}.json'] = report
+    hybrid = copy.deepcopy(legacy)
+    hybrid['ocr']['processing'] = copy.deepcopy(current['ocr']['processing'])
+    cases['ocr-mixed-provenance.json'] = hybrid
+    wrong_model = copy.deepcopy(current)
+    wrong_model['ocr']['model_sha256'] = 'synthetic-invalid'
+    cases['ocr-wrong-model.json'] = wrong_model
+    cases['processing-valid.json'] = processing
+    for field, values in [('width', [0, 2801, 4294967295]), ('height', [0, 2801]),
+                          ('deskew_hundredths', [-32768, -301, 301, 32767]),
+                          ('contrast_high', [0])]:
+        for value in values:
+            cases[f'processing-{field}-{value}.json'] = dict(processing, **{field: value})
+    return cases
 
 
 def verify(root=ROOT, *, write=False):

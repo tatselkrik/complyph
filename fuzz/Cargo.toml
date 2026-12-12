@@ -16,6 +16,7 @@ fuzzing = ["dep:libfuzzer-sys"]
 
 [dependencies]
 complyph-reader = { path = "../crates/reader" }
+complyph-extract = { path = "../crates/extract" }
 serde = "=1.0.229"
 serde_json = "=1.0.157"
 libfuzzer-sys = { version = "=0.4.13", optional = true }
@@ -30,6 +31,13 @@ required-features = ["fuzzing"]
 [[bin]]
 name = "reader_readiness"
 path = "fuzz_targets/reader_readiness.rs"
+test = false
+doc = false
+required-features = ["fuzzing"]
+
+[[bin]]
+name = "reading_metadata"
+path = "fuzz_targets/reading_metadata.rs"
 test = false
 doc = false
 required-features = ["fuzzing"]
