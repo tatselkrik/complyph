@@ -118,13 +118,24 @@ impl ReviewTools {
                 ui.label("Preparing PDF locally…");
             }
         });
-        if let Some((error, message)) = &self.message {
-            ui.colored_label(if *error { RED } else { GREEN }, message);
-        }
+
         widgets::muted(
             ui,
             "Exports contain saved excerpts, citations and saved notes. Save pending edits first. Follow-up statuses never change the automated result.",
         );
+    }
+
+    pub fn export_status(&self, ui: &mut Ui) {
+        if let Some((error, message)) = &self.message {
+            ui.colored_label(
+                if *error {
+                    palette(ui).red
+                } else {
+                    palette(ui).green
+                },
+                message,
+            );
+        }
     }
 
     pub fn document(&mut self, ui: &mut Ui, workspace: &Workspace, state: &ReviewWorkflow) {
@@ -136,6 +147,19 @@ impl ReviewTools {
             });
     }
 
+    pub fn finding_button(&self, ui: &mut Ui, state: &ReviewWorkflow, rule: &str) {
+        let id = egui::Id::unique(("finding-notes", &state.review_fingerprint, rule));
+        let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+        let label = if open {
+            "Close editor"
+        } else {
+            "Review finding"
+        };
+        if widgets::primary(ui, label, true).clicked() {
+            ui.data_mut(|d| d.insert_temp(id, !open));
+        }
+    }
+
     pub fn finding(
         &mut self,
         ui: &mut Ui,
@@ -143,12 +167,14 @@ impl ReviewTools {
         state: &ReviewWorkflow,
         rule: &str,
     ) {
-        ui.label(
-            RichText::new(format!("Human follow-up: {}", state.status(rule).label())).strong(),
+        widgets::muted(
+            ui,
+            &format!("Human follow-up · {}", state.status(rule).label()),
         );
-        egui::CollapsingHeader::new("Reviewer notes and status")
-            .id_salt(("finding-notes", &state.review_fingerprint, rule))
-            .show(ui, |ui| self.editor(ui, workspace, state, Some(rule)));
+        let id = egui::Id::unique(("finding-notes", &state.review_fingerprint, rule));
+        if ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
+            self.editor(ui, workspace, state, Some(rule));
+        }
     }
 
     fn editor(

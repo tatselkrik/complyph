@@ -245,6 +245,8 @@ pub struct Preferences {
     pub remember_page: bool,
     pub last_page: String,
     pub show_full_paths: bool,
+    #[serde(default)]
+    pub dark_mode: bool,
 }
 
 impl Default for Preferences {
@@ -253,6 +255,7 @@ impl Default for Preferences {
             remember_page: true,
             last_page: "review".to_owned(),
             show_full_paths: false,
+            dark_mode: false,
         }
     }
 }
@@ -535,10 +538,17 @@ impl Workspace {
         Ok(saved)
     }
     pub fn reviews(&self) -> Result<Vec<SavedReview>> {
-        let mut statement = self
-            .connection
-            .prepare("SELECT id,document_id,created_at,value FROM review_runs ORDER BY id DESC")?;
-        let rows = statement.query_map([], |r| {
+        self.recent_reviews(-1)
+    }
+    /// Read one snapshot for the dashboard without loading the review archive.
+    pub fn latest_review(&self) -> Result<Option<SavedReview>> {
+        Ok(self.recent_reviews(1)?.pop())
+    }
+    fn recent_reviews(&self, limit: i64) -> Result<Vec<SavedReview>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id,document_id,created_at,value FROM review_runs ORDER BY id DESC LIMIT ?1",
+        )?;
+        let rows = statement.query_map([limit], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, i64>(1)?,
@@ -773,6 +783,7 @@ mod tests {
         let original = temp.path().join("Synthetic contract.DOCX");
         fs::write(&original, b"synthetic fixture; extraction is not performed").unwrap();
         let expected = Preferences {
+            dark_mode: true,
             show_full_paths: true,
             last_page: "documents".into(),
             ..Default::default()
@@ -857,6 +868,16 @@ mod tests {
     }
 
     #[test]
+    fn existing_preferences_keep_the_light_theme() {
+        let prefs: Preferences = serde_json::from_str(
+            r#"{"remember_page":false,"last_page":"library","show_full_paths":true}"#,
+        )
+        .unwrap();
+        assert!(!prefs.dark_mode && prefs.show_full_paths && !prefs.remember_page);
+        assert_eq!(prefs.last_page, "library");
+    }
+
+    #[test]
     fn malformed_saved_preferences_are_reported_instead_of_overwritten() {
         let temp = TempDir::new().unwrap();
         let paths = WorkspacePaths::under(temp.path().join("data"));
@@ -893,10 +914,14 @@ mod tests {
             "synthetic-hash",
             complyph_checks::Context::default(),
         );
+        assert!(workspace.latest_review().unwrap().is_none());
+        workspace.save_review(document.id, review.clone()).unwrap();
         let saved = workspace.save_review(document.id, review).unwrap();
         drop(workspace);
         let workspace = Workspace::open(&paths).unwrap();
         let reports = workspace.reviews().unwrap();
+        assert_eq!(reports.len(), 2);
+        assert_eq!(workspace.latest_review().unwrap().unwrap().id, saved.id);
         assert_eq!(reports[0].id, saved.id);
         assert_eq!(reports[0].review.document_sha256, "synthetic-hash");
         assert_eq!(

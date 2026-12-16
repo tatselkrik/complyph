@@ -661,6 +661,8 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
     let mut startup = metadata.startup;
     startup.windows_desktop = Some(crate::protocol::WindowsDesktop {
         station: desktop.name.clone(),
+        desktop: desktop.desktop_name.clone(),
+        shared_station: desktop.shared,
         foreign_station: desktop.original_name.clone(),
     });
     let encoded =
@@ -682,7 +684,7 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
             return Err(error("prepare its inherited pipe handles"));
         }
     }
-    let desktop_path = wide(format!("{}\\Reader", desktop.name));
+    let desktop_path = wide(format!("{}\\{}", desktop.name, desktop.desktop_name));
     let child = suspended(Launch {
         executable: &executable,
         runtime: &metadata.runtime,
@@ -693,6 +695,9 @@ pub fn broker(encoded: &std::ffi::OsStr) -> Result<u32, String> {
         desktop: Some(&desktop_path),
         ocr: startup.settings.is_some(),
     })?;
+    if desktop.shared {
+        desktop::restrict_job(child.job.as_raw_handle())?;
+    }
     // Close all launcher copies BEFORE the lowbox runs or can send readiness.
     // The launcher never reads the public bootstrap or any document frame.
     for (index, kind) in kinds.iter().enumerate() {

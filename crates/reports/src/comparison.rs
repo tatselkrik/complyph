@@ -92,11 +92,12 @@ pub fn render_comparison_pdf(comparison: &DocumentComparison) -> Result<Vec<u8>>
             "removed" => [0.63, 0.15, 0.15],
             _ => [0.32, 0.37, 0.41],
         };
-        layout.paragraph(
+        layout.paragraph_inset(
             &format!("{prefix} [{location}] {}", row.text),
             10.0,
             false,
             color,
+            Some(color),
         )?;
     }
     layout.heading("Finding comparison and separate human follow-up")?;
@@ -105,7 +106,7 @@ pub fn render_comparison_pdf(comparison: &DocumentComparison) -> Result<Vec<u8>>
     }
     for finding in &comparison.findings {
         layout.heading(&format!("{} | {}", finding.rule_id, finding.title))?;
-        layout.body(finding.change.label())?;
+        layout.paragraph(finding.change.label(), 11., true, TEAL)?;
         layout.body(&format!(
             "Earlier result: {} | Follow-up: {}",
             finding

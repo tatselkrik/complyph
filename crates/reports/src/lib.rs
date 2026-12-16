@@ -21,6 +21,9 @@ const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
 const WIDTH: f32 = 595.28;
 const HEIGHT: f32 = 841.89;
 const LEFT: f32 = 48.0;
+const INK: [f32; 3] = [0.08, 0.17, 0.29];
+const TEAL: [f32; 3] = [0.02, 0.38, 0.35];
+const RULE: [f32; 3] = [0.81, 0.85, 0.88];
 const RIGHT: f32 = WIDTH - 48.0;
 const REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Lato-Regular.ttf");
 const BOLD: &[u8] = include_bytes!("../../../assets/fonts/Lato-Bold.ttf");
@@ -65,8 +68,13 @@ struct Line {
     bold: bool,
     color: [f32; 3],
 }
+struct Block {
+    rect: [f32; 4],
+    color: [f32; 3],
+}
 struct Page {
     lines: Vec<Line>,
+    blocks: Vec<Block>,
 }
 struct Layout {
     pages: Vec<Page>,
@@ -92,6 +100,20 @@ impl Layout {
             return Err(ExportError::Invalid("This report exceeds the 200-page PDF limit. Copy the full report JSON for its complete history.".into()));
         }
         self.pages.push(Page {
+            blocks: vec![
+                Block {
+                    rect: [0., HEIGHT - 52., WIDTH, 52.],
+                    color: INK,
+                },
+                Block {
+                    rect: [0., HEIGHT - 54., WIDTH, 2.],
+                    color: [0.24, 0.72, 0.65],
+                },
+                Block {
+                    rect: [LEFT, 48., RIGHT - LEFT, 0.8],
+                    color: RULE,
+                },
+            ],
             lines: vec![
                 Line {
                     text: "ComplyPH".into(),
@@ -103,10 +125,10 @@ impl Layout {
                 },
                 Line {
                     text: "LOCAL DOCUMENT REVIEW".into(),
-                    x: RIGHT - 145.0,
+                    x: RIGHT - 116.0,
                     y: HEIGHT - 32.0,
-                    size: 8.0,
-                    bold: false,
+                    size: 8.5,
+                    bold: true,
                     color: [0.98, 0.96, 0.91],
                 },
             ],
@@ -121,6 +143,18 @@ impl Layout {
         Ok(())
     }
     fn paragraph(&mut self, text: &str, size: f32, bold: bool, color: [f32; 3]) -> Result<()> {
+        self.paragraph_inset(text, size, bold, color, None)
+    }
+
+    fn paragraph_inset(
+        &mut self,
+        text: &str,
+        size: f32,
+        bold: bool,
+        color: [f32; 3],
+        bar: Option<[f32; 3]>,
+    ) -> Result<()> {
+        let left = LEFT + if bar.is_some() { 13. } else { 0. };
         self.bytes = self
             .bytes
             .checked_add(text.len())
@@ -142,7 +176,7 @@ impl Layout {
             let mut width = 0.0;
             for c in paragraph.chars() {
                 let next = advance(font, c, size)?;
-                if width + next > RIGHT - LEFT - 2.0 && !line.is_empty() {
+                if width + next > RIGHT - left - 2.0 && !line.is_empty() {
                     if let Some(space) = line.rfind(' ') {
                         let tail = line[space + 1..].to_owned();
                         lines.push(line[..space].to_owned());
@@ -157,7 +191,7 @@ impl Layout {
                         lines.push(std::mem::take(&mut line));
                         width = 0.0;
                     }
-                    if width + next > RIGHT - LEFT - 2.0 && !line.is_empty() {
+                    if width + next > RIGHT - left - 2.0 && !line.is_empty() {
                         lines.push(std::mem::take(&mut line));
                         width = 0.0;
                     }
@@ -169,9 +203,16 @@ impl Layout {
         }
         for text in lines {
             self.ensure(size * 1.4)?;
-            self.pages.last_mut().expect("page").lines.push(Line {
+            let page = self.pages.last_mut().expect("page");
+            if let Some(color) = bar {
+                page.blocks.push(Block {
+                    rect: [LEFT, self.y - size * 0.4, 2.5, size * 1.4],
+                    color,
+                });
+            }
+            page.lines.push(Line {
                 text,
-                x: LEFT,
+                x: left,
                 y: self.y,
                 size,
                 bold,
@@ -183,15 +224,22 @@ impl Layout {
         Ok(())
     }
     fn body(&mut self, text: &str) -> Result<()> {
-        self.paragraph(text, 10.0, false, [0.12, 0.16, 0.20])
+        self.paragraph(text, 10.5, false, [0.12, 0.16, 0.20])
     }
     fn muted(&mut self, text: &str) -> Result<()> {
-        self.paragraph(text, 8.5, false, [0.32, 0.37, 0.41])
+        self.paragraph(text, 9.0, false, [0.28, 0.34, 0.41])
     }
     fn heading(&mut self, text: &str) -> Result<()> {
-        self.ensure(58.0)?;
-        self.y -= 10.0;
-        self.paragraph(text, 13.0, true, [0.08, 0.17, 0.29])
+        self.ensure(86.)?;
+        self.pages.last_mut().expect("page").blocks.push(Block {
+            rect: [LEFT, self.y + 2., RIGHT - LEFT, 0.8],
+            color: RULE,
+        });
+        self.y -= 18.;
+        self.paragraph(text, 14.0, true, INK)
+    }
+    fn quote(&mut self, text: &str, bar: [f32; 3]) -> Result<()> {
+        self.paragraph_inset(text, 10.5, false, INK, Some(bar))
     }
     fn event(&mut self, event: &ReviewEvent) -> Result<()> {
         let change = match (event.previous_status, event.new_status) {
@@ -243,7 +291,28 @@ pub fn render_pdf(workflow: &ReviewWorkflow) -> Result<Vec<u8>> {
 
 fn append_review(layout: &mut Layout, workflow: &ReviewWorkflow) -> Result<()> {
     layout.paragraph(&workflow.document_name, 20.0, true, [0.08, 0.17, 0.29])?;
-    layout.body(&format!("Document review #{}", workflow.saved.id))?;
+    layout.paragraph(
+        &format!(
+            "Document review #{}   /   {} automated checks",
+            workflow.saved.id,
+            workflow.saved.review.findings.len()
+        ),
+        11.,
+        true,
+        TEAL,
+    )?;
+    let mut outcomes = BTreeMap::new();
+    for finding in &workflow.saved.review.findings {
+        *outcomes.entry(finding.outcome.label()).or_insert(0usize) += 1;
+    }
+    if !outcomes.is_empty() {
+        let summary = outcomes
+            .into_iter()
+            .map(|(label, n)| format!("{label}  {n}"))
+            .collect::<Vec<_>>()
+            .join("     /     ");
+        layout.paragraph_inset(&summary, 10.5, true, INK, Some(TEAL))?;
+    }
     if let Some(version) = &workflow.document_version {
         layout.muted(&format!(
             "Document version #{} | Retained reading: {}",
@@ -281,8 +350,15 @@ fn append_review(layout: &mut Layout, workflow: &ReviewWorkflow) -> Result<()> {
         layout.event(event)?;
     }
     for (index, finding) in workflow.saved.review.findings.iter().enumerate() {
+        // Keep the result and initial explanation with the finding title.
+        layout.ensure(160.)?;
         layout.heading(&format!("{}. {}", index + 1, finding.title))?;
-        layout.body(&format!("Automated result: {}", finding.outcome.label()))?;
+        layout.paragraph(
+            &format!("Automated result: {}", finding.outcome.label()),
+            11.,
+            true,
+            INK,
+        )?;
         layout.body(&finding.explanation)?;
         if let Some(review) = &finding.library_review {
             layout.body(&format!(
@@ -391,14 +467,21 @@ fn append_review(layout: &mut Layout, workflow: &ReviewWorkflow) -> Result<()> {
             layout.body("No supported document passage was recorded.")?;
         }
         for evidence in &finding.evidence {
+            layout.ensure(45.)?;
             layout.muted(&format!(
                 "Recorded document passage | {}",
                 evidence.location.label()
             ))?;
-            layout.body(&evidence.text)?;
+            layout.quote(&evidence.text, [0.79, 0.51, 0.11])?;
         }
-        layout.body(&format!("Supporting provision: {}", finding.article))?;
-        layout.body(&finding.legal_quote)?;
+        layout.ensure(56.)?;
+        layout.paragraph(
+            &format!("Supporting provision: {}", finding.article),
+            10.,
+            true,
+            TEAL,
+        )?;
+        layout.quote(&finding.legal_quote, TEAL)?;
         let history: Vec<_> = workflow
             .events
             .iter()
@@ -599,14 +682,14 @@ fn encode(
     let f2 = embed_font(&mut doc, BOLD, bold, &chars, "Lato-Bold")?;
     let mut children = Vec::new();
     for page in pages {
-        let mut operations = vec![
-            Operation::new("rg", vec![0.08.into(), 0.17.into(), 0.29.into()]),
-            Operation::new(
-                "re",
-                vec![0.into(), (HEIGHT - 52.0).into(), WIDTH.into(), 52.into()],
-            ),
-            Operation::new("f", vec![]),
-        ];
+        let mut operations = Vec::new();
+        for block in &page.blocks {
+            operations.extend([
+                Operation::new("rg", block.color.into_iter().map(Object::Real).collect()),
+                Operation::new("re", block.rect.into_iter().map(Object::Real).collect()),
+                Operation::new("f", vec![]),
+            ]);
+        }
         for line in &page.lines {
             let text: Vec<u8> = line
                 .text

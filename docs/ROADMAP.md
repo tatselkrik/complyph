@@ -113,6 +113,7 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [x] **Local development, not yet released:** add the finite [expanded synthetic accuracy profile](SYNTHETIC_ACCURACY.md): all twenty checks, supported wording/wrapping, unsupported paraphrases, explicit conditions, conflicting figures, missing evidence and incomplete readings, with thirteen real Word/PDF fixtures and regressions for demonstrated misses/false flags.
 - [x] Extend [accuracy coverage](SYNTHETIC_ACCURACY.md) to mixed restatements, five more exception forms and truncated Word/PDF containers. Retain qualifying evidence for human review.
 - [ ] Broaden representative cases and independent evaluation beyond that profile and continue investigating missed issues and false flags.
+- [x] Prepare the [independent review kit](INDEPENDENT_VALIDATION.md) with twenty rule cards, thirty blind synthetic cases and offline scoring for two trials per case.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
 - [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.
 - [ ] Continue target-device checks for Windows scaling, accessibility and document drag/drop.

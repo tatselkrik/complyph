@@ -31,6 +31,12 @@ impl RemoteError {
             "subscription_sharing_unsupported_capability" => {
                 "The selected model or request capability is unavailable for ChatGPT plan usage."
             }
+            "invalid_client" | "unauthorized_client" => {
+                "ChatGPT did not accept the app registration. Check the sign-in setup."
+            }
+            "invalid_scope" | "invalid_target" => {
+                "ChatGPT did not accept the requested permissions or resource."
+            }
             "invalid_grant"
             | "invalid_refresh_token"
             | "token_expired"
@@ -69,6 +75,25 @@ impl RemoteError {
                 .get("code")
                 .and_then(|v| v.as_str())
                 .filter(|s| safe(s))
+                // OAuth can put a string in `error`. Never echo an arbitrary
+                // string, description or provider message into diagnostics.
+                .or_else(|| {
+                    value.get("error")?.as_str().filter(|s| {
+                        matches!(
+                            *s,
+                            "invalid_request"
+                                | "invalid_client"
+                                | "invalid_grant"
+                                | "unauthorized_client"
+                                | "unsupported_grant_type"
+                                | "invalid_scope"
+                                | "invalid_target"
+                                | "access_denied"
+                                | "server_error"
+                                | "temporarily_unavailable"
+                        )
+                    })
+                })
                 .unwrap_or("request_failed")
                 .into(),
             param: error
@@ -222,6 +247,23 @@ pub fn read_sse(mut reader: impl BufRead) -> Result<Completed, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn oauth_error_strings_are_allowlisted_and_descriptions_stay_private() {
+        for (value, expected) in [
+            ("invalid_grant", "invalid_grant"),
+            ("invalid_client", "invalid_client"),
+            ("invalid_request", "invalid_request"),
+            ("private_value", "request_failed"),
+        ] {
+            let e = RemoteError::from_body(
+                Some(400),
+                None,
+                &serde_json::json!({"error":value,"error_description":"private description"}),
+            );
+            assert_eq!(e.code, expected);
+            assert!(!e.message().contains("private"));
+        }
+    }
     #[test]
     fn stream_must_finish_and_late_limits_never_become_success() {
         let delta =

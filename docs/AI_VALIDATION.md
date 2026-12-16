@@ -47,6 +47,8 @@ Approved previews leave the PC. OpenAI/account policies, plan usage and any acco
 
 ## Current evidence and remaining work
 
+The separate [independent review kit](INDEPENDENT_VALIDATION.md) prepares thirty additional synthetic cases across seven domains. It requires independent judgments before scoring. Its fixtures and simulated scorer tests supply no live model results.
+
 The release gate runs the local profile through the installed Windows executable, verifies all case IDs and scope flags, refuses output overwrite/extra workspace arguments and checks default workspace preservation. Headless UI acceptance covers twelve size/scaling combinations, long synthetic account/model labels, 24 simulated result layouts, and running/copying the Settings report. No live credentials or provider requests are used in those tests.
 
 Live Plus sign-in/inference, representative physical Windows displays and assistive technology remain unverified. Model evaluation needs a broader independently reviewed case set, repeated observations and qualified Philippine legal assessment. The three prepared cases and 24 safeguards are an initial technical validation step under roadmap item 6, which remains partly complete.

@@ -117,7 +117,7 @@ impl FolderWatch {
         changed
     }
     pub fn show(&mut self, ui: &mut Ui, workspace: &Workspace) {
-        widgets::card().show(ui,|ui| {
+        widgets::card(ui).show(ui,|ui| {
             ui.set_min_width(ui.available_width());ui.label(RichText::new("Watched document folder").font(heading(19.0)));
             widgets::muted(ui,"Pick up completed PDF/DOCX files while ComplyPH is open. Files stay in place; reviews and OCR are never started automatically.");
             if ui.button("Choose intake folder…").clicked(){self.picker.pick_directory();}
@@ -141,7 +141,7 @@ impl FolderWatch {
             widgets::muted(ui,"Open added documents from Documents, compare extracted text and confirm scope before running a review. Closed-app changes are checked at the next launch.");
             if let Some(scan)=&self.last {ui.label(format!("Last scan: {} added · {} updated · {} duplicate copies skipped · {} waiting · {} too large",scan.added.len(),scan.updated,scan.duplicates,scan.waiting,scan.too_large));}
             if self.receiver.is_some(){ui.horizontal(|ui|{ui.spinner();ui.label("Checking local folder…");});}
-            if let Some(error)=&self.error {ui.colored_label(AMBER,error);}
+            if let Some(error)=&self.error {ui.colored_label(palette(ui).amber,error);}
         });
     }
 }

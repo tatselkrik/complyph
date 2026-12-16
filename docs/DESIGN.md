@@ -1,6 +1,8 @@
 # Interface design
 
-ComplyPH uses a clean native desktop interface with navy blue and cream as its main colors.
+The default desktop theme uses navy and cream. **Settings → Dark mode** switches to navy and slate with mint primary actions. The choice stays in the local workspace. Existing preferences without a theme setting open in light mode. Both modes use the same controls, focus indicators and labeled outcomes.
+
+## Light palette
 
 | Role | Color | Use |
 | --- | --- | --- |
@@ -22,10 +24,30 @@ Future reviews should allow the user to choose compliance domains within the sha
 
 File selection uses an egui dialog that follows the application theme. Filename rows act as single clickable controls; text inside a row should not intercept activation. Full paths remain optional and can be selected in document details.
 
-Interface previews use the native Linux app with synthetic documents and public reference material. Windows shares the Rust UI implementation but still needs target-device checks for display scaling, assistive technology, and drag-and-drop behavior.
+## Review overview
+
+The [overview](screenshots/complyph-overview.png) shows document, review and library counts, up to four recent documents and the latest saved review. The result counts belong to that historical review. **Open saved review** uses the same history checks as Reports. **Choose document** starts a new reading.
+
+The [light Review preview](screenshots/complyph-review.png), [dark Review preview](screenshots/complyph-review-dark.png) and other images here are headless renders of the development UI with a synthetic Word fixture and offline legal sources. Display scaling, assistive technology and drag-and-drop still need checks on a Windows desktop.
 
 The current library supports seven domain filters, metadata search, a bounded source reader, text search within a source, and original export. Source verification details are collapsible; applicability and OCR limits remain visible.
 
+## Connected Review workspace
+
+The top strip counts the automated outcomes in the saved review. It keeps human review, applicability, missing evidence and outside-scope results separate. Filtering the cards leaves these totals unchanged. There is no overall score. The document menu contains file selection, version comparison, return to overview and confirmed removal.
+
+Findings open in priority order. Choose a card header to expand it, **View passage** for the first matched location, or **Evidence and scope** for all locations and recorded assumptions. The teal citation opens the preserved provision offline. **Review finding** opens the local follow-up editor. **Report actions** contains PDF export and JSON copy. Human follow-up never changes the original numeric outcome.
+
+Only compatible reviews with a single unambiguous value and a numeric decision show a comparison. The reference label distinguishes minimums, maximums and exact rates or amounts.
+
+The document header groups search and location navigation. For Word prose, numbered rows show up to four short adjacent paragraphs on each side within the same document part. The footer identifies the current location and its position in the results. Search, tables, text boxes, OCR and chunked readings retain focused navigation. On small windows, **Document text** and **Findings** become tabs. **View passage** switches to the text, and **Show selected passage** returns to the evidence after searching.
+
 ## Offline provision viewer
 
-![Complete supporting provision from the preserved local source](screenshots/complyph-provision.jpg)
+The library and provision viewer share a selectable text layout. Section labels use bold teal type and parenthesized clauses have a first-line indent. Amber marks the citation in a linked provision or the search matches in a library section. Formatting preserves the underlying source text and citation offsets.
+
+![Supporting provision and highlighted quotation](screenshots/complyph-provision.png)
+
+## PDF reports
+
+Review and comparison exports use a shared print palette in both display modes. Each saved review starts with its automated outcome counts. Amber rules mark recorded document excerpts and teal rules mark supporting quotations. Reviewer notes and follow-up status stay separate. Section dividers, page numbers and snapshot labels help readers navigate long exports.

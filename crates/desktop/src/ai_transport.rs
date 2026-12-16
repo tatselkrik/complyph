@@ -269,12 +269,97 @@ pub fn catalog(store: &Store, id: &str, cancel: &AtomicBool) -> Result<String, S
     })();
     result.map_err(|e| e.message())
 }
-pub fn connect(
+// Constructed only from a validated new-registration callback. Never retain
+// the rejected code, its PKCE verifier or a credential in this retry handle.
+pub struct RegistrationRetry(String);
+
+impl RegistrationRetry {
+    fn apply(self, pending: &mut Pending) -> Result<(), Failure> {
+        if pending.client_id.is_some() || pending.expected_subject.is_some() {
+            return Err("A new sign-in cannot replace a selected registration.".into());
+        }
+        pending.client_id = Some(self.0);
+        Ok(())
+    }
+}
+
+pub enum SignInProgress {
+    Waiting,
+    Exchanging,
+    Retry(RegistrationRetry),
+}
+
+// The desktop uses egui without its optional browser integration. Dispatch
+// only the authorization request built by Pending, never a callback or document link.
+pub fn open_sign_in(url: &str) -> bool {
+    url.strip_prefix(complyph_ai::AUTHORIZATION)
+        .is_some_and(|query| query.starts_with('?') && query.len() > 1)
+        && !url.chars().any(char::is_control)
+        && launch_browser(url)
+}
+
+#[cfg(windows)]
+fn launch_browser(url: &str) -> bool {
+    use windows_sys::Win32::{
+        System::Com::{
+            COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+        },
+        UI::Shell::ShellExecuteW,
+    };
+    let wide: Vec<u16> = url.encode_utf16().chain([0]).collect();
+    // SAFETY: This is the dedicated sign-in thread. The UTF-16 buffer stays
+    // live for the call, and each successful COM initialization is balanced.
+    unsafe {
+        if CoInitializeEx(
+            std::ptr::null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        ) < 0
+        {
+            return false;
+        }
+        let result = ShellExecuteW(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            wide.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        );
+        CoUninitialize();
+        (result as isize) > 32
+    }
+}
+
+#[cfg(not(windows))]
+fn launch_browser(url: &str) -> bool {
+    let opener = if cfg!(target_os = "macos") {
+        "/usr/bin/open"
+    } else {
+        "/usr/bin/xdg-open"
+    };
+    let Ok(mut child) = Command::new(opener)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    true
+}
+
+pub fn connect_attempt(
     store: &Store,
     id: Option<&str>,
     consent: bool,
     cancel: &AtomicBool,
-    mut browser: impl FnMut(String),
+    browser: impl FnOnce(&str) -> bool,
+    retry: Option<RegistrationRetry>,
+    mut progress: impl FnMut(SignInProgress),
 ) -> Result<String, String> {
     let result = (|| -> Result<String, Failure> {
         let mut lease = store.lock()?;
@@ -297,14 +382,28 @@ pub fn connect(
             .local_addr()
             .map_err(|_| "The callback port is unavailable.")?
             .port();
-        let pending = Pending::new(
+        let mut pending = Pending::new(
             lease.state.host_id.clone(),
             format!("http://127.0.0.1:{port}/auth/callback"),
             account.and_then(|a| a.credentials.as_ref()),
             account.map(|a| &a.identity),
             consent,
         )?;
-        browser(pending.authorization_url()?);
+        if let Some(retry) = retry {
+            retry.apply(&mut pending)?;
+        }
+        // A process-based opener would expose an optional ID token hint in its arguments.
+        #[cfg(not(windows))]
+        {
+            pending.id_token_hint = None;
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Sign-in stopped. No document was sent.".into());
+        }
+        if !browser(&pending.authorization_url()?) {
+            return Err("ComplyPH couldn't open your browser. Check your default browser and try again. No document was sent.".into());
+        }
+        progress(SignInProgress::Waiting);
         let start = Instant::now();
         let code = loop {
             if cancel.load(Ordering::Relaxed) || start.elapsed() > Duration::from_secs(300) {
@@ -367,7 +466,24 @@ pub fn connect(
                 break exchange;
             }
         };
-        let credentials: Credentials = exchange(&Request::Exchange { exchange: code }, cancel)?;
+        drop(listener);
+        progress(SignInProgress::Exchanging);
+        let issued = pending
+            .client_id
+            .is_none()
+            .then(|| RegistrationRetry(code.client_id.clone()));
+        let credentials: Credentials = match exchange(&Request::Exchange { exchange: code }, cancel)
+        {
+            Err(Failure::Remote(e))
+                if e.code == "invalid_grant"
+                    && !cancel.load(Ordering::Relaxed)
+                    && let Some(registration) = issued =>
+            {
+                progress(SignInProgress::Retry(registration));
+                return Err("ChatGPT rejected the first sign-in code. Choose Retry sign-in for a fresh browser request. No document was sent.".into());
+            }
+            result => result?,
+        };
         let enabled = credentials.plan_enabled();
         let account_id = lease.state.install(credentials)?;
         lease.save()?;
@@ -465,6 +581,123 @@ pub fn send(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "opens a local confirmation page in the user's Windows browser"]
+    fn windows_default_browser_visits_local_fixture() {
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(launch_browser(&format!(
+            "http://127.0.0.1:{port}/browser-check"
+        )));
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(20) {
+            let Ok((mut socket, _)) = listener.accept() else {
+                std::thread::sleep(Duration::from_millis(40));
+                continue;
+            };
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut header = Vec::new();
+            let mut byte = [0u8; 1];
+            while header.len() < 16384
+                && !header.ends_with(b"\r\n\r\n")
+                && start.elapsed() < Duration::from_secs(20)
+                && socket.read_exact(&mut byte).is_ok()
+            {
+                header.push(byte[0]);
+            }
+            if !header.starts_with(b"GET /browser-check HTTP/1.") || !header.ends_with(b"\r\n\r\n")
+            {
+                continue;
+            }
+            let page = "<!doctype html><title>ComplyPH browser check</title><meta charset=utf-8><link rel=icon href=data:,><main style='max-width:38rem;margin:15vh auto;font:18px system-ui;color:#162d46'><h1>ComplyPH opened your browser.</h1><p>This was a local test. No sign-in started and no document was sent.</p><p>You can close this tab and return to ComplyPH.</p></main>";
+            write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{page}",page.len()).unwrap();
+            return;
+        }
+        panic!("The local test page received no browser request");
+    }
+
+    #[test]
+    fn failed_browser_dispatch_releases_connection_without_waiting() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = Store::under(temp.path().join("fixture"));
+        let mut dispatched = false;
+        let cancel = AtomicBool::new(false);
+        let result = connect_attempt(
+            &store,
+            None,
+            false,
+            &cancel,
+            |url| {
+                dispatched = url.starts_with(complyph_ai::AUTHORIZATION);
+                cancel.store(true, Ordering::Relaxed);
+                false
+            },
+            None,
+            |_| panic!("A failed launch must not advance sign-in"),
+        );
+        assert!(dispatched);
+        assert_eq!(
+            result.unwrap_err(),
+            "ComplyPH couldn't open your browser. Check your default browser and try again. No document was sent."
+        );
+        assert!(store.lock().unwrap().state.accounts.is_empty());
+    }
+
+    #[test]
+    fn browser_rejects_wrong_origin_callback_and_control_characters() {
+        for url in [
+            "https://example.org/?a=1",
+            "http://127.0.0.1:4567/auth/callback?code=fake",
+            "https://auth.openai.com/api/accounts/authorize/other?a=1",
+            "https://auth.openai.com/api/accounts/authorize?a=\0",
+        ] {
+            assert!(!open_sign_in(url));
+        }
+    }
+
+    #[test]
+    fn retry_uses_issued_registration_once_with_fresh_proofs() {
+        let fresh = || {
+            Pending::new(
+                "urn:uuid:00000000-0000-4000-8000-000000000000".into(),
+                "http://127.0.0.1:4567/auth/callback".into(),
+                None,
+                None,
+                false,
+            )
+            .unwrap()
+        };
+        let first = fresh();
+        let old = format!(
+            "/auth/callback?code=discarded&state={}&client_id=oaiapp_fixture",
+            first.state
+        );
+        let issued = first.callback(&old).unwrap().client_id;
+        let mut next = fresh();
+        assert!(RegistrationRetry(issued).apply(&mut next).is_ok());
+        assert_ne!(first.verifier, next.verifier);
+        assert_ne!(first.nonce, next.nonce);
+        assert_ne!(first.state, next.state);
+        let url = next.authorization_url().unwrap();
+        assert!(url.contains("client_id=oaiapp_fixture"));
+        assert!(!url.contains("discarded") && !url.contains("agent_name_hint"));
+        assert!(next.callback(&old).is_err());
+        let ok = format!("/auth/callback?code=fresh&state={}", next.state);
+        assert!(
+            next.callback(&format!("{ok}&client_id=oaiapp_another"))
+                .is_err()
+        );
+        assert_eq!(next.callback(&ok).unwrap().client_id, "oaiapp_fixture");
+        assert!(
+            RegistrationRetry("another".into())
+                .apply(&mut next)
+                .is_err()
+        );
+    }
     #[test]
     fn callback_rejects_wrong_origin_duplicate_host_and_post() {
         let good = "GET /auth/callback?code=fake HTTP/1.1\r\nHost: 127.0.0.1:1234\r\n\r\n";

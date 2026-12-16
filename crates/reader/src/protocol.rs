@@ -25,6 +25,8 @@ pub struct Startup {
 #[serde(deny_unknown_fields)]
 pub struct WindowsDesktop {
     pub station: String,
+    pub desktop: String,
+    pub shared_station: bool,
     pub foreign_station: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -13,9 +13,11 @@
 <p align="center"><strong>Philippine compliance review, on your computer.</strong><br>
 Inspect document text beside findings, follow evidence to its original location, and read the supporting legal provision offline.</p>
 
-![ComplyPH connected review with highlighted synthetic evidence](docs/screenshots/complyph-review.jpg)
+![ComplyPH connected review with highlighted synthetic evidence](docs/screenshots/complyph-review.png)
 
-<p align="center"><sub>Native application preview using fictional test data.</sub></p>
+<p align="center"><sub>Development preview of the Review workspace, rendered from the desktop UI with fictional test data.</sub></p>
+
+[Overview](docs/screenshots/complyph-overview.png) · [Dark mode](docs/screenshots/complyph-review-dark.png) · [Offline provision viewer](docs/screenshots/complyph-provision.png)
 
 ## About
 

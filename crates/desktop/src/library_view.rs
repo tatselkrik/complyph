@@ -1,4 +1,4 @@
-use crate::{theme::*, widgets};
+use crate::{text_navigation, theme::*, widgets};
 use complyph_library::{
     LibraryCatalog, LibraryError, LibrarySummary, SourceMetadata, SourceRecord, starter_manifest,
 };
@@ -12,6 +12,7 @@ struct Reader {
     page: usize,
     find: String,
     find_message: String,
+    reveal_match: bool,
 }
 
 pub struct LibraryView {
@@ -70,7 +71,7 @@ impl LibraryView {
 
     pub fn show(&mut self, ui: &mut Ui, catalog: &LibraryCatalog, summary: &LibrarySummary) {
         if let Some(message) = &self.message {
-            ui.label(RichText::new(message).color(AMBER));
+            ui.label(RichText::new(message).color(palette(ui).amber));
             ui.add_space(8.0);
         }
         if self.reader.is_some() {
@@ -87,20 +88,26 @@ impl LibraryView {
             }
         });
         let Ok(manifest) = starter_manifest() else {
-            ui.colored_label(RED, "Source metadata is unavailable.");
+            ui.colored_label(palette(ui).red, "Source metadata is unavailable.");
             return;
         };
         ui.horizontal_wrapped(|ui| {
             if widgets::primary(ui, "Add legal source", true).clicked() {
                 self.import.start();
             }
-            widgets::pill(ui, "Local references", GREEN, GREEN_TINT, true);
+            widgets::pill(
+                ui,
+                "Local references",
+                palette(ui).green,
+                palette(ui).green_tint,
+                true,
+            );
             ui.label(
                 RichText::new(format!(
                     "{} saved  ·  {} verified agency downloads",
                     summary.source_count, summary.verified_source_count
                 ))
-                .color(MUTED),
+                .color(palette(ui).muted),
             );
             ui.label(
                 RichText::new(format!(
@@ -108,7 +115,7 @@ impl LibraryView {
                     &manifest.verified_at_utc[..10]
                 ))
                 .size(12.0)
-                .color(MUTED),
+                .color(palette(ui).muted),
             );
         });
         ui.label(
@@ -116,7 +123,7 @@ impl LibraryView {
                 "{} identity-checked imported copies · {} provisional third-party copies",
                 summary.identity_checked_upload_count, summary.provisional_source_count
             ))
-            .color(AMBER),
+            .color(palette(ui).amber),
         );
         if summary.manually_imported_source_count > 0 {
             ui.label(
@@ -126,7 +133,7 @@ impl LibraryView {
                     summary.awaiting_verification_count,
                     summary.user_checked_source_count
                 ))
-                .color(AMBER),
+                .color(palette(ui).amber),
             );
         }
         if summary.reviewed_adoption_count > 0 {
@@ -204,7 +211,7 @@ impl LibraryView {
                 continue;
             }
             count += 1;
-            widgets::card().show(ui, |ui| {
+            widgets::card(ui).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.label(RichText::new(&metadata.title).font(heading(17.0)));
                 widgets::muted(
@@ -223,24 +230,38 @@ impl LibraryView {
                     })
                     .collect::<Vec<_>>()
                     .join("  /  ");
-                ui.label(RichText::new(labels).size(12.0).color(MUTED));
+                ui.label(RichText::new(labels).size(12.0).color(palette(ui).muted));
                 let verified = metadata.provenance == complyph_library::Provenance::AgencyDownload;
                 widgets::pill(
                     ui,
                     metadata.provenance.label(),
-                    if verified { GREEN } else { AMBER },
-                    if verified { GREEN_TINT } else { AMBER_TINT },
+                    if verified {
+                        palette(ui).green
+                    } else {
+                        palette(ui).amber
+                    },
+                    if verified {
+                        palette(ui).green_tint
+                    } else {
+                        palette(ui).amber_tint
+                    },
                     false,
                 );
                 if let Some(identity) = source.identity_review {
-                    widgets::pill(ui, identity.label(), AMBER, AMBER_TINT, false);
+                    widgets::pill(
+                        ui,
+                        identity.label(),
+                        palette(ui).amber,
+                        palette(ui).amber_tint,
+                        false,
+                    );
                 }
                 if pending > 0 {
                     widgets::pill(
                         ui,
                         &format!("{pending} downloaded change(s) · review needed"),
-                        AMBER,
-                        AMBER_TINT,
+                        palette(ui).amber,
+                        palette(ui).amber_tint,
                         false,
                     );
                 }
@@ -275,6 +296,7 @@ impl LibraryView {
                         page: 0,
                         find: String::new(),
                         find_message: String::new(),
+                        reveal_match: false,
                     });
                     self.message = None;
                     ui.ctx().request_repaint();
@@ -283,7 +305,7 @@ impl LibraryView {
             }
         }
         ui.add_space(12.0);
-        widgets::card().show(ui,|ui| {
+        widgets::card(ui).show(ui,|ui| {
             ui.set_min_width(ui.available_width());
             ui.collapsing("Coverage gaps and update status",|ui| {
                 for gap in &manifest.coverage_gaps {
@@ -296,7 +318,7 @@ impl LibraryView {
                     widgets::muted(ui, &reference.note);
                     ui.add(egui::Label::new(&reference.url).wrap().selectable(true));
                 }
-                ui.label(RichText::new("Source checks inspect approved URLs and publication pages only. Publication discovery is a bounded link inventory, not a complete legal search. Downloaded changes require reviewed adoption; affected profiles require rule assessment.").color(AMBER));
+                ui.label(RichText::new("Source checks inspect approved URLs and publication pages only. Publication discovery is a bounded link inventory, not a complete legal search. Downloaded changes require reviewed adoption; affected profiles require rule assessment.").color(palette(ui).amber));
             });
         });
     }
@@ -331,11 +353,11 @@ impl LibraryView {
         widgets::pill(
             ui,
             reader.metadata.provenance.label(),
-            AMBER,
-            AMBER_TINT,
+            palette(ui).amber,
+            palette(ui).amber_tint,
             false,
         );
-        ui.label(RichText::new(&reader.metadata.applicability_note).color(AMBER));
+        ui.label(RichText::new(&reader.metadata.applicability_note).color(palette(ui).amber));
         ui.add_space(10.0);
         ui.collapsing("Source and verification details", |ui| {
             ui.label(format!(
@@ -409,13 +431,19 @@ impl LibraryView {
                 response.request_focus();
                 response.scroll_to_me(Some(egui::Align::Center));
             }
+            if response.changed() {
+                reader.find_message.clear();
+            }
             if widgets::secondary(ui, "Find next").clicked() && !reader.find.trim().is_empty() {
                 let query = reader.find.trim().to_lowercase();
                 let next = (1..=reader.pages.len())
                     .map(|offset| (reader.page + offset) % reader.pages.len())
-                    .find(|&page| reader.pages[page].to_lowercase().contains(&query));
+                    .find(|&page| {
+                        !text_navigation::search_ranges(&reader.pages[page], &query).is_empty()
+                    });
                 if let Some(page) = next {
                     reader.page = page;
+                    reader.reveal_match = true;
                     reader.find_message = format!("Match in reading section {}.", page + 1);
                 } else {
                     reader.find_message =
@@ -432,6 +460,7 @@ impl LibraryView {
                 .clicked()
             {
                 reader.page -= 1;
+                reader.find_message.clear();
             }
             ui.label(format!(
                 "Reading section {} of {}",
@@ -446,6 +475,7 @@ impl LibraryView {
                 .clicked()
             {
                 reader.page += 1;
+                reader.find_message.clear();
             }
         });
         widgets::muted(
@@ -453,18 +483,15 @@ impl LibraryView {
             "Reading sections are display chunks, not original page numbers. OCR and table layouts may be imperfect; compare exact wording and figures with the saved page images and provenance notes.",
         );
         if let Some(page) = reader.pages.get(reader.page) {
-            widgets::card().show(ui, |ui| {
+            widgets::card(ui).show(ui, |ui| {
                 ScrollArea::vertical()
                     .id_salt(("source_text", reader.id, reader.page))
                     .max_height(460.0)
                     .show(ui, |ui| {
-                        let mut text = page.as_str();
-                        ui.add(
-                            TextEdit::multiline(&mut text)
-                                .desired_width(f32::INFINITY)
-                                .desired_rows(22)
-                                .font(egui::TextStyle::Body),
-                        );
+                        let matches = text_navigation::search_ranges(page, &reader.find);
+                        let scroll = std::mem::take(&mut reader.reveal_match)
+                            .then(|| matches.first().map_or(0, |m| m.start));
+                        text_navigation::legal_label(ui, page, &matches, scroll);
                     });
             });
         }

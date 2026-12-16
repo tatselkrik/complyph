@@ -100,7 +100,7 @@ impl SourceUpdates {
         Ok(())
     }
     pub fn overview(&mut self, ui: &mut Ui) {
-        widgets::card().show(ui,|ui|{
+        widgets::card(ui).show(ui,|ui|{
             ui.label(RichText::new("Source update checks").font(heading(17.0)));
             let approved=self.watches.iter().filter(|w|w.enabled).count();
             let pending=self.changes.values().flatten().filter(|c|c.decision.is_none()).count();
@@ -109,7 +109,7 @@ impl SourceUpdates {
             else{widgets::muted(ui,"This platform has no enabled OS-isolated downloader and stays offline.");}
             if self.receiver.is_some(){ui.horizontal(|ui|{ui.spinner();ui.label("Checking approved public sources…");});}
             else if widgets::primary(ui,"Check approved sources now",(approved+self.publication_count)>0 && cfg!(any(windows,target_os="linux"))).on_hover_text("Checks up to 20 approved URLs/pages per batch. Document text is never used.").clicked(){self.request=Some(false);}
-            if let Some(message)=&self.message{ui.label(RichText::new(message).color(AMBER));}
+            if let Some(message)=&self.message{ui.label(RichText::new(message).color(palette(ui).amber));}
         });
         ui.add_space(10.0);
     }
@@ -143,16 +143,16 @@ impl SourceUpdates {
             if let Some(w)=watch{
                 ui.label(format!("{} · last attempt: {}",if w.enabled{"Approved"}else{"Disabled"},time(w.last_attempt)));
                 ui.label(format!("Last successful check: {} · {}",time(w.last_success),w.last_status));
-                if let Some(error)=w.last_error{ui.colored_label(AMBER,error);}
+                if let Some(error)=w.last_error{ui.colored_label(palette(ui).amber,error);}
             }
             let changes=self.changes.get(&id).cloned().unwrap_or_default();
             if !changes.is_empty(){
-                ui.colored_label(AMBER,"Downloaded changes do not replace the saved reference or activate checking rules. Compare the copies and record your review.");
+                ui.colored_label(palette(ui).amber,"Downloaded changes do not replace the saved reference or activate checking rules. Compare the copies and record your review.");
             }
             for change in changes.iter().take(20){
-                widgets::card().show(ui,|ui|{
+                widgets::card(ui).show(ui,|ui|{
                     ui.label(RichText::new(format!("Downloaded {} · {} bytes",time(Some(change.downloaded_at)),change.bytes)).font(heading(14.0)));
-                    widgets::pill(ui,change.decision.as_deref().unwrap_or("Adoption / dismissal decision needed"),AMBER,AMBER_TINT,false);
+                    widgets::pill(ui,change.decision.as_deref().unwrap_or("Adoption / dismissal decision needed"),palette(ui).amber,palette(ui).amber_tint,false);
                     ui.add(egui::Label::new(format!("SHA-256: {}",change.content_sha256)).wrap().selectable(true));
                     if widgets::primary(ui,"Compare and review candidate",true).clicked(){self.compare_request=Some(change.id);}
                     if widgets::secondary(ui,"Save downloaded copy…").clicked(){
@@ -169,7 +169,7 @@ impl SourceUpdates {
                 });
             }
             if changes.len()>20{widgets::muted(ui,"Showing the latest 20 downloads. Earlier versions remain preserved in the catalog.");}
-            if let Some(message)=&self.message{ui.colored_label(AMBER,message);}
+            if let Some(message)=&self.message{ui.colored_label(palette(ui).amber,message);}
         });
     }
     pub fn tick(

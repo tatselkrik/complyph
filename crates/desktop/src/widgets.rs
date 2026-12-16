@@ -14,6 +14,8 @@ pub enum Icon {
     Lock,
     Arrow,
     Search,
+    Spark,
+    Check,
 }
 
 pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
@@ -44,7 +46,7 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 line(a, b);
             }
         }
-        Icon::Document | Icon::Reports => {
+        Icon::Document => {
             painter.add(Shape::closed_line(
                 vec![
                     at(6.0, 3.0),
@@ -59,8 +61,15 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line((14.0, 8.0), (19.0, 8.0));
             line((9.0, 12.0), (16.0, 12.0));
             line((9.0, 16.0), (15.0, 16.0));
-            if matches!(icon, Icon::Reports) {
-                line((9.0, 19.0), (13.0, 19.0));
+        }
+        Icon::Reports => {
+            for (x, y) in [(3., 14.), (10., 9.), (17., 3.)] {
+                painter.rect_stroke(
+                    Rect::from_min_max(at(x, y), at(x + 4., 21.)),
+                    1,
+                    stroke,
+                    StrokeKind::Middle,
+                );
             }
         }
         Icon::Library => {
@@ -125,6 +134,28 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line((14.0, 7.0), (19.0, 12.0));
             line((14.0, 17.0), (19.0, 12.0));
         }
+        Icon::Spark => {
+            painter.add(Shape::closed_line(
+                vec![
+                    at(12., 1.),
+                    at(15., 9.),
+                    at(23., 12.),
+                    at(15., 15.),
+                    at(12., 23.),
+                    at(9., 15.),
+                    at(1., 12.),
+                    at(9., 9.),
+                ],
+                stroke,
+            ));
+        }
+        Icon::Check => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.46, stroke);
+            painter.add(Shape::line(
+                vec![at(6., 12.), at(10., 16.), at(18., 8.)],
+                stroke,
+            ));
+        }
         Icon::Search => {
             painter.circle_stroke(at(10.0, 10.0), rect.width() * 0.25, stroke);
             line((14.5, 14.5), (21.0, 21.0));
@@ -156,49 +187,114 @@ pub fn logo(painter: &Painter, rect: Rect, color: Color32) {
     }
 }
 
-pub fn card() -> Frame {
+pub fn card(ui: &Ui) -> Frame {
     Frame::new()
-        .fill(IVORY)
-        .stroke(Stroke::new(1.0, BORDER))
+        .fill(palette(ui).surface)
+        .stroke(Stroke::new(1.0, palette(ui).border))
         .corner_radius(12)
         .inner_margin(Margin::same(22))
 }
 
 pub fn eyebrow(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).font(heading(11.0)).color(MUTED));
+    ui.label(
+        RichText::new(text)
+            .font(heading(12.))
+            .color(palette(ui).muted),
+    );
 }
 
 pub fn title(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).font(heading(32.0)).color(NAVY));
+    ui.label(
+        RichText::new(text)
+            .font(heading(32.0))
+            .color(palette(ui).ink),
+    );
 }
 
 pub fn muted(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).color(MUTED));
+    ui.label(RichText::new(text).color(palette(ui).muted));
+}
+
+fn button_feedback(ui: &Ui, response: Response) -> Response {
+    if response.hovered() {
+        ui.painter().rect_stroke(
+            response.rect,
+            8,
+            Stroke::new(1.5, palette(ui).accent),
+            StrokeKind::Inside,
+        );
+    }
+    focus_ring(ui, &response, palette(ui).ink);
+    response
+}
+
+pub fn review_button(ui: &mut Ui, label: &str, icon: Icon, enabled: bool) -> Response {
+    let primary = !matches!(icon, Icon::Spark);
+    let color = if primary {
+        palette(ui).on_primary
+    } else {
+        palette(ui).ink
+    };
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        label,
+        25.,
+        egui::TextFormat {
+            font_id: heading(15.),
+            color,
+            ..Default::default()
+        },
+    );
+    let mut button = egui::Button::new(job)
+        .min_size(vec2(0., 43.))
+        .corner_radius(8);
+    if primary {
+        button = button
+            .fill(if enabled {
+                palette(ui).primary
+            } else {
+                palette(ui).muted
+            })
+            .stroke(Stroke::NONE);
+    }
+    let response = ui.add_enabled(enabled, button).accessible_name(label);
+    let center = response.rect.left_center() + vec2(ui.spacing().button_padding.x + 9., 0.);
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(center, vec2(18., 18.)),
+        icon,
+        if enabled { color } else { palette(ui).border },
+    );
+    button_feedback(ui, response)
 }
 
 pub fn primary(ui: &mut Ui, label: &str, enabled: bool) -> Response {
     let response = ui.add_enabled(
         enabled,
-        egui::Button::new(RichText::new(label).font(heading(15.0)).color(CREAM))
-            .fill(if enabled { NAVY } else { MUTED })
-            .stroke(Stroke::NONE)
-            .corner_radius(8)
-            .min_size(vec2(166.0, 43.0)),
+        egui::Button::new(
+            RichText::new(label)
+                .font(heading(15.0))
+                .color(palette(ui).on_primary),
+        )
+        .fill(if enabled {
+            palette(ui).primary
+        } else {
+            palette(ui).muted
+        })
+        .stroke(Stroke::NONE)
+        .corner_radius(8)
+        .min_size(vec2(166.0, 43.0)),
     );
-    focus_ring(ui, &response, NAVY);
-    response
+    button_feedback(ui, response)
 }
 
 pub fn secondary(ui: &mut Ui, label: &str) -> Response {
     let response = ui.add(
         egui::Button::new(RichText::new(label).font(heading(14.0)))
-            .fill(IVORY)
-            .stroke(Stroke::new(1.0, BORDER))
             .corner_radius(8)
             .min_size(vec2(100.0, 38.0)),
     );
-    focus_ring(ui, &response, NAVY);
-    response
+    button_feedback(ui, response)
 }
 
 pub fn focus_ring(ui: &Ui, response: &Response, color: Color32) {
@@ -221,13 +317,14 @@ pub fn pill(ui: &mut Ui, text: &str, foreground: Color32, background: Color32, d
         .corner_radius(18)
         .inner_margin(Margin::symmetric(10, 5))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.spacing_mut().interact_size.y = 20.;
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if dot {
                     let (rect, _) = ui.allocate_exact_size(vec2(6.0, 6.0), Sense::hover());
                     ui.painter().circle_filled(rect.center(), 3.0, foreground);
                 }
-                ui.label(RichText::new(text).font(heading(11.5)).color(foreground));
+                ui.label(RichText::new(text).font(heading(13.)).color(foreground));
             });
         });
 }
@@ -249,17 +346,17 @@ pub fn navigation(
     let hovered = response.hovered();
     if selected || hovered {
         ui.painter()
-            .rect_filled(rect, 8, if selected { NAVY_LIGHT } else { NAVY });
+            .rect_filled(rect, 8, if selected { NAV_ACTIVE } else { NAV_HOVER });
     }
     if selected {
         ui.painter().rect_filled(
-            Rect::from_min_size(pos2(rect.left(), rect.top() + 12.0), vec2(3.0, 24.0)),
+            Rect::from_min_size(pos2(rect.left(), rect.top() + 3.0), vec2(4.0, 42.0)),
             2,
-            CREAM,
+            MINT,
         );
     }
     let color = if selected || hovered {
-        IVORY
+        NAV_TEXT
     } else {
         NAV_MUTED
     };
@@ -274,10 +371,10 @@ pub fn navigation(
                 },
                 rect.center().y,
             ),
-            vec2(21.0, 21.0),
+            vec2(23.0, 23.0),
         ),
         kind,
-        color,
+        if selected { MINT } else { color },
     );
     if !compact {
         ui.painter().text(
@@ -295,18 +392,18 @@ pub fn navigation(
     if let Some(count) = count.filter(|c| *c > 0 && !compact) {
         let badge =
             Rect::from_center_size(pos2(rect.right() - 23.0, rect.center().y), vec2(27.0, 24.0));
-        ui.painter().rect_filled(badge, 6, NAVY_LIGHT);
+        ui.painter().rect_filled(badge, 6, NAV_ACTIVE);
         ui.painter().text(
             badge.center(),
             Align2::CENTER_CENTER,
             count.to_string(),
             heading(12.0),
-            CREAM,
+            NAV_TEXT,
         );
     }
     if response.has_focus() {
         ui.painter()
-            .rect_stroke(rect, 8, Stroke::new(1.5, CREAM), StrokeKind::Inside);
+            .rect_stroke(rect, 8, Stroke::new(1.5, NAV_TEXT), StrokeKind::Inside);
     }
     if response.gained_focus() {
         response.scroll_to_me(Some(egui::Align::Center));

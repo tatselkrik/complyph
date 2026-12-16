@@ -279,10 +279,10 @@ impl ProvisionView {
         }
         crate::layout::window(ctx,egui::Window::new("Offline legal library").id(egui::Id::unique("supporting-provision")).open(&mut self.open)
             .default_size([820.0,620.0]).resizable(true).collapsible(false)).show(ctx,|ui| {
-                if let Some(error)=&self.error {ui.colored_label(RED,error);widgets::muted(ui,"The report is unchanged. Its recorded citation and excerpt remain available; no online request or latest-version substitution was made.");return;}
+                if let Some(error)=&self.error {ui.colored_label(palette(ui).red,error);widgets::muted(ui,"The report is unchanged. Its recorded citation and excerpt remain available; no online request or latest-version substitution was made.");return;}
                 let Some(source)=&mut self.source else{return;};
                 ui.label(RichText::new(&source.title).font(heading(20.0)));
-                widgets::pill(ui,"Saved source · offline",GREEN,GREEN_TINT,false);
+                widgets::pill(ui,"Saved source · offline",palette(ui).green,palette(ui).green_tint,false);
                 widgets::muted(ui,&source.provenance);
                 ui.horizontal_wrapped(|ui| {
                     for (index,section) in source.sections.iter().enumerate() {
@@ -310,7 +310,7 @@ impl ProvisionView {
                 let matches=text_navigation::clip_ranges(&text_navigation::matching_ranges(&source.text,&source.quote),range.clone());
                 let scroll=source.scroll.then(||matches.first().map(|r|r.start).unwrap_or(0));source.scroll=false;
                 egui::ScrollArea::vertical().id_salt(("legal-provision",source.full,source.section,source.chunk)).max_height((ui.available_height()-90.0).max(220.0)).min_scrolled_height(180.0).auto_shrink([false,false]).show(ui,|ui| {
-                    text_navigation::highlighted_label(ui,text,&matches,scroll);
+                    text_navigation::legal_label(ui,text,&matches,scroll);
                     ui.add_space(10.0);
                     widgets::muted(ui,&source.note);
                 });

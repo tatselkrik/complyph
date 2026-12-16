@@ -310,7 +310,7 @@ impl DocumentVersions {
                     if self.work.is_some(){ui.spinner();ui.label("Processing locally…");}
                 });
                 widgets::muted(ui,"Retained text and review histories stay on this computer. Original files stay in place. Revision links are chosen explicitly.");
-                if let Some(message)=&self.message{ui.colored_label(AMBER,message);}
+                if let Some(message)=&self.message{ui.colored_label(palette(ui).amber,message);}
                 ui.separator();
                 let mut area=ScrollArea::vertical().id_salt(("document-version-content",self.tab))
                     .max_height((ui.available_height()-8.0).max(280.0));
@@ -445,7 +445,7 @@ impl DocumentVersions {
                 ui.add(egui::Label::new(&version.name).wrap().selectable(true));
                 widgets::muted(ui,&format!("File SHA-256: {}",version.document_sha256));
                 widgets::muted(ui,&format!("First captured: {}. This is not a signing/effectivity date.",crate::app::format_date(version.captured_at)));
-                if version.readings.is_empty(){ui.colored_label(AMBER,"Historical review only. Its complete reading was not retained; a changed or missing original cannot reconstruct it.");}
+                if version.readings.is_empty(){ui.colored_label(palette(ui).amber,"Historical review only. Its complete reading was not retained; a changed or missing original cannot reconstruct it.");}
                 for reading in &version.readings {
                     ui.push_id(reading.id,|ui|{ui.horizontal_wrapped(|ui|{
                         ui.label(format!("Reading #{} · {} · {} · {} text bytes{}",reading.id,reading.engine,reading.status.label(),reading.text_bytes,if reading.ocr{" · OCR"}else{""}));
@@ -586,7 +586,7 @@ impl DocumentVersions {
             ),
         );
         if comparison.reading_only_change {
-            ui.colored_label(AMBER,"Same original file bytes; different saved reading. This is not evidence of a document edit.");
+            ui.colored_label(palette(ui).amber,"Same original file bytes; different saved reading. This is not evidence of a document edit.");
         } else if comparison.same_file_bytes {
             widgets::muted(
                 ui,
@@ -631,7 +631,7 @@ impl DocumentVersions {
             ));
         }
         if comparison.text.display_truncated {
-            ui.colored_label(AMBER,"Difference display is truncated. Inspect the complete retained texts and originals; full text is included in JSON.");
+            ui.colored_label(palette(ui).amber,"Difference display is truncated. Inspect the complete retained texts and originals; full text is included in JSON.");
         }
         let rows = paired_rows(&comparison.text.lines);
         let pages = rows.len().div_ceil(60).max(1);
@@ -694,7 +694,7 @@ impl DocumentVersions {
                 .default_open(finding.change != FindingChange::Unchanged)
                 .show(ui, |ui| {
                     for reason in &finding.reasons {
-                        ui.colored_label(AMBER, reason);
+                        ui.colored_label(palette(ui).amber, reason);
                     }
                     ui.columns(2, |columns| {
                         for (index, column) in columns.iter_mut().enumerate() {
@@ -983,9 +983,9 @@ fn diff_cell(
         ui.label(
             RichText::new(format!("{label}\n{}", row.text)).background_color(
                 match row.kind.as_str() {
-                    "removed" => RED_TINT,
-                    "added" => GREEN_TINT,
-                    _ => IVORY,
+                    "removed" => palette(ui).red_tint,
+                    "added" => palette(ui).green_tint,
+                    _ => palette(ui).surface,
                 },
             ),
         );

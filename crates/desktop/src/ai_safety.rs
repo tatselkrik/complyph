@@ -8,7 +8,7 @@ pub struct AiSafety {
 }
 impl AiSafety {
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        widgets::card().show(ui, |ui| {
+        widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new("AI review safeguards").font(heading(19.0)));
             widgets::muted(ui, "Run fictional examples through local redaction, preview, citation and response safeguards. This check does not contact OpenAI, load your connection or inspect your documents.");
@@ -18,7 +18,7 @@ impl AiSafety {
             if let Some(report) = &self.report {
                 let passed = report.checks.iter().filter(|c| c.passed).count();
                 ui.colored_label(
-                    if report.passed() { GREEN } else { RED },
+                    if report.passed() { palette(ui).green } else { palette(ui).red },
                     format!("{passed} / {} local safeguards passed", report.checks.len()),
                 );
                 widgets::muted(ui, "Passing these checks does not establish ChatGPT plan access, legal accuracy or complete redaction. Live account testing and qualified legal review remain separate.");
@@ -26,7 +26,7 @@ impl AiSafety {
                     match serde_json::to_string_pretty(report) {
                         Ok(text) => ui.ctx().copy_text(text),
                         Err(_) => {
-                            ui.colored_label(RED, "The safeguard report could not be copied.");
+                            ui.colored_label(palette(ui).red, "The safeguard report could not be copied.");
                         }
                     }
                 }

@@ -673,11 +673,23 @@ fn inspect(
     Ok(())
 }
 
-fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
+const REVIEW_SAMPLE: &[u8] = include_bytes!("../../../examples/Synthetic labour issues.docx");
+
+fn review_fixture(
+    root: &Path,
+) -> Result<
+    (
+        ComplyApp,
+        Document,
+        complyph_core::SavedExtraction,
+        complyph_core::SavedReview,
+    ),
+    String,
+> {
     fs::create_dir(root).map_err(|e| e.to_string())?;
     let original =
         root.join("Synthetic document with a long filename for display and keyboard checks.docx");
-    let bytes = include_bytes!("../../../examples/Synthetic labour issues.docx");
+    let bytes = REVIEW_SAMPLE;
     fs::write(&original, bytes).map_err(|e| e.to_string())?;
     let paths = WorkspacePaths::under(root.join("data"));
     let mut app = ComplyApp::new(Ok(paths));
@@ -716,6 +728,13 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         )
         .map_err(|e| e.to_string())?;
     app.documents = workspace.documents().map_err(|e| e.to_string())?;
+    Ok((app, doc, saved, review))
+}
+
+fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
+    let (mut app, doc, saved, review) = review_fixture(root)?;
+    let bytes = REVIEW_SAMPLE;
+    let original = doc.path.clone();
     let mut results = vec![];
     for (width, height) in [(1280, 960), (1920, 1080), (2560, 1440)] {
         for scale in [1.0, 1.25, 1.5, 2.0] {
@@ -870,4 +889,158 @@ pub fn run_cli(args: Vec<OsString>) -> Result<(), String> {
         .open(output)
         .map_err(|e| e.to_string())?;
     serde_json::to_writer_pretty(file, &result).map_err(|e| e.to_string())
+}
+
+#[test]
+fn review_card_controls_keep_saved_evidence_and_notes() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut app, doc, saved, review) = review_fixture(&temp.path().join("review"))?;
+    let mut h = Harness::new(1440, 960, 1.0);
+    app.page = Page::Review;
+    app.selected = Some(doc.id);
+    app.reader_view.open_retained(saved);
+    app.check_view.set_review(review.clone());
+    let first = review
+        .review
+        .findings
+        .iter()
+        .find(|f| f.outcome == complyph_checks::Outcome::PotentialIssue)
+        .unwrap();
+    let output = h.settle(&mut app);
+    h.inspect(&output, "Saved findings", true)?;
+    h.click(&mut app, &format!("Collapse {}", first.title))?;
+    h.click(&mut app, &format!("Expand {}", first.title))?;
+    let output = h.click(&mut app, "Review finding")?;
+    let tree = nodes(&output)?;
+    assert!(
+        tree.values()
+            .any(|n| label(n, &tree) == "Reviewer name (self-reported)")
+    );
+    h.click(&mut app, "Close editor")?;
+    let output = h.click(&mut app, "View passage")?;
+    let tree = nodes(&output)?;
+    assert!(
+        tree.values()
+            .any(|n| n.value() == Some("Finding passage") || label(n, &tree) == "Finding passage")
+    );
+    let output = h.click(&mut app, &first.article)?;
+    window_present(&output, "Offline legal library")?;
+    h.click(&mut app, "Close window")?;
+    h.click(&mut app, "Report actions")?;
+    let output = h.settle(&mut app);
+    h.inspect(&output, "Report actions", true)?;
+    h.key(&mut app, egui::Key::Escape, egui::Modifiers::NONE);
+    h.click(&mut app, "Filter findings")?;
+    let output = h.click(&mut app, "Needs context (15)")?;
+    let tree = nodes(&output)?;
+    assert!(
+        tree.values()
+            .any(|n| label(n, &tree) == "Collapse Annual paid service incentive leave")
+    );
+    assert!(
+        !tree
+            .values()
+            .any(|n| label(n, &tree) == format!("Expand {}", first.title))
+    );
+    let output = h.click(&mut app, "Document actions")?;
+    let tree = nodes(&output)?;
+    assert!(
+        tree.values()
+            .any(|n| label(n, &tree) == "Version history / compare…")
+    );
+    Ok(())
+}
+
+#[test]
+fn reader_navigation_returns_to_the_saved_passage() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut app, doc, saved, review) = review_fixture(&temp.path().join("reader"))?;
+    app.page = Page::Review;
+    app.selected = Some(doc.id);
+    let evidence = &review
+        .review
+        .findings
+        .iter()
+        .find(|f| f.title.contains("Night shift differential"))
+        .unwrap()
+        .evidence[0];
+    for (width, height, scale) in [(1440, 940, 1.), (1280, 960, 2.)] {
+        let mut h = Harness::new(width, height, scale);
+        app.review_pane = ReviewPane::Document;
+        app.reader_view.open_retained(saved.clone());
+        app.check_view.set_review(review.clone());
+        app.reader_view.jump_to(&saved.sha256, evidence);
+        let output = h.settle(&mut app);
+        h.inspect(&output, "Document passage", true)?;
+        let verify = |output: &egui::FullOutput, text: &str| -> Result<(), String> {
+            let tree = nodes(output)?;
+            require(
+                tree.values()
+                    .any(|n| n.value() == Some(text) || label(n, &tree) == text),
+                &format!("Missing reader text {text}"),
+            )
+        };
+        verify(&output, "5 of 7 locations")?;
+        verify(&h.click(&mut app, "Next")?, "6 of 7 locations")?;
+        verify(&h.click(&mut app, "Previous")?, "5 of 7 locations")?;
+        let command = egui::Modifiers {
+            ctrl: true,
+            command: true,
+            ..Default::default()
+        };
+        h.key(&mut app, egui::Key::F, command);
+        h.frame(&mut app, vec![egui::Event::Text("overtime".into())]);
+        verify(&h.settle(&mut app), "1 of 1 matching location")?;
+        let output = h.click(&mut app, "Show selected passage")?;
+        verify(&output, "5 of 7 locations")?;
+        verify(&output, &evidence.location.label())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn dark_workspace_reopens_the_latest_review_and_switches_back() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut app, doc, _, review) = review_fixture(&temp.path().join("dark"))?;
+    let mut h = Harness::new(1440, 940, 1.);
+    app.page = Page::Settings;
+    h.click(&mut app, "Dark mode")?;
+    require(
+        h.ctx.theme() == egui::Theme::Dark
+            && app
+                .workspace
+                .as_ref()
+                .unwrap()
+                .preferences()
+                .map_err(|e| e.to_string())?
+                .dark_mode,
+        "Theme preference was not saved.",
+    )?;
+    for (width, height, scale) in [(1440, 940, 1.), (1280, 960, 2.)] {
+        let mut h = Harness::new(width, height, scale);
+        app.selected = None;
+        for page in Page::ALL {
+            app.page = page;
+            let output = h.settle(&mut app);
+            h.inspect(&output, page.label(), true)?;
+        }
+        app.page = Page::Review;
+        let output = h.click(&mut app, "Open saved review")?;
+        h.inspect(&output, "Dark review", true)?;
+        require(
+            app.selected == Some(doc.id)
+                && app.reader_view.is_retained()
+                && app
+                    .reader_view
+                    .current()
+                    .is_some_and(|s| s.sha256 == review.review.document_sha256),
+            "The dashboard opened the wrong reading.",
+        )?;
+    }
+    app.page = Page::Settings;
+    h.click(&mut app, "Dark mode")?;
+    require(
+        h.ctx.theme() == egui::Theme::Light && !app.preferences.dark_mode,
+        "Switching to light mode failed.",
+    )
 }

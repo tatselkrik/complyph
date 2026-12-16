@@ -7,6 +7,7 @@ mod app;
 mod check_view;
 mod document_cli;
 mod document_versions;
+mod finding_cards;
 mod folder_watch;
 mod layout;
 mod library_cli;
@@ -50,7 +51,9 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |creation| {
             theme::install(&creation.egui_ctx);
-            Ok(Box::new(app::ComplyApp::new(paths)))
+            let app = app::ComplyApp::new(paths);
+            creation.egui_ctx.set_theme(app.preferred_theme());
+            Ok(Box::new(app))
         }),
     )
 }

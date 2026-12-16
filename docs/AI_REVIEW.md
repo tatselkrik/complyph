@@ -2,6 +2,8 @@
 
 ComplyPH 0.16.0 adds an optional AI review action. Offline checking remains the default and needs no account or subscription. AI suggestions are separate from the twenty numeric checks and do not certify compliance.
 
+To test your account without opening a document, choose **Settings → ChatGPT connection… → Continue with ChatGPT**. Leave ComplyPH open and finish in the browser. If the first code is rejected, choose **Retry sign-in** in that same window. This starts a new request using the registration held in memory. Closing the window discards the retry. Never share a browser return link.
+
 ## Review with ChatGPT
 
 1. Read a local document and inspect its extracted text. An offline review supplies candidate legal excerpts from that report's exact preserved references.

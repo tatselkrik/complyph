@@ -384,20 +384,20 @@ impl ComplyApp {
             rect.min + vec2(if compact { 17.0 } else { 22.0 }, 28.0),
             vec2(38.0, 38.0),
         );
-        widgets::logo(ui.painter(), brand, CREAM);
+        widgets::logo(ui.painter(), brand, MINT);
         if !compact {
             ui.painter().text(
                 pos2(rect.left() + 73.0, rect.top() + 36.0),
                 Align2::LEFT_CENTER,
                 "ComplyPH",
                 heading(24.0),
-                IVORY,
+                NAV_TEXT,
             );
             ui.painter().text(
                 pos2(rect.left() + 74.0, rect.top() + 59.0),
                 Align2::LEFT_CENTER,
                 "P H I L I P P I N E S",
-                FontId::proportional(9.5),
+                FontId::proportional(10.5),
                 NAV_MUTED,
             );
         }
@@ -410,7 +410,7 @@ impl ComplyApp {
                 ),
             pos2(
                 rect.right() - if compact { 8.0 } else { 14.0 },
-                rect.bottom() - if compact { 42.0 } else { 200.0 },
+                rect.bottom() - if compact { 42.0 } else { 92.0 },
             ),
         );
         ui.scope_builder(UiBuilder::new().max_rect(nav), |ui| {
@@ -422,7 +422,7 @@ impl ComplyApp {
                     if !compact {
                         ui.label(
                             RichText::new("    WORKSPACE")
-                                .font(heading(10.5))
+                                .font(heading(12.))
                                 .color(NAV_MUTED),
                         );
                     }
@@ -445,72 +445,55 @@ impl ComplyApp {
                         {
                             self.navigate(page);
                         }
-                        ui.add_space(3.0);
+                        ui.add_space(1.0);
                     }
                 });
         });
         if !compact {
-            let privacy_rect = Rect::from_min_max(
-                pos2(rect.left() + 18.0, rect.bottom() - 172.0),
-                pos2(rect.right() - 18.0, rect.bottom() - 62.0),
-            );
-            ui.painter().rect_filled(privacy_rect, 10, NAVY);
             widgets::paint_icon(
                 ui.painter(),
-                Rect::from_min_size(privacy_rect.min + vec2(14.0, 15.0), vec2(20.0, 20.0)),
+                Rect::from_min_size(
+                    pos2(rect.left() + 26.0, rect.bottom() - 59.0),
+                    vec2(18.0, 18.0),
+                ),
                 Icon::Lock,
-                CREAM,
+                NAV_TEXT,
             );
             ui.painter().text(
-                privacy_rect.min + vec2(14.0, 53.0),
+                pos2(rect.left() + 57.0, rect.bottom() - 50.0),
                 Align2::LEFT_CENTER,
-                "Private by default",
-                heading(13.0),
-                CREAM,
-            );
-            ui.painter().text(
-                privacy_rect.min + vec2(14.0, 76.0),
-                Align2::LEFT_CENTER,
-                "Offline reviews stay here.",
-                FontId::proportional(11.5),
-                NAV_MUTED,
+                "Local workspace",
+                heading(14.0),
+                NAV_TEXT,
             );
         }
-        ui.painter().text(
-            pos2(
-                rect.left() + if compact { 12.0 } else { 25.0 },
-                rect.bottom() - 24.0,
-            ),
-            Align2::LEFT_CENTER,
-            if compact {
-                env!("CARGO_PKG_VERSION")
-            } else {
-                concat!("REVIEW TRACKING / ", env!("CARGO_PKG_VERSION"))
-            },
-            FontId::proportional(if compact { 9.0 } else { 10.0 }),
-            NAV_MUTED,
-        );
     }
 
     fn topbar(&self, ui: &mut Ui, rect: Rect) {
-        ui.painter().rect_filled(rect, 0, IVORY);
+        ui.painter().rect_filled(rect, 0, palette(ui).surface);
         ui.painter().line_segment(
             [rect.left_bottom(), rect.right_bottom()],
-            Stroke::new(1.0, BORDER),
+            Stroke::new(1.0, palette(ui).border),
         );
         ui.painter().text(
             pos2(rect.left() + 32.0, rect.center().y),
             Align2::LEFT_CENTER,
             format!("Workspace   /   {}", self.page.label()),
             FontId::proportional(13.0),
-            MUTED,
+            palette(ui).muted,
         );
         let pill_rect = Rect::from_min_size(
-            pos2(rect.right() - 181.0, rect.center().y - 15.0),
+            pos2(rect.right() - 156.0, rect.center().y - 15.0),
             vec2(150.0, 30.0),
         );
         ui.scope_builder(UiBuilder::new().max_rect(pill_rect), |ui| {
-            widgets::pill(ui, "Local workspace", GREEN, GREEN_TINT, true);
+            widgets::pill(
+                ui,
+                "Local workspace",
+                palette(ui).green,
+                palette(ui).green_tint,
+                true,
+            );
         });
     }
 
@@ -523,157 +506,146 @@ impl ComplyApp {
         ui.add_space(20.0);
     }
 
-    fn stats(&self, ui: &mut Ui) {
-        let narrow = ui.available_width() < 680.0;
-        ui.columns(if narrow { 1 } else { 3 }, |columns| {
-            for (index, label, value, description) in [
+    fn stats(&self, ui: &mut Ui, total: Option<u64>) {
+        let colors = palette(ui);
+        ui.columns(3, |columns| {
+            for (ui, (icon, label, value)) in columns.iter_mut().zip([
                 (
-                    0,
-                    "DOCUMENTS",
+                    Icon::Document,
+                    "Documents",
                     self.documents.len().to_string(),
-                    "In your local workspace",
                 ),
                 (
-                    1,
-                    "LEGAL SOURCES",
+                    Icon::Reports,
+                    "Saved reviews",
+                    total.map_or_else(|| "Unavailable".into(), |n| n.to_string()),
+                ),
+                (
+                    Icon::Library,
+                    "Legal sources",
                     self.library.source_count.to_string(),
-                    "Preserved references saved locally",
                 ),
-                (
-                    2,
-                    "DOCUMENT STORAGE",
-                    "On this device".to_owned(),
-                    "Original files stay in place",
-                ),
-            ] {
-                widgets::card().inner_margin(Margin::same(18)).show(
-                    &mut columns[if narrow { 0 } else { index }],
-                    |ui| {
-                        ui.set_min_width(ui.available_width());
-                        widgets::eyebrow(ui, label);
-                        ui.add_space(2.0);
-                        ui.label(RichText::new(value).font(heading(if index == 2 {
-                            23.0
-                        } else {
-                            29.0
-                        })));
-                        ui.label(RichText::new(description).size(12.0).color(MUTED));
-                    },
-                );
+            ]) {
+                widgets::card(ui).inner_margin(16).show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = 3.;
+                    ui.horizontal(|ui| {
+                        widgets::icon(ui, icon, 20., colors.accent);
+                        ui.label(RichText::new(label).font(heading(14.)).color(colors.muted));
+                    });
+                    ui.label(RichText::new(value).font(heading(28.)));
+                });
             }
         });
     }
 
-    fn chooser_card(&mut self, ui: &mut Ui) {
-        let hovering = ui.ctx().input(|i| !i.raw.hovered_files.is_empty());
-        let stroke = if hovering {
-            Stroke::new(2.0, NAVY)
-        } else {
-            Stroke::new(1.0, BORDER)
-        };
-        widgets::card().stroke(stroke).show(ui, |ui| {
+    fn recent_documents(
+        &mut self,
+        ui: &mut Ui,
+        counts: Option<&std::collections::BTreeMap<i64, u64>>,
+    ) {
+        widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.set_min_height(252.0);
-            ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                ui.add_space(6.0);
-                let (rect, _) = ui.allocate_exact_size(vec2(60.0, 60.0), Sense::hover());
-                ui.painter().circle_filled(rect.center(), 30.0, CREAM);
-                widgets::paint_icon(ui.painter(), rect.shrink(13.0), Icon::Document, NAVY);
-                ui.add_space(10.0);
-                ui.label(RichText::new("Bring a document into focus").font(heading(21.0)));
-                ui.label(
-                    RichText::new("Choose a file, or drop it into this window.")
-                        .color(MUTED)
-                        .size(14.0),
-                );
-                ui.add_space(8.0);
-                let label = if self.choosing {
-                    "Adding documents..."
-                } else {
-                    "Choose document"
-                };
-                if widgets::primary(ui, label, !self.choosing).clicked() {
-                    self.choose_documents(ui.ctx());
-                }
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new("PDF  ·  DOCX")
-                        .font(heading(11.0))
-                        .color(MUTED),
-                );
-                ui.label(
-                    RichText::new("Originals are kept exactly where they are.")
-                        .size(11.5)
-                        .color(MUTED),
-                );
-                ui.add_space(8.0);
-                ui.horizontal_wrapped(|ui| {
-                    widgets::muted(ui, "Try a synthetic sample:");
-                    for (label, name) in [
-                        ("PDF", "Synthetic employment.pdf"),
-                        ("Word", "Synthetic workplace policy.docx"),
-                        ("Scan", "Synthetic scan.pdf"),
-                    ] {
-                        if ui
-                            .add_enabled(!self.choosing, egui::Button::new(label).small())
-                            .clicked()
-                        {
-                            self.try_sample(name, ui.ctx());
-                        }
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Recent documents").font(heading(20.)));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.link("View all").clicked() {
+                        self.navigate(Page::Documents);
                     }
                 });
             });
+            ui.separator();
+            if self.documents.is_empty() {
+                widgets::muted(
+                    ui,
+                    "Choose a PDF or Word document to start. The original stays in place.",
+                );
+            }
+            for document in self.documents.iter().take(4).cloned().collect::<Vec<_>>() {
+                if document_row(
+                    ui,
+                    &document,
+                    false,
+                    false,
+                    counts.map(|c| c.get(&document.id).copied().unwrap_or(0)),
+                )
+                .clicked()
+                {
+                    self.select_document(document.id, ui.ctx());
+                }
+            }
         });
     }
 
-    fn workflow_card(&self, ui: &mut Ui) {
-        widgets::card().show(ui, |ui| {
+    fn latest_review(&mut self, ui: &mut Ui) {
+        widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.set_min_height(252.0);
-            ui.label(RichText::new("Your review workflow").font(heading(18.0)));
-            ui.add_space(10.0);
-            for (number, title, subtitle, available) in [
-                ("01", "Read your documents", "Local PDF and Word text", true),
-                (
-                    "02",
-                    "Browse legal references",
-                    "19 saved references · 7 domains",
-                    true,
-                ),
-                (
-                    "03",
-                    "Review with citations",
-                    "20 focused checks · 7 domains",
-                    true,
-                ),
-            ] {
-                ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-                    ui.painter()
-                        .rect_filled(rect, 7, if available { NAVY } else { CREAM });
-                    ui.painter().text(
-                        rect.center(),
-                        Align2::CENTER_CENTER,
-                        number,
-                        heading(11.0),
-                        if available { CREAM } else { MUTED },
-                    );
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 3.0;
-                        ui.label(RichText::new(title).font(heading(13.5)));
-                        ui.label(RichText::new(subtitle).size(11.5).color(MUTED));
-                    });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Latest review").font(heading(20.)));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.link("Reports").clicked() {
+                        self.navigate(Page::Reports);
+                    }
                 });
-                ui.add_space(6.0);
+            });
+            ui.separator();
+            let Some(workspace) = &self.workspace else {
+                return;
+            };
+            match workspace.latest_review() {
+                Ok(Some(saved)) => {
+                    let name = self
+                        .documents
+                        .iter()
+                        .find(|d| d.id == saved.document_id)
+                        .map_or("Document", |d| d.name.as_str());
+                    ui.add(egui::Label::new(RichText::new(name).font(heading(17.))).truncate())
+                        .on_hover_text(name);
+                    widgets::muted(
+                        ui,
+                        &format!(
+                            "Review #{}  ·  {}  ·  {} checks",
+                            saved.id,
+                            format_date(saved.created_at),
+                            saved.review.findings.len()
+                        ),
+                    );
+                    ui.add_space(3.);
+                    crate::finding_cards::outcome_rows(ui, &saved.review);
+                    ui.separator();
+                    ui.label(
+                        RichText::new(
+                            "Saved numeric checks only. The current file has not been rechecked.",
+                        )
+                        .size(13.)
+                        .color(palette(ui).muted),
+                    );
+                    if widgets::secondary(ui, "Open saved review").clicked() {
+                        self.open_saved_review(saved, ui.ctx());
+                    }
+                }
+                Ok(None) => {
+                    widgets::muted(ui, "Your first saved review will appear here.");
+                    ui.add_space(6.);
+                    for (number, step) in [
+                        ("01", "Read the extracted text."),
+                        ("02", "Confirm which checks apply."),
+                        ("03", "Compare findings with the cited provisions."),
+                    ] {
+                        ui.horizontal_top(|ui| {
+                            ui.label(
+                                RichText::new(number)
+                                    .font(heading(14.))
+                                    .color(palette(ui).accent),
+                            );
+                            ui.add(egui::Label::new(step).wrap());
+                        });
+                    }
+                }
+                Err(err) => {
+                    ui.colored_label(palette(ui).red, err.to_string());
+                }
             }
-            ui.add_space(4.0);
-            widgets::pill(
-                ui,
-                "Offline review stays on this computer",
-                GREEN,
-                GREEN_TINT,
-                false,
-            );
         });
     }
 
@@ -686,137 +658,144 @@ impl ComplyApp {
             self.document_details(ui, &document);
             return;
         }
-        self.page_header(
-            ui,
-            "DOCUMENT REVIEW",
-            "Clarity starts with a document.",
-            "A private space for your contracts, policies, and handbooks.",
-        );
-        if self.selected.is_none() {
-            self.stats(ui);
-            ui.add_space(20.0);
+        ui.horizontal(|ui| {
+            widgets::title(ui, "Review overview");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let label = if self.choosing {
+                    "Adding documents…"
+                } else {
+                    "Choose document"
+                };
+                if widgets::primary(ui, label, !self.choosing).clicked() {
+                    self.choose_documents(ui.ctx());
+                }
+            });
+        });
+        if ui.ctx().input(|i| !i.raw.hovered_files.is_empty()) {
+            ui.colored_label(palette(ui).accent, "Release to add your documents.");
+        } else {
+            widgets::muted(
+                ui,
+                "Drop a PDF or DOCX here to read it locally. Your original stays in place.",
+            );
         }
-        let selected = self
-            .selected
-            .and_then(|id| self.documents.iter().find(|d| d.id == id))
-            .cloned();
-        if let Some(document) = selected {
-            self.document_details(ui, &document);
-        } else if ui.available_width() >= 790.0 {
-            let width = ui.available_width();
+        ui.add_space(8.);
+        let counts = self.workspace.as_ref().and_then(|w| w.review_counts().ok());
+        self.stats(ui, counts.as_ref().map(|c| c.values().sum()));
+        ui.add_space(6.);
+        if ui.available_width() >= 810. {
+            let width = (ui.available_width() - ui.spacing().item_spacing.x) * 0.56;
             ui.horizontal_top(|ui| {
-                ui.allocate_ui_with_layout(
-                    vec2(width * 0.63 - 8.0, 300.0),
-                    Layout::top_down(Align::Min),
-                    |ui| self.chooser_card(ui),
-                );
-                ui.allocate_ui_with_layout(
-                    vec2(width * 0.37 - 8.0, 300.0),
-                    Layout::top_down(Align::Min),
-                    |ui| self.workflow_card(ui),
-                );
+                ui.allocate_ui_with_layout(vec2(width, 0.), Layout::top_down(Align::Min), |ui| {
+                    self.recent_documents(ui, counts.as_ref());
+                    widgets::card(ui).inner_margin(16).show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        self.samples(ui);
+                    });
+                });
+                ui.vertical(|ui| self.latest_review(ui));
             });
         } else {
-            self.chooser_card(ui);
-            ui.add_space(14.0);
-            self.workflow_card(ui);
+            self.recent_documents(ui, counts.as_ref());
+            self.latest_review(ui);
+            ui.add_space(6.);
+            self.samples(ui);
         }
-        ui.add_space(20.0);
-        widgets::card().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Recent documents").font(heading(18.0)));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .link(RichText::new("View all").font(heading(12.5)))
-                        .clicked()
-                    {
-                        self.navigate(Page::Documents);
-                    }
-                });
-            });
-            ui.add_space(10.0);
-            if self.documents.is_empty() {
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    widgets::icon(ui, Icon::Document, 22.0, MUTED);
-                    widgets::muted(ui, "Your documents will appear here once you add them.");
-                });
-                ui.add_space(8.0);
-            } else {
-                let counts = self.workspace.as_ref().and_then(|w| w.review_counts().ok());
-                for document in self.documents.iter().take(3).cloned().collect::<Vec<_>>() {
-                    if document_row(
-                        ui,
-                        &document,
-                        self.selected == Some(document.id),
-                        false,
-                        counts
-                            .as_ref()
-                            .map(|c| c.get(&document.id).copied().unwrap_or(0)),
-                    )
+    }
+
+    fn samples(&mut self, ui: &mut Ui) {
+        ui.horizontal_wrapped(|ui| {
+            widgets::muted(ui, "Try a synthetic sample");
+            for (label, name) in [
+                ("PDF", "Synthetic employment.pdf"),
+                ("Word", "Synthetic workplace policy.docx"),
+                ("Scan", "Synthetic scan.pdf"),
+            ] {
+                if ui
+                    .add_enabled(!self.choosing, egui::Button::new(label))
                     .clicked()
-                    {
-                        self.select_document(document.id, ui.ctx());
-                    }
+                {
+                    self.try_sample(name, ui.ctx());
                 }
             }
         });
     }
 
     fn document_details(&mut self, ui: &mut Ui, document: &Document) {
-        widgets::card().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| {
-                widgets::icon(ui, Icon::Document, 22.0, NAVY);
-                ui.label(RichText::new(&document.name).font(heading(19.0)));
-                widgets::pill(ui, "Connected review · local", GREEN, GREEN_TINT, false);
-            });
-            ui.horizontal_wrapped(|ui| {
-                if widgets::primary(
+        let ready = self
+            .reader_view
+            .current()
+            .is_some_and(|s| s.report.status == complyph_extract::Status::Ready);
+        ui.horizontal(|ui| {
+            widgets::icon(ui, Icon::Document, 22.0, palette(ui).ink);
+            let name_width = (ui.available_width() - 400.0).max(80.0);
+            ui.allocate_ui_with_layout(
+                vec2(name_width, 42.0),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(&document.name).font(heading(if name_width < 300.0 {
+                                16.0
+                            } else {
+                                21.0
+                            })),
+                        )
+                        .truncate(),
+                    )
+                    .on_hover_text(&document.name);
+                },
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let menu = ui.menu_button("•••", |ui| {
+                    if ui.button("Back to overview").clicked() {
+                        self.selected = None;
+                        self.reader_view.clear();
+                        self.check_view.clear();
+                        ui.close();
+                    }
+                    if ui.button("Choose another").clicked() {
+                        self.choose_documents(ui.ctx());
+                        ui.close();
+                    }
+                    if ui.button("Version history / compare…").clicked()
+                        && let Some(workspace) = &self.workspace
+                    {
+                        self.document_versions.open(workspace, document.id);
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .button(RichText::new("Remove entry").color(palette(ui).red))
+                        .clicked()
+                    {
+                        self.pending_remove = Some(document.id);
+                        ui.close();
+                    }
+                });
+                menu.response
+                    .accessible_name("Document actions")
+                    .on_hover_text("Document actions");
+                if self.reader_view.is_retained() {
+                    if widgets::review_button(ui, "Review current file", Icon::Document, true)
+                        .clicked()
+                    {
+                        self.select_document(document.id, ui.ctx());
+                        self.check_view.edit_scope();
+                    }
+                } else if widgets::review_button(
                     ui,
                     "Check document",
-                    self.reader_view
-                        .current()
-                        .is_some_and(|s| s.report.status == complyph_extract::Status::Ready)
-                        && !self.reader_view.is_retained()
-                        && self.catalog.is_some()
-                        && self.library_error.is_none(),
+                    Icon::Check,
+                    ready && self.catalog.is_some() && self.library_error.is_none(),
                 )
                 .clicked()
                 {
                     self.check_view.edit_scope();
                     self.review_pane = ReviewPane::Findings;
                 }
-                if widgets::secondary(ui, "Choose another").clicked() {
-                    self.choose_documents(ui.ctx());
-                }
-                if ui.button("Version history / compare…").clicked()
-                    && let Some(workspace) = &self.workspace
-                {
-                    self.document_versions.open(workspace, document.id);
-                }
-                if self.reader_view.is_retained() && ui.button("Review current file").clicked() {
-                    self.select_document(document.id, ui.ctx());
-                    self.check_view.edit_scope();
-                }
-                if ui.button("Back to overview").clicked() {
-                    self.selected = None;
-                    self.reader_view.clear();
-                    self.check_view.clear();
-                }
-                if ui.button("Remove entry").clicked() {
-                    self.pending_remove = Some(document.id);
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(
-                        self.reader_view
-                            .current()
-                            .is_some_and(|s| s.report.status == complyph_extract::Status::Ready),
-                        egui::Button::new("AI review…"),
-                    )
+                if widgets::review_button(ui, "AI review…", Icon::Spark, ready)
+                    .on_hover_text("Optional sharing · preview and approval required")
                     .clicked()
                     && let (Some(workspace), Some(reading)) =
                         (&self.workspace, self.reader_view.current())
@@ -824,20 +803,22 @@ impl ComplyApp {
                     self.ai_view
                         .open(workspace, self.catalog.as_ref(), document, reading);
                 }
-                widgets::muted(ui, "Optional sharing · preview and approval required");
             });
-            if self.preferences.show_full_paths {
-                ui.add(
-                    egui::Label::new(RichText::new(document.path.display().to_string()).small())
-                        .wrap()
-                        .selectable(true),
-                );
-            }
         });
         if self.selected.is_none() {
             return;
         }
-        ui.add_space(12.0);
+        if self.preferences.show_full_paths {
+            let path = document.path.display().to_string();
+            ui.add(
+                egui::Label::new(RichText::new(&path).color(palette(ui).muted))
+                    .truncate()
+                    .selectable(true),
+            )
+            .on_hover_text(path);
+        }
+        self.check_view.summary(ui);
+        ui.add_space(4.0);
         let pane_height = crate::layout::remaining_height(ui);
         self.check_view
             .historical_reading(self.reader_view.is_retained());
@@ -850,7 +831,9 @@ impl ComplyApp {
                     .max_height(pane_height)
                     .auto_shrink([false, false])
                     .show(&mut columns[0], |ui| {
-                        reread = self.reader_view.show(ui, pane_height);
+                        reread = self
+                            .reader_view
+                            .show(ui, crate::layout::remaining_height(ui));
                     });
                 ScrollArea::vertical()
                     .id_salt(("findings-pane", document.id))
@@ -881,7 +864,9 @@ impl ComplyApp {
             });
             match self.review_pane {
                 ReviewPane::Document => {
-                    reread = self.reader_view.show(ui, pane_height);
+                    reread = self
+                        .reader_view
+                        .show(ui, crate::layout::remaining_height(ui));
                 }
                 ReviewPane::Findings => {
                     if let (Some(workspace), Some(catalog)) = (&self.workspace, &self.catalog) {
@@ -950,7 +935,7 @@ impl ComplyApp {
             "An organized workspace, with your original files kept in place.",
         );
         ui.horizontal_wrapped(|ui| {
-            widgets::icon(ui, Icon::Search, 18.0, MUTED);
+            widgets::icon(ui, Icon::Search, 18.0, palette(ui).muted);
             let width = (ui.available_width() - 205.0).max(130.0);
             let response = ui
                 .add(
@@ -986,14 +971,20 @@ impl ComplyApp {
                 if filtered.len() == 1 { "" } else { "s" }
             ))
             .size(12.0)
-            .color(MUTED),
+            .color(palette(ui).muted),
         );
         ui.add_space(6.0);
         if self.documents.is_empty() {
-            self.chooser_card(ui);
+            self.empty_state(
+                ui,
+                Icon::Document,
+                "No documents yet",
+                "Drop a PDF or DOCX here, or choose Add documents. Your originals stay in place.",
+            );
+            self.samples(ui);
             return;
         }
-        widgets::card()
+        widgets::card(ui)
             .inner_margin(Margin::same(10))
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
@@ -1032,12 +1023,12 @@ impl ComplyApp {
         self.page_header(
             ui,
             "OFFICIAL REFERENCE",
-            "A library you can trace.",
+            "Legal library",
             "Browse saved official publications across Philippine compliance domains.",
         );
         if let Some(error) = &self.library_error {
-            widgets::card().show(ui, |ui| {
-                ui.colored_label(RED, error);
+            widgets::card(ui).show(ui, |ui| {
+                ui.colored_label(palette(ui).red, error);
             });
             return;
         }
@@ -1047,7 +1038,7 @@ impl ComplyApp {
     }
 
     fn reports_page(&mut self, ui: &mut Ui) {
-        self.page_header(ui,"REVIEW HISTORY","Your findings, kept together.","Open a version's saved review, retain its notes and statuses, compare revisions, or export a local PDF report.");
+        self.page_header(ui,"REVIEW HISTORY","Saved reports","Open a version's saved review, retain its notes and statuses, compare revisions, or export a local PDF report.");
         let mut open = None;
         let mut action = None;
         let mut history = None;
@@ -1093,6 +1084,7 @@ impl ComplyApp {
                                 None,
                                 workspace,
                                 &mut self.review_tools,
+                                None,
                             ) {
                                 action = Some(event);
                             }
@@ -1100,7 +1092,7 @@ impl ComplyApp {
                     }
                 }
                 Err(error) => {
-                    ui.colored_label(RED, error.to_string());
+                    ui.colored_label(palette(ui).red, error.to_string());
                 }
             }
         }
@@ -1118,17 +1110,18 @@ impl ComplyApp {
     }
 
     fn empty_state(&self, ui: &mut Ui, icon: Icon, title: &str, text: &str) {
-        widgets::card().show(ui, |ui| {
+        widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.add_space(32.0);
             ui.vertical_centered(|ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(66.0, 66.0), Sense::hover());
-                ui.painter().circle_filled(rect.center(), 33.0, CREAM);
-                widgets::paint_icon(ui.painter(), rect.shrink(16.0), icon, NAVY);
+                ui.painter()
+                    .circle_filled(rect.center(), 33.0, palette(ui).canvas);
+                widgets::paint_icon(ui.painter(), rect.shrink(16.0), icon, palette(ui).ink);
                 ui.add_space(12.0);
                 ui.label(RichText::new(title).font(heading(23.0)));
                 ui.add_space(3.0);
-                ui.label(RichText::new(text).size(14.0).color(MUTED));
+                ui.label(RichText::new(text).size(14.0).color(palette(ui).muted));
             });
             ui.add_space(36.0);
         });
@@ -1138,14 +1131,27 @@ impl ComplyApp {
         self.page_header(
             ui,
             "PREFERENCES",
-            "Make yourself at home.",
-            "A few thoughtful settings for this local workspace.",
+            "Settings",
+            "Appearance, document privacy and local storage.",
         );
         let mut changed = false;
-        widgets::card().show(ui, |ui| {
+        widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(RichText::new("Workspace preferences").font(heading(19.0)));
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Workspace preferences").font(heading(19.0)));
+                if widgets::secondary(ui, "ChatGPT connection…").clicked() {
+                    self.ai_view.open_connection();
+                }
+            });
             ui.add_space(12.0);
+            changed |= ui
+                .checkbox(&mut self.preferences.dark_mode, "Dark mode")
+                .changed();
+            widgets::muted(
+                ui,
+                "Use navy and slate surfaces. PDF exports keep their print colors.",
+            );
+            ui.separator();
             changed |= ui
                 .checkbox(
                     &mut self.preferences.remember_page,
@@ -1173,7 +1179,7 @@ impl ComplyApp {
         ui.add_space(18.0);
         self.ai_safety.show(ui);
         ui.add_space(18.0);
-        widgets::card().show(ui, |ui| {
+        widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new("Keyboard navigation").font(heading(19.0)));
             widgets::muted(ui,"Tab / Shift+Tab moves between controls. Enter or Space activates a focused button. Escape dismisses the file picker or cancels document removal.");
@@ -1184,9 +1190,9 @@ impl ComplyApp {
             self.folder_watch.show(ui, workspace);
         }
         ui.add_space(18.0);
-        widgets::card().show(ui,|ui| {
+        widgets::card(ui).show(ui,|ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| { widgets::icon(ui,Icon::Lock,22.0,NAVY); ui.label(RichText::new("Stored on this computer").font(heading(19.0))); });
+            ui.horizontal(|ui| { widgets::icon(ui,Icon::Lock,22.0,palette(ui).ink); ui.label(RichText::new("Stored on this computer").font(heading(19.0))); });
             ui.add_space(8.0);
             widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place. Offline checking stays local; optional AI review shares only the preview you explicitly approve with OpenAI.");
             if widgets::secondary(ui,"Import an existing workspace…").clicked() {self.workspace_picker.pick_directory();}
@@ -1194,7 +1200,7 @@ impl ComplyApp {
             if let Some(paths) = &self.paths {
                 ui.add_space(10.0);
                 widgets::eyebrow(ui,"WORKSPACE LOCATION");
-                ui.add(egui::Label::new(RichText::new(paths.root.display().to_string()).size(12.0).color(MUTED)).wrap().selectable(true));
+                ui.add(egui::Label::new(RichText::new(paths.root.display().to_string()).size(12.0).color(palette(ui).muted)).wrap().selectable(true));
                 if widgets::secondary(ui,"Copy location").clicked() {
                     ui.ctx().copy_text(paths.root.display().to_string());
                     self.notice=Some(Notice {text:"Workspace location copied.".into(),error:false});
@@ -1202,13 +1208,13 @@ impl ComplyApp {
             }
         });
         ui.add_space(18.0);
-        widgets::card().show(ui,|ui| {
+        widgets::card(ui).show(ui,|ui| {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new("ComplyPH").font(heading(20.0)));
             widgets::muted(ui,"A private workspace for Philippine compliance document review.");
-            ui.label(RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION"), " · Offline review and optional AI")).size(12.5).color(MUTED));
+            ui.label(RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION"), " · Offline review and optional AI")).size(12.5).color(palette(ui).muted));
             ui.add_space(8.0);
-            ui.label(RichText::new("Twenty source-cited checks across seven domains are available. Each requires confirmed applicability and evidence. Approved source URLs can be checked daily while the app is open.").size(12.5).color(AMBER));
+            ui.label(RichText::new("Twenty source-cited checks across seven domains are available. Each requires confirmed applicability and evidence. Approved source URLs can be checked daily while the app is open.").size(12.5).color(palette(ui).amber));
         });
     }
 
@@ -1218,18 +1224,24 @@ impl ComplyApp {
         };
         let mut close = false;
         Frame::new()
-            .fill(if notice.error { RED_TINT } else { GREEN_TINT })
+            .fill(if notice.error {
+                palette(ui).red_tint
+            } else {
+                palette(ui).green_tint
+            })
             .corner_radius(8)
             .inner_margin(Margin::same(12))
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.add(
-                        egui::Label::new(
-                            RichText::new(&notice.text)
-                                .size(13.0)
-                                .color(if notice.error { RED } else { GREEN }),
-                        )
+                        egui::Label::new(RichText::new(&notice.text).size(13.0).color(
+                            if notice.error {
+                                palette(ui).red
+                            } else {
+                                palette(ui).green
+                            },
+                        ))
                         .wrap(),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1335,15 +1347,32 @@ impl eframe::App for ComplyApp {
 }
 
 impl ComplyApp {
+    pub(crate) fn preferred_theme(&self) -> egui::Theme {
+        if self.preferences.dark_mode {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        }
+    }
+
     fn render(&mut self, ui: &mut Ui) {
+        let theme = self.preferred_theme();
+        if ui.ctx().theme() != theme {
+            ui.ctx().set_theme(theme);
+            ui.ctx().request_repaint();
+        }
         let rect = ui.available_rect_before_wrap();
-        ui.painter().rect_filled(rect, 0, CREAM);
+        ui.painter().rect_filled(rect, 0, palette(ui).canvas);
         let layout = crate::layout::DesktopLayout::new(rect);
         let sidebar_rect = layout.sidebar;
         let header_rect = layout.header;
         self.sidebar(ui, sidebar_rect);
-        self.topbar(ui, header_rect);
-        let content_rect = layout.content;
+        let mut content_rect = layout.content;
+        if self.page == Page::Review && self.selected.is_some() && self.startup_error.is_none() {
+            content_rect.min.y = header_rect.top() + 16.0;
+        } else {
+            self.topbar(ui, header_rect);
+        }
         ui.scope_builder(UiBuilder::new().max_rect(content_rect).layout(Layout::top_down(Align::Min)),|ui| {
             if layout.split_review && self.page==Page::Review && self.selected.is_some() && self.startup_error.is_none() {
                 self.show_notice(ui);self.review(ui);return;
@@ -1352,8 +1381,8 @@ impl ComplyApp {
                 if let Some(error) = &self.startup_error {
                     widgets::title(ui,"Your workspace needs attention.");
                     ui.add_space(15.0);
-                    widgets::card().show(ui,|ui| {
-                        ui.colored_label(RED,error);
+                    widgets::card(ui).show(ui,|ui| {
+                        ui.colored_label(palette(ui).red,error);
                         ui.label("Your existing files have been preserved. Close all other review-app windows before migration.");
                         if ui.button("Choose existing workspace folder…").clicked(){self.workspace_picker.pick_directory();}
                     });
@@ -1537,7 +1566,7 @@ fn document_row(
     reviews: Option<u64>,
 ) -> egui::Response {
     let width = ui.available_width();
-    let narrow = width < 620.0;
+    let narrow = width < 475.0;
     let height = if show_path {
         if narrow { 113.0 } else { 91.0 }
     } else if narrow {
@@ -1552,19 +1581,28 @@ fn document_row(
         Sense::click(),
     );
     if selected || response.hovered() {
-        ui.painter().rect_filled(rect, 8, CREAM);
+        ui.painter().rect_filled(rect, 8, palette(ui).canvas);
     }
     if response.has_focus() {
-        ui.painter()
-            .rect_stroke(rect, 8, Stroke::new(1.5, NAVY), StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            rect,
+            8,
+            Stroke::new(1.5, palette(ui).ink),
+            StrokeKind::Inside,
+        );
     }
     let icon_rect = Rect::from_min_size(rect.min + vec2(12.0, 16.0), vec2(38.0, 40.0));
-    ui.painter().rect_filled(icon_rect, 7, CREAM);
-    widgets::paint_icon(ui.painter(), icon_rect.shrink(8.0), Icon::Document, NAVY);
+    ui.painter().rect_filled(icon_rect, 7, palette(ui).canvas);
+    widgets::paint_icon(
+        ui.painter(),
+        icon_rect.shrink(8.0),
+        Icon::Document,
+        palette(ui).ink,
+    );
     let name_rect = Rect::from_min_max(
         rect.min + vec2(65.0, 11.0),
         pos2(
-            rect.right() - if narrow { 40.0 } else { 156.0 },
+            rect.right() - if narrow { 40.0 } else { 203.0 },
             rect.top() + 36.0,
         ),
     );
@@ -1589,8 +1627,8 @@ fn document_row(
             format_size(document.bytes),
             format_date(document.added_at)
         ),
-        FontId::proportional(11.5),
-        MUTED,
+        FontId::proportional(13.0),
+        palette(ui).muted,
     );
     if show_path {
         let path_rect = Rect::from_min_max(
@@ -1607,7 +1645,7 @@ fn document_row(
                 egui::Label::new(
                     RichText::new(document.path.display().to_string())
                         .size(11.0)
-                        .color(MUTED),
+                        .color(palette(ui).muted),
                 )
                 .truncate()
                 .selectable(false),
@@ -1631,11 +1669,11 @@ fn document_row(
             Some(count) => format!("{count} saved reviews"),
             None => "Review status unavailable".to_owned(),
         },
-        FontId::proportional(10.5),
+        FontId::proportional(12.5),
         if reviews.is_some_and(|n| n > 0) {
-            GREEN
+            palette(ui).green
         } else {
-            MUTED
+            palette(ui).muted
         },
     );
     widgets::paint_icon(
@@ -1645,7 +1683,7 @@ fn document_row(
             vec2(18.0, 18.0),
         ),
         Icon::Arrow,
-        MUTED,
+        palette(ui).muted,
     );
     if response.gained_focus() {
         response.scroll_to_me(Some(egui::Align::Center));

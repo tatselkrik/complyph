@@ -46,3 +46,13 @@ This file holds reusable project decisions and verified lessons. Current instruc
 - Keep explicit following-condition cues shared by both rule groups. “Only if” reproduced a numeric result despite an attached restriction. Preserve the value, qualifying evidence and paragraph locations, including for adverse terms, as described in `docs/SYNTHETIC_ACCURACY.md`.
 - Rewriting a byte after its comparison chunk passed reproduced stale acceptance even with two reads. Preserve the separate change-time check and the distinct-clock-tick precondition in `docs/CONCURRENT_FILES.md`. A metadata-only change may require a retry.
 - The headless restart checks exercise saved readings and reviewer history. A restored-original retry also needs a working isolated reader. The desktop diagnostic exposed Windows error 183 during launcher setup in that separate check. Keep failure details and both verification paths in `docs/VERIFICATION.md`.
+- Keep the [blind case packet](docs/INDEPENDENT_VALIDATION.md) separate from the rule review and internal expected outcomes. Rebuild after changes to the compiled profile, starter sources or AI instructions. Synthetic scorer tests cannot supply independent legal decisions or live model evidence.
+- The approved navy-and-cream [Review workspace](docs/DESIGN.md) includes a summary, filterable cards, linked passages and offline citations. Keep saved outcomes distinct from human follow-up. Show numeric comparisons only for compatible saved rules with unambiguous values.
+
+- 2026-12-13 · Use the [shared desktop palette](docs/DESIGN.md) for new views. Older workspace preferences default to light mode. PDF print colors stay independent of the screen theme. Format legal text without changing the byte offsets used by saved citations.
+
+- 2026-12-13 · Test sign-in directly in the installed desktop via **Settings → ChatGPT connection…** without requiring a document. If the initial registration returns `invalid_grant`, [retry with a fresh browser request](docs/AI_REVIEW.md) using only the issued registration held in memory. Never collect or replay a browser return link.
+
+- 2026-12-13 · The pinned desktop UI omits egui-winit browser handling. Keep account sign-in on the checked OS launch path. The opt-in Windows test `ai_transport::tests::windows_default_browser_visits_local_fixture` verifies a real browser return using a local page without signing in.
+
+- 2026-12-14 · On standard Windows accounts an occupied system-generated station can cause error 183 after named creation is denied. Keep the private desktop and shared-station job checks in [the sandbox design](docs/DOCUMENT_SANDBOX.md). Use `occupied_logon_station_uses_limited_access_and_unique_desktop_names` and the installed restored-original retry to verify this path.

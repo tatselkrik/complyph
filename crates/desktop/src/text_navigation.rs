@@ -112,14 +112,12 @@ pub fn highlighted_label(
     ranges: &[Range<usize>],
     scroll_to: Option<usize>,
 ) {
-    use crate::theme::{AMBER_TINT, NAVY};
-    use eframe::egui::{
-        self, FontId, TextFormat,
-        text::{CCursor, LayoutJob},
-    };
+    use crate::theme::palette;
+    use eframe::egui::{FontId, TextFormat, text::LayoutJob};
     let base = TextFormat {
-        font_id: FontId::proportional(15.0),
-        color: NAVY,
+        font_id: FontId::proportional(17.0),
+        line_height: Some(25.0),
+        color: palette(ui).ink,
         ..Default::default()
     };
     let mut job = LayoutJob::default();
@@ -138,14 +136,24 @@ pub fn highlighted_label(
             &text[range.clone()],
             0.0,
             TextFormat {
-                background: AMBER_TINT,
+                background: palette(ui).amber_tint,
                 ..base.clone()
             },
         );
         cursor = range.end;
     }
     job.append(&text[cursor..], 0.0, base);
+    show_job(ui, job, scroll_to);
+}
+
+fn show_job(
+    ui: &mut eframe::egui::Ui,
+    job: eframe::egui::text::LayoutJob,
+    scroll_to: Option<usize>,
+) {
+    use eframe::egui::{self, text::CCursor};
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let text = galley.text();
     let response = ui.add(egui::Label::new(galley.clone()).selectable(true));
     if let Some(byte) = scroll_to.filter(|byte| *byte <= text.len() && text.is_char_boundary(*byte))
     {
@@ -157,10 +165,154 @@ pub fn highlighted_label(
     }
 }
 
+/// Keep source byte offsets intact even when a lowercase character expands.
+pub fn search_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
+    let needle = query.trim().to_lowercase();
+    if needle.is_empty() {
+        return vec![];
+    }
+    let mut normalized = String::new();
+    let mut offsets = Vec::new();
+    for (pos, ch) in text.char_indices() {
+        normalized.extend(ch.to_lowercase());
+        offsets.resize(normalized.len(), pos);
+    }
+    normalized
+        .match_indices(&needle)
+        .map(|(at, _)| {
+            let last = offsets[at + needle.len() - 1];
+            offsets[at]..last + text[last..].chars().next().unwrap().len_utf8()
+        })
+        .collect()
+}
+
+/// Style the preserved text in place. Section numbers and hard line breaks
+/// stay in the selectable text, and only the supplied byte ranges get a tint.
+fn legal_job(
+    text: &str,
+    ranges: &[Range<usize>],
+    colors: &crate::theme::Palette,
+) -> eframe::egui::text::LayoutJob {
+    use eframe::egui::{FontId, TextFormat, text::LayoutJob};
+    let mut job = LayoutJob::default();
+    let mut at = 0;
+    let mut matches = ranges.iter().peekable();
+    for line in text.split_inclusive('\n') {
+        let end = at + line.len();
+        let trimmed = line.trim();
+        let first = trimmed.split_whitespace().next().unwrap_or_default();
+        let section = matches!(
+            first.to_ascii_uppercase().as_str(),
+            "ART."
+                | "ARTICLE"
+                | "SEC."
+                | "SECTION"
+                | "TITLE"
+                | "CHAPTER"
+                | "BOOK"
+                | "RULE"
+                | "PART"
+        );
+        let heading_end = if section {
+            let prefix = trimmed[first.len()..]
+                .find(". ")
+                .map(|i| first.len() + i + 1)
+                .unwrap_or_else(|| {
+                    if trimmed.len() <= 108 {
+                        trimmed.len()
+                    } else {
+                        first.len()
+                    }
+                });
+            at + line.len() - line.trim_start().len() + prefix
+        } else {
+            at
+        };
+        let mut indent = if first.starts_with('(') && first.ends_with(')') && first.len() <= 6 {
+            22.
+        } else {
+            0.
+        };
+        while at < end {
+            while matches.peek().is_some_and(|m| m.end <= at) {
+                matches.next();
+            }
+            let mut next = if at < heading_end { heading_end } else { end };
+            let mut highlight = false;
+            if let Some(m) = matches.peek() {
+                highlight = m.start <= at;
+                next = next.min(if highlight { m.end } else { m.start });
+            }
+            let title = at < heading_end;
+            job.append(
+                &text[at..next],
+                indent,
+                TextFormat {
+                    font_id: if title {
+                        crate::theme::heading(18.)
+                    } else {
+                        FontId::proportional(16.5)
+                    },
+                    line_height: Some(if title { 31. } else { 25. }),
+                    color: if title && !highlight {
+                        colors.accent
+                    } else {
+                        colors.ink
+                    },
+                    background: if highlight {
+                        colors.amber_tint
+                    } else {
+                        eframe::egui::Color32::TRANSPARENT
+                    },
+                    ..Default::default()
+                },
+            );
+            at = next;
+            indent = 0.;
+        }
+    }
+    job
+}
+
+pub fn legal_label(
+    ui: &mut eframe::egui::Ui,
+    text: &str,
+    ranges: &[Range<usize>],
+    scroll_to: Option<usize>,
+) {
+    let mut job = legal_job(text, ranges, crate::theme::palette(ui));
+    job.wrap.max_width = ui.available_width().min(815.);
+    show_job(ui, job, scroll_to);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use complyph_extract::{Format, Location, Report, Status, TextUnit};
+    #[test]
+    fn legal_sections_keep_original_bytes_and_exact_highlights() {
+        let text = "ARTICLE 5. José\n(a) İloílo\nSECTION 2. José";
+        let ranges = search_ranges(text, "JOSÉ");
+        assert_eq!(ranges.len(), 2);
+        assert_eq!(&text[search_ranges(text, "loílo")[0].clone()], "loílo");
+        let ctx = eframe::egui::Context::default();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let colors = crate::theme::palette(ui);
+            let job = legal_job(text, &ranges, colors);
+            assert_eq!(job.text, text);
+            assert!(job.sections.iter().any(|s| s.leading_space > 0.));
+            assert_eq!(
+                job.sections
+                    .iter()
+                    .filter(|s| s.format.background == colors.amber_tint)
+                    .map(|s| &text[s.byte_range.start.0..s.byte_range.end.0])
+                    .collect::<Vec<_>>(),
+                ["José", "José"]
+            );
+        });
+        output.textures_delta.clear();
+    }
+
     fn fixture() -> (SavedExtraction, Evidence) {
         let location = Location::PdfPage { page: 2 };
         (SavedExtraction{sha256:"original".into(),read_at:0,report:Report{

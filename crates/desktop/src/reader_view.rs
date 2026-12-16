@@ -10,6 +10,187 @@ use std::sync::{
 
 type Reply = (u64, Result<SavedExtraction, String>);
 
+// Only adjacent paragraphs in the same Word part can supply prose context.
+// Never join header, table, text box or long chunked content to the selection.
+fn nearby(ui: &mut Ui, units: &[complyph_extract::TextUnit], current: usize, before: bool) {
+    use complyph_extract::Location::WordParagraph;
+    let WordParagraph {
+        part,
+        paragraph,
+        table_cell: None,
+    } = &units[current].location
+    else {
+        return;
+    };
+    let mut context = Vec::new();
+    for distance in 1..=4 {
+        let index = if before {
+            current.checked_sub(distance)
+        } else {
+            current.checked_add(distance)
+        };
+        let Some(unit) = index.and_then(|i| units.get(i)) else {
+            break;
+        };
+        let WordParagraph {
+            part: adjacent,
+            paragraph: number,
+            table_cell: None,
+        } = &unit.location
+        else {
+            break;
+        };
+        let expected = if before {
+            paragraph.checked_sub(distance)
+        } else {
+            paragraph.checked_add(distance)
+        };
+        if part != adjacent || Some(*number) != expected || unit.text.len() > 160 {
+            break;
+        }
+        context.push(unit);
+    }
+    if before {
+        context.reverse();
+    }
+    for unit in context {
+        paragraph_row(ui, unit, false, |ui| {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(&unit.text)
+                        .size(17.0)
+                        .line_height(Some(25.0))
+                        .color(palette(ui).body),
+                )
+                .wrap()
+                .selectable(true),
+            );
+        });
+    }
+}
+
+fn paragraph_row(
+    ui: &mut Ui,
+    unit: &complyph_extract::TextUnit,
+    focused: bool,
+    text: impl FnOnce(&mut Ui),
+) {
+    let complyph_extract::Location::WordParagraph { paragraph, .. } = &unit.location else {
+        return;
+    };
+    ui.horizontal_top(|ui| {
+        ui.add_sized(
+            [36., 23.],
+            egui::Label::new(
+                RichText::new(paragraph.to_string())
+                    .font(heading(13.))
+                    .color(if focused {
+                        palette(ui).accent
+                    } else {
+                        palette(ui).muted
+                    }),
+            )
+            .selectable(false),
+        )
+        .accessible_name(unit.location.label())
+        .on_hover_text(unit.location.label());
+        ui.vertical(text);
+    });
+    ui.add_space(10.);
+}
+
+fn step_button(ui: &mut Ui, forward: bool, enabled: bool) -> bool {
+    let name = if forward { "Next" } else { "Previous" };
+    let response = ui
+        .add_enabled(
+            enabled,
+            egui::Button::new("").min_size(egui::vec2(36., 36.)),
+        )
+        .accessible_name(name)
+        .on_hover_text(format!("{name} location"));
+    let center = response.rect.center();
+    let dx = if forward { 3. } else { -3. };
+    ui.painter().add(egui::Shape::line(
+        vec![
+            center + egui::vec2(-dx, -5.),
+            center + egui::vec2(dx, 0.),
+            center + egui::vec2(-dx, 5.),
+        ],
+        egui::Stroke::new(
+            1.6,
+            if enabled {
+                palette(ui).ink
+            } else {
+                palette(ui).border
+            },
+        ),
+    ));
+    widgets::focus_ring(ui, &response, palette(ui).accent);
+    response.clicked()
+}
+
+fn reader_header(
+    ui: &mut Ui,
+    units: &[complyph_extract::TextUnit],
+    search: &mut String,
+    focus: &mut bool,
+    unit: &mut usize,
+    chunk: &mut usize,
+) -> Option<(usize, usize)> {
+    let title = |ui: &mut Ui| {
+        ui.label(RichText::new("Document text").font(heading(21.0)));
+    };
+    let inline = ui.available_width() >= 455.;
+    if !inline || units.is_empty() {
+        title(ui);
+    }
+    if units.is_empty() {
+        return None;
+    }
+    ui.horizontal(|ui| {
+        if inline {
+            title(ui);
+        }
+        ui.spacing_mut().item_spacing.x = 7.;
+        widgets::icon(ui, widgets::Icon::Search, 17.0, palette(ui).muted);
+        let response = ui
+            .add(
+                egui::TextEdit::singleline(search)
+                    .hint_text("Search in document…")
+                    .desired_width((ui.available_width() - 110.).clamp(80., 370.)),
+            )
+            .accessible_name("Find text");
+        if std::mem::take(focus) {
+            response.request_focus();
+            response.scroll_to_me(Some(egui::Align::Center));
+        }
+        if response.changed() {
+            *chunk = 0;
+        }
+        let query = search.to_lowercase();
+        let matches: Vec<_> = units
+            .iter()
+            .enumerate()
+            .filter(|(_, u)| query.is_empty() || u.text.to_lowercase().contains(&query))
+            .map(|(i, _)| i)
+            .collect();
+        let mut current = matches.iter().position(|i| i == unit).unwrap_or(0);
+        if step_button(ui, false, current > 0) {
+            current -= 1;
+        }
+        if step_button(ui, true, current + 1 < matches.len()) {
+            current += 1;
+        }
+        let index = *matches.get(current)?;
+        if index != *unit {
+            *unit = index;
+            *chunk = 0;
+        }
+        Some((current + 1, matches.len()))
+    })
+    .inner
+}
+
 enum State {
     Idle,
     Reading,
@@ -216,14 +397,16 @@ impl ReaderView {
     /// Returns true when the user requests a fresh read.
     pub fn show(&mut self, ui: &mut Ui, pane_height: f32) -> bool {
         let mut reread = false;
-        widgets::card().show(ui, |ui| {
+        widgets::card(ui).inner_margin(16).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Document text").font(heading(19.0)));
-                widgets::pill(ui, "On this computer", GREEN, GREEN_TINT, false);
-            });
-            ui.add_space(6.0);
-            if let Some(error)=&self.jump_error {ui.colored_label(AMBER,error);}
+            ui.set_min_height((pane_height-36.0).max(0.0));
+            let units = match &self.state {
+                State::Finished(saved) if saved.report.text_bytes()>0 => saved.report.units.as_slice(),
+                _ => &[],
+            };
+            let mut position=reader_header(ui,units,&mut self.search,&mut self.focus_search,&mut self.unit,&mut self.chunk);
+            ui.separator();
+            if let Some(error)=&self.jump_error {ui.colored_label(palette(ui).amber,error);}
             match &self.state {
                 State::Idle => { widgets::muted(ui, "Choose a document to read its text locally."); }
                 State::Reading => {
@@ -237,7 +420,7 @@ impl ReaderView {
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
                 }
                 State::Failed(error) => {
-                    ui.colored_label(RED, error);
+                    ui.colored_label(palette(ui).red, error);
                     reread = widgets::secondary(ui, "Read again").clicked();
                     if !self.retained && self.format==Some(complyph_extract::Format::Pdf) {
                         ocr_controls(ui,&mut self.ocr_settings);
@@ -246,74 +429,43 @@ impl ReaderView {
                 }
                 State::Finished(saved) => {
                     let report = &saved.report;
+                    if self.retained {
+                        ui.label(RichText::new("Saved version · The current file has not been rechecked.").size(14.0).color(palette(ui).amber));
+                    }
                     if let Some(passage)=&mut self.passage {
                         ui.horizontal_wrapped(|ui| {
-                            widgets::pill(ui,"Finding passage",AMBER,AMBER_TINT,false);
+                            ui.spacing_mut().interact_size.y=26.;
+                            ui.label(RichText::new("Finding passage").font(heading(14.)).color(palette(ui).amber));
                             if passage.ranges.len()>1 {
                                 ui.label(format!("{} identical matches · {} selected",passage.ranges.len(),passage.active+1));
                                 if ui.button("Next match").clicked(){passage.active=(passage.active+1)%passage.ranges.len();self.scroll_to_passage=true;}
                             }
-                            if ui.button("Show selected passage").clicked(){self.scroll_to_passage=true;}
+                            let jump=if self.unit==passage.unit && self.search.is_empty() {"Center passage"}else{"Show selected passage"};
+                            if ui.link(RichText::new(jump).color(palette(ui).accent).underline()).clicked(){self.scroll_to_passage=true;}
                         });
                         if self.scroll_to_passage {
-                            self.unit=passage.unit;self.search.clear();
+                            self.unit=passage.unit;self.search.clear();position=Some((self.unit+1,units.len()));
                             self.chunk=text_navigation::chunk_at(&text_navigation::chunk_boundaries(&report.units[self.unit].text),passage.ranges[passage.active].start);
                         }
                     }
-                    ui.horizontal_wrapped(|ui| {
-                        let ready = report.status == Status::Ready;
-                        widgets::pill(ui, report.status.label(), if ready { GREEN } else { AMBER }, if ready { GREEN_TINT } else { AMBER_TINT }, false);
-                        ui.label(RichText::new(format!("{} · {} text bytes", super::app::format_date(saved.read_at), report.text_bytes())).size(11.5).color(MUTED));
-                        if self.retained {
-                            widgets::pill(ui,"Retained reading",AMBER,AMBER_TINT,false);
-                        } else {
-                            reread = widgets::secondary(ui, "Read again").clicked();
-                        }
-                    });
-                    ui.label(&report.summary);
+                    if report.status != Status::Ready {
+                        widgets::pill(ui,report.status.label(),palette(ui).amber,palette(ui).amber_tint,false);
+                        ui.label(&report.summary);
+                    }
                     let blocking=report.warnings.iter().filter(|w|!routine_warning(w)).collect::<Vec<_>>();
                     if !blocking.is_empty(){
-                        widgets::pill(ui,"Manual review needed",AMBER,AMBER_TINT,false);
-                        ui.colored_label(AMBER,format!("{} reading warning(s) prevent numeric conclusions.",blocking.len()));
-                        egui::CollapsingHeader::new("Inspect reading warnings").show(ui,|ui|{for warning in blocking {ui.colored_label(AMBER,warning);}});
+                        widgets::pill(ui,"Manual review needed",palette(ui).amber,palette(ui).amber_tint,false);
+                        ui.colored_label(palette(ui).amber,format!("{} reading warning(s) prevent numeric conclusions.",blocking.len()));
+                        egui::CollapsingHeader::new("Inspect reading warnings").show(ui,|ui|{for warning in blocking {ui.colored_label(palette(ui).amber,warning);}});
                     }
                     if !self.retained && report.format == complyph_extract::Format::Pdf && matches!(report.status, Status::Ready | Status::NeedsOcr | Status::Unreadable) {
                         ocr_controls(ui,&mut self.ocr_settings);
                         if ui.button(if report.ocr.is_some() { "Run local OCR again" } else { "Run local OCR" }).clicked() { self.request_ocr = true; }
                         widgets::muted(ui,"Recognize every PDF page offline. OCR can misread confident-looking numbers; compare the result with the original.");
                     }
-                    widgets::muted(ui, if self.retained {
-                        "Immutable saved reading for this file version. The current original is not opened or rechecked here. Use Review current file for a new assessment."
-                    } else {
-                        "Saved readings stay in the private workspace. File contents are checked against the cache whenever opened here; use Read again after editing."
-                    });
-                    if !report.units.is_empty() && report.text_bytes() > 0 {
-                        ui.add_space(10.0);
-                        ui.horizontal_wrapped(|ui| {
-                            let label=ui.label("Find text");
-                            let response=ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search this document…").desired_width((ui.available_width()-10.0).clamp(80.0,230.0))).labelled_by(label.id);
-                            if std::mem::take(&mut self.focus_search){response.request_focus();response.scroll_to_me(Some(egui::Align::Center));}
-                            if response.changed() {
-                                self.chunk = 0;
-                            }
-                        });
-                        let query = self.search.to_lowercase();
-                        let matches: Vec<usize> = report.units.iter().enumerate()
-                            .filter(|(_, unit)| query.is_empty() || unit.text.to_lowercase().contains(&query))
-                            .map(|(index, _)| index).collect();
-                        if matches.is_empty() {
-                            ui.label("No matching locations.");
-                        } else {
-                            if !matches.contains(&self.unit) { self.unit = matches[0]; self.chunk = 0; }
-                            let current = matches.iter().position(|&index| index == self.unit).unwrap_or(0);
-                            let unit = &report.units[self.unit];
-                            ui.horizontal_wrapped(|ui| {
-                                if ui.add_enabled(current > 0, egui::Button::new("Previous")).clicked() { self.unit = matches[current - 1]; self.chunk = 0; }
-                                if ui.add_enabled(current + 1 < matches.len(), egui::Button::new("Next")).clicked() { self.unit = matches[current + 1]; self.chunk = 0; }
-                                ui.label(format!("{} of {} {}", current + 1, matches.len(), if query.is_empty() { "locations" } else { "matching locations" }));
-                            });
-                            let unit = if self.unit < report.units.len() { &report.units[self.unit] } else { unit };
-                            ui.label(RichText::new(unit.location.label()).font(heading(13.0)).color(NAVY));
+                    if !units.is_empty() {
+                        if let Some((current,total))=position {
+                            let unit=&units[self.unit];
                             if let Some(info)=&report.reading {for detail in info.details.iter().filter(|d|d.location==unit.location){widgets::muted(ui,&detail.message);}}
                             // UTF-8-safe display chunks keep one unusually long paragraph/page responsive.
                             let boundaries = text_navigation::chunk_boundaries(&unit.text);
@@ -329,7 +481,7 @@ impl ReaderView {
                             let start=boundaries[self.chunk];let end=boundaries[self.chunk+1];
                             let uncertain=report.ocr.as_ref().and_then(|o|o.pages.get(self.unit));
                             if let Some(quality) = uncertain {
-                                ui.colored_label(AMBER,format!("OCR page {} · {} words · {} low-confidence words",quality.page,quality.words,quality.uncertain.len()));
+                                ui.colored_label(palette(ui).amber,format!("OCR page {} · {} words · {} low-confidence words",quality.page,quality.words,quality.uncertain.len()));
                                 widgets::muted(ui,"OCR highlights mark low recognition confidence; a selected finding highlights its evidence instead. Check all numbers even when unflagged.");
                                 if let Some(processing)=&quality.processing {widgets::muted(ui,&processing.label());}
                             }
@@ -341,26 +493,62 @@ impl ReaderView {
                             self.scroll_to_passage=false;
                             let text = if unit.text.is_empty() { "No selectable text on this page. It may be blank or require OCR." }
                                 else { &unit.text[boundaries[self.chunk]..boundaries[self.chunk + 1]] };
-                            let text_frame=egui::Frame::new().fill(IVORY).stroke(egui::Stroke::new(1.0, BORDER))
-                                .corner_radius(8).inner_margin(14).show(ui, |ui| {
+                            // Reserve the card margins, text inset and two footer rows.
+                            let reserved=34.+12.+2.*ui.spacing().interact_size.y+6.*ui.spacing().item_spacing.y;
+                            let height=(pane_height-(ui.next_widget_position().y-ui.min_rect().top())-reserved).max(190.);
+                            let text_frame=egui::Frame::new().inner_margin(6).show(ui, |ui| {
                                 ui.set_min_width(ui.available_width());
                                 ScrollArea::vertical().id_salt(("private-reader", self.generation, self.unit, self.chunk))
-                                    .max_height((pane_height-310.0).max(180.0)).min_scrolled_height(160.0).show(ui, |ui| {
-                                    ui.set_min_height(150.0);
-                                    text_navigation::highlighted_label(ui,text,&ranges,scroll);
+                                    .max_height(height).auto_shrink([false,false]).show(ui, |ui| {
+                                    let paragraphs = matches!(unit.location, complyph_extract::Location::WordParagraph{table_cell:None,..}) && count==1 && self.search.is_empty();
+                                    let render_text=|ui:&mut Ui| {
+                                        let selected=ui.scope(|ui|text_navigation::highlighted_label(ui,text,&ranges,scroll));
+                                        if self.passage.as_ref().is_some_and(|p|p.unit==self.unit) && !ranges.is_empty() {
+                                            let r=selected.response.rect;
+                                            ui.painter().line_segment([r.left_top()-egui::vec2(5.0,0.0),r.left_bottom()-egui::vec2(5.0,0.0)],egui::Stroke::new(3.0,palette(ui).amber));
+                                        }
+                                    };
+                                    if paragraphs {
+                                        nearby(ui,units,self.unit,true);
+                                        paragraph_row(ui,unit,true,render_text);
+                                        nearby(ui,units,self.unit,false);
+                                    } else {
+                                        render_text(ui);
+                                    }
                                 });
                             });
-                            if scroll.is_some() {
+                            if scroll.is_some() && !ui.clip_rect().contains_rect(text_frame.response.rect) {
                                 // The inner text viewport may itself be below
                                 // the outer pane's clip after controls wrap.
                                 ui.scroll_to_rect(text_frame.response.rect,Some(egui::Align::Center));
                             }
+                            ui.separator();
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(RichText::new(unit.location.label()).font(heading(14.)).color(palette(ui).ink));
+                                let kind=match (self.search.is_empty(),total) {
+                                    (true,1)=>"location",(true,_)=>"locations",
+                                    (false,1)=>"matching location",(false,_)=>"matching locations",
+                                };
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                                    ui.label(RichText::new(format!("{current} of {total} {kind}")).size(14.).color(palette(ui).muted));
+                                });
+                            });
+                        } else {
+                            ui.label("No matching locations.");
                         }
                     }
-                    ui.add_space(8.0);
-                    for warning in &report.warnings {
-                        ui.label(RichText::new(warning).size(11.5).color(MUTED));
-                    }
+                    ui.horizontal_wrapped(|ui| {
+                        if !self.retained { reread = widgets::secondary(ui,"Read again").clicked(); }
+                        ui.menu_button("Reading details", |ui| {
+                            ui.set_max_width(390.);
+                            ScrollArea::vertical().max_height(240.).show(ui,|ui|{
+                            ui.label(&report.summary);
+                            widgets::muted(ui,&format!("{} text bytes · Saved in your private workspace.", report.text_bytes()));
+                            for warning in &report.warnings {widgets::muted(ui,warning);}
+                            });
+                        });
+                        ui.label(RichText::new(format!("{} · {}", report.status.label(), super::app::format_date(saved.read_at))).size(13.0).color(palette(ui).muted));
+                    });
                 }
             }
         });
@@ -479,12 +667,14 @@ mod tests {
                     ..Default::default()
                 },
                 |ui| {
+                    // Leave only the space below compact navigation and the summary.
+                    // At 500 points the new, shorter controls already fit with the passage.
                     let shown = ScrollArea::vertical()
                         .id_salt("outer-reader-test")
-                        .max_height(500.0)
+                        .max_height(240.0)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            view.show(ui, 500.0);
+                            view.show(ui, 240.0);
                         });
                     offset = shown.state.clamped_offset().y;
                 },

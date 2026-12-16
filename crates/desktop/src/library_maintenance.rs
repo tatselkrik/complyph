@@ -466,7 +466,7 @@ impl LibraryMaintenance {
                 }
                 ui.separator();
                 if let Some(message) = &self.message {
-                    ui.colored_label(AMBER, message);
+                    ui.colored_label(palette(ui).amber, message);
                 }
                 if self.receiver.is_some() {
                     ui.horizontal(|ui| {
@@ -740,7 +740,7 @@ impl LibraryMaintenance {
                 comparison.data.unchanged_lines
             ));
             if comparison.data.display_truncated {
-                ui.colored_label(AMBER,"The diff display is bounded. Use the full reading sections and preserved originals to review omitted content.");
+                ui.colored_label(palette(ui).amber,"The diff display is bounded. Use the full reading sections and preserved originals to review omitted content.");
             }
             ui.checkbox(
                 &mut self.full_text,
@@ -813,9 +813,9 @@ impl LibraryMaintenance {
                                 ui.add(
                                     egui::Label::new(RichText::new(text).background_color(
                                         if row.kind == "removed" {
-                                            RED_TINT
+                                            palette(ui).red_tint
                                         } else {
-                                            IVORY
+                                            palette(ui).surface
                                         },
                                     ))
                                     .wrap(),
@@ -832,9 +832,9 @@ impl LibraryMaintenance {
                                 ui.add(
                                     egui::Label::new(RichText::new(text).background_color(
                                         if row.kind == "added" {
-                                            GREEN_TINT
+                                            palette(ui).green_tint
                                         } else {
-                                            IVORY
+                                            palette(ui).surface
                                         },
                                     ))
                                     .wrap(),
@@ -964,11 +964,15 @@ impl LibraryMaintenance {
             widgets::pill(
                 ui,
                 rule.status.label(),
-                if rule.status.usable() { GREEN } else { AMBER },
                 if rule.status.usable() {
-                    GREEN_TINT
+                    palette(ui).green
                 } else {
-                    AMBER_TINT
+                    palette(ui).amber
+                },
+                if rule.status.usable() {
+                    palette(ui).green_tint
+                } else {
+                    palette(ui).amber_tint
                 },
                 false,
             );
@@ -1094,7 +1098,7 @@ impl LibraryMaintenance {
             .show(ui, |ui| {
                 ui.label(format!("{} · {}", page.domain_id, page.last_status));
                 if let Some(error) = &page.last_error {
-                    ui.colored_label(AMBER, error);
+                    ui.colored_label(palette(ui).amber, error);
                 }
                 if page.enabled && widgets::secondary(ui, "Disable this page").clicked() {
                     *action = Some(Action::DisablePage(page.id));
@@ -1153,7 +1157,7 @@ impl LibraryMaintenance {
             }
         });
         for link in links.into_iter().skip(self.link_page * 20).take(20) {
-            widgets::card().show(ui, |ui| {
+            widgets::card(ui).show(ui, |ui| {
                 ui.strong(&link.title);
                 ui.add(egui::Label::new(&link.url).wrap().selectable(true));
                 widgets::muted(

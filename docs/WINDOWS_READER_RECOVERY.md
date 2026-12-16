@@ -53,9 +53,10 @@ preparation and installation checks. The actor is compiled with warnings denied;
 the normal workspace Clippy gate also checks its parent tests. No native OCR
 runtime, network access or private documents are needed for these tests.
 
-This profile passed locally on Windows during development. Native AppContainer
-integration was not rerun locally: the previously reproduced station-creation
-error 183 remains a separate environment limitation. Full exact-candidate Windows
+This profile passed locally on Windows during development. For the separate
+native AppContainer checks and the Windows error 183 regression, see
+[verification](VERIFICATION.md) and the [reader isolation design](DOCUMENT_SANDBOX.md).
+Full exact-candidate Windows
 and Linux CI, installed checks and release gates remain required before promotion.
 Coverage-guided fuzzing, concurrent-file/sidecar stress and desktop/OS crash
 recovery remain separate future work.

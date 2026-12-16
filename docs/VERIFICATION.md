@@ -1,5 +1,28 @@
 # Verification — ComplyPH 0.17.5
 
+## Local Windows reader fix — 14 December 2026
+
+The installed app now passes the restored-original retry that failed on
+13 December. On this PC Windows refused a custom station name and the
+system-generated noninteractive station was already in use (error 183).
+The reader now creates a private desktop on a verified noninteractive station
+with [additional worker restrictions](DOCUMENT_SANDBOX.md) on that collision
+path. A regression test holds the generated station open during a second
+acquisition and checks its identity and restricted access.
+
+All eight reader library tests, six Windows isolation tests and the
+`local_desktop_quality` integration test passed under the Windows user
+account. The installed optimized helper read the previously failing synthetic
+AI review Word file, the synthetic workplace policy, the employment PDF and
+an image-only PDF with OCR. All four originals retained their hashes. Text
+and OCR isolation probes each denied all four synthetic file reads. The
+installed desktop diagnostic passed 12 layout cases, five keyboard cases and
+three recovery cases using a separate synthetic workspace.
+
+These results cover the local Windows installation. Interactive assistive
+technology checks, Linux CI and signed publication remain separate. No live
+AI sign-in or inference was part of this verification.
+
 ## Local development — 13 December reliability checks
 
 The Windows workspace, library and path suites passed the [sidecar and

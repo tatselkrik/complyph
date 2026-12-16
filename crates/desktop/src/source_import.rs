@@ -201,7 +201,7 @@ impl SourceImportView {
                     });
                     widgets::muted(ui, "PDF/DOCX · 32 MiB · up to 300 PDF pages. Scans need external OCR.");
                     if let Some(file) = &self.prepared {
-                        widgets::pill(ui, "Text ready · local copy", GREEN, GREEN_TINT, false);
+                        widgets::pill(ui, "Text ready · local copy", palette(ui).green, palette(ui).green_tint, false);
                         ui.collapsing("Preview extracted text", |ui| {
                             let preview = file.reading_text.chars().take(1800).collect::<String>();
                             ui.add(egui::Label::new(preview).wrap().selectable(true));
@@ -245,13 +245,13 @@ impl SourceImportView {
                     crate::layout::multiline(ui,"Verification notes · required for identity checked",&mut self.input.verification_note,2,usize::MAX);
                 });
             });
-            if let Some(error) = &self.error { ui.colored_label(RED, error); }
+            if let Some(error) = &self.error { ui.colored_label(palette(ui).red, error); }
             if busy {
                 ui.horizontal(|ui| { ui.spinner(); ui.label(if self.saving { "Saving local reference…" } else { "Reading reference locally…" }); });
             }
             widgets::muted(ui, "Adding a source does not add checking rules. The same URL can retain successive file versions.");
             ui.horizontal(|ui| {
-                save = ui.add_enabled(!busy && self.prepared.is_some(), egui::Button::new(RichText::new("Save legal source").color(CREAM)).fill(NAVY)).clicked();
+                save = widgets::primary(ui,"Save legal source",!busy && self.prepared.is_some()).clicked();
                 close = ui.add_enabled(!self.saving, egui::Button::new(if busy && !self.saving { "Cancel reading" } else { "Cancel" })).clicked();
             });
         });

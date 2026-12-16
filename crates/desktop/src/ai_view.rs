@@ -16,7 +16,7 @@ use std::sync::{
 };
 
 enum Event {
-    Browser(String),
+    SignIn(ai_transport::SignInProgress),
     Done(Result<String, String>),
 }
 struct Job {
@@ -31,6 +31,7 @@ impl Drop for Job {
 #[derive(Default)]
 pub struct AiView {
     open: bool,
+    connection_only: bool,
     document: Option<(i64, String, String, String)>,
     units: Vec<(String, String, bool)>,
     draft: Option<Draft>,
@@ -41,6 +42,7 @@ pub struct AiView {
     state: Option<State>,
     store: Option<Store>,
     job: Option<Job>,
+    retry: Option<ai_transport::RegistrationRetry>,
     notice: Option<String>,
     history: Vec<SavedAiReview>,
     selected_history: Option<i64>,
@@ -53,6 +55,24 @@ impl AiView {
         }
         true
     }
+    pub fn open_connection(&mut self) {
+        self.open_connection_with_store(Store::default_location().ok());
+    }
+
+    fn open_connection_with_store(&mut self, store: Option<Store>) {
+        if self.open && self.connection_only {
+            return;
+        }
+        self.open = true;
+        self.connection_only = true;
+        self.approved = None;
+        if self.job.is_none() {
+            self.notice = None;
+            self.store = store;
+            self.load_connection();
+        }
+    }
+
     pub fn open(
         &mut self,
         workspace: &Workspace,
@@ -76,6 +96,8 @@ impl AiView {
         reading: &SavedExtraction,
         store: Option<Store>,
     ) {
+        self.retry = None;
+        self.connection_only = false;
         self.open = true;
         let reading_hash = match complyph_core::document_history::reading_sha256(&reading.report) {
             Ok(hash) => hash,
@@ -298,6 +320,7 @@ impl AiView {
             return;
         }
         self.approved = None;
+        self.retry = None;
         let (sender, receiver) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
@@ -318,12 +341,30 @@ impl AiView {
             .unwrap_or_default();
         for event in events {
             match event {
-                Event::Browser(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+                Event::SignIn(ai_transport::SignInProgress::Waiting) => {
+                    self.notice = Some("Waiting for your browser. Finish signing in within five minutes and keep ComplyPH open. If no tab appears, cancel and try again.".into());
+                }
+                Event::SignIn(ai_transport::SignInProgress::Exchanging) => {
+                    self.notice =
+                        Some("Browser sign-in received. Checking your ChatGPT connection…".into());
+                }
+                Event::SignIn(ai_transport::SignInProgress::Retry(registration)) => {
+                    if self.open
+                        && self
+                            .job
+                            .as_ref()
+                            .is_some_and(|j| !j.cancel.load(Ordering::Relaxed))
+                    {
+                        self.retry = Some(registration);
+                    }
+                }
                 Event::Done(result) => {
                     self.job = None;
                     self.notice = Some(result.unwrap_or_else(|e| e));
                     self.load_connection();
-                    if let Some(w) = workspace {
+                    if !self.connection_only
+                        && let Some(w) = workspace
+                    {
                         self.reload(w);
                     }
                 }
@@ -345,6 +386,35 @@ impl AiView {
             return;
         }
         let mut open = self.open;
+        if self.connection_only {
+            crate::layout::window(ctx, egui::Window::new("ChatGPT connection")
+                .id(egui::Id::unique("ai-connection"))
+                .open(&mut open)
+                .default_size([610.0, 305.0])
+                .collapsible(false))
+                .show(ctx, |ui| {
+                    ui.label(RichText::new("Sign in with ChatGPT").font(heading(22.0)));
+                    widgets::muted(ui, "Complete sign-in in your browser, then return here to check plan access. No document is required or sent. Offline checks work without an account.");
+                    ui.add_space(10.0);
+                    if let Some(note) = &self.notice {
+                        ui.label(note);
+                    }
+                    if let Some(job) = &self.job {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            if ui.button("Cancel current action").clicked() {
+                                job.cancel.store(true, Ordering::Relaxed);
+                            }
+                        });
+                    }
+                    self.connection(ui);
+                });
+            if !open {
+                self.retry = None;
+            }
+            self.open = open;
+            return;
+        }
         crate::layout::window(ctx,egui::Window::new("AI review · optional sharing").id(egui::Id::unique("ai-review")).open(&mut open).default_size([940.0,750.0]).collapsible(false)).show(ctx,|ui|{
             ui.label(RichText::new("Review with your ChatGPT plan").font(heading(22.0)));
             widgets::muted(ui,"Offline review remains the default. AI review sends only the approved preview to OpenAI. Redaction needs your inspection; it cannot guarantee anonymity. Account data policies, plan limits and credit settings apply. store:false is requested; it does not guarantee zero retention.");
@@ -385,12 +455,39 @@ impl AiView {
                 ui.label(format!("{} · request SHA-256 {}",saved.captured.account_label,saved.request_sha256));
                 ui.collapsing("Approved request and retained source versions",|ui|{ui.add(egui::Label::new(serde_json::to_string_pretty(&saved.captured.request).unwrap_or_default()).wrap().selectable(true));for r in &saved.captured.references{ui.label(format!("{} · {} · source SHA-256 {}",r.id,r.locator,r.raw_sha256));}});
                 if let Some(terminal)=&saved.terminal{ui.label(&terminal.message);if let Some(result)=&terminal.result{
-                    match complyph_ai::review::inspect_answer(&result.text,&saved.captured){Ok((answer,matches))=>{ui.label(&answer.summary);for (issue,evidence) in answer.issues.iter().zip(matches){widgets::card().show(ui,|ui|{ui.label(RichText::new(&issue.description).strong());ui.label(format!("Document passage: {}",issue.document_quote));ui.label(format!("Legal excerpt: {}",issue.source_quote));ui.label(format!("Passage matched: {} · source quote matched: {}",evidence.document_passage_matched,evidence.source_quote_matched));ui.label(&issue.questions);if evidence.source_quote_matched && let (Some(index),Some(catalog))=(evidence.reference_index,catalog) && ui.button("Open exact offline legal excerpt").clicked(){provision.open_ai(catalog,&saved.captured.references[index],&issue.source_quote);}});}},Err(e)=>{ui.colored_label(RED,e);}}
+                    match complyph_ai::review::inspect_answer(&result.text,&saved.captured){Ok((answer,matches))=>{ui.label(&answer.summary);for (issue,evidence) in answer.issues.iter().zip(matches){widgets::card(ui).show(ui,|ui|{ui.label(RichText::new(&issue.description).strong());ui.label(format!("Document passage: {}",issue.document_quote));ui.label(format!("Legal excerpt: {}",issue.source_quote));ui.label(format!("Passage matched: {} · source quote matched: {}",evidence.document_passage_matched,evidence.source_quote_matched));ui.label(&issue.questions);if evidence.source_quote_matched && let (Some(index),Some(catalog))=(evidence.reference_index,catalog) && ui.button("Open exact offline legal excerpt").clicked(){provision.open_ai(catalog,&saved.captured.references[index],&issue.source_quote);}});}},Err(e)=>{ui.colored_label(palette(ui).red,e);}}
                     ui.collapsing("Raw AI response (unverified)",|ui|{ui.add(egui::Label::new(&result.text).wrap().selectable(true));});
                 }}else{widgets::muted(ui,"No completed response was recorded. No automatic retry will occur.");}
             }
         });
+        if !open {
+            self.retry = None;
+        }
         self.open = open;
+    }
+    fn sign_in(
+        &mut self,
+        ctx: &egui::Context,
+        store: Store,
+        id: Option<String>,
+        consent: bool,
+        retry: Option<ai_transport::RegistrationRetry>,
+    ) {
+        self.launch(ctx, move |cancel, sender, ctx| {
+            ai_transport::connect_attempt(
+                &store,
+                id.as_deref(),
+                consent,
+                &cancel,
+                ai_transport::open_sign_in,
+                retry,
+                |progress| {
+                    let _ = sender.send(Event::SignIn(progress));
+                    ctx.request_repaint();
+                },
+            )
+        });
+        self.notice = Some("Opening your default browser…".into());
     }
     fn connection(&mut self, ui: &mut egui::Ui) {
         let busy = self.job.is_some();
@@ -470,45 +567,33 @@ impl AiView {
             return;
         };
         let active = self.state.as_ref().and_then(|s| s.active.clone());
+        if self.retry.is_some()
+            && ui
+                .add_enabled(!busy, egui::Button::new("Retry sign-in"))
+                .clicked()
+        {
+            let retry = self.retry.take();
+            self.sign_in(&ctx, store.clone(), None, false, retry);
+        }
         ui.horizontal_wrapped(|ui| {
             if ui
                 .add_enabled(!busy, egui::Button::new("Continue with ChatGPT"))
                 .clicked()
             {
-                let store = store.clone();
-                let id = active.clone();
-                self.launch(&ctx, move |cancel, sender, ctx| {
-                    ai_transport::connect(&store, id.as_deref(), false, &cancel, |url| {
-                        let _ = sender.send(Event::Browser(url));
-                        ctx.request_repaint();
-                    })
-                });
+                self.sign_in(&ctx, store.clone(), active.clone(), false, None);
             }
             if active.is_some()
                 && ui
                     .add_enabled(!busy, egui::Button::new("Enable plan usage"))
                     .clicked()
             {
-                let store = store.clone();
-                let id = active.clone();
-                self.launch(&ctx, move |cancel, sender, ctx| {
-                    ai_transport::connect(&store, id.as_deref(), true, &cancel, |url| {
-                        let _ = sender.send(Event::Browser(url));
-                        ctx.request_repaint();
-                    })
-                });
+                self.sign_in(&ctx, store.clone(), active.clone(), true, None);
             }
             if ui
                 .add_enabled(!busy, egui::Button::new("Add another connection"))
                 .clicked()
             {
-                let store = store.clone();
-                self.launch(&ctx, move |cancel, sender, ctx| {
-                    ai_transport::connect(&store, None, false, &cancel, |url| {
-                        let _ = sender.send(Event::Browser(url));
-                        ctx.request_repaint();
-                    })
-                });
+                self.sign_in(&ctx, store.clone(), None, false, None);
             }
             if let Some(id) = active.clone()
                 && ui
@@ -624,6 +709,19 @@ impl AiView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn settings_connection_needs_no_reading_and_starts_no_request() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut view = AiView {
+            approved: Some("old".into()),
+            ..Default::default()
+        };
+        view.open_connection_with_store(Some(Store::under(temp.path().join("fixture"))));
+        assert!(view.open && view.connection_only && view.state.is_some());
+        assert!(view.document.is_none() && view.draft.is_none() && view.history.is_empty());
+        assert!(view.job.is_none() && view.approved.is_none() && view.retry.is_none());
+    }
+
     #[test]
     fn editing_and_restoring_a_preview_does_not_restore_old_approval() {
         let mut view = AiView::default();

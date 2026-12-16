@@ -1,5 +1,5 @@
-use crate::{theme::*, widgets};
-use complyph_checks::{Applicability, Context, Outcome};
+use crate::{finding_cards, theme::*, widgets};
+use complyph_checks::{Applicability, Context};
 use complyph_core::{Document, SavedExtraction, SavedReview, Workspace};
 use complyph_library::LibraryCatalog;
 use eframe::egui::{self, RichText, Ui};
@@ -72,7 +72,11 @@ impl CheckView {
         self.context.ocr_text_confirmed = false;
         self.result = Some(review);
         self.error = None;
-        self.editing = false;
+    }
+    pub fn summary(&self, ui: &mut Ui) {
+        if let Some(saved) = &self.result {
+            finding_cards::summary(ui, &saved.review);
+        }
     }
     pub fn edit_scope(&mut self) {
         self.visible = true;
@@ -92,31 +96,18 @@ impl CheckView {
                 .reference_has_pending_downloads(&p.key)
                 .unwrap_or(false)
         }) {
-            ui.colored_label(AMBER,"A source change awaits an adoption or dismissal decision. Affected checks are held for new reviews. Open Legal library → Maintain library to review it.");
+            ui.colored_label(palette(ui).amber,"A source change awaits an adoption or dismissal decision. Affected checks are held for new reviews. Open Legal library → Maintain library to review it.");
         }
         if !self.visible {
-            widgets::card().show(ui,|ui| {
+            widgets::card(ui).show(ui,|ui| {
                 ui.label(RichText::new("Findings").font(heading(20.0)));
                 widgets::muted(ui,"Read the document on the left, then confirm the checking scope. Findings and their supporting provisions will appear here.");
                 if widgets::secondary(ui,"Set review scope").clicked(){self.edit_scope();}
             });
             return None;
         }
-        if self.result.is_some() {
-            if ui
-                .button(if self.editing {
-                    "Hide scope form"
-                } else {
-                    "Review or change scope"
-                })
-                .clicked()
-            {
-                self.editing = !self.editing;
-            }
-            widgets::muted(
-                ui,
-                "Select a finding or its passage to locate the evidence in the document.",
-            );
+        if self.editing && self.result.is_some() && ui.button("Hide scope form").clicked() {
+            self.editing = false;
         }
         if self.editing || self.result.is_none() {
             if self.historical_reading {
@@ -125,7 +116,7 @@ impl CheckView {
                     "This is a retained historical reading. Choose Review current file to prepare a fresh review; prior notes and statuses stay with their original review.",
                 );
             }
-            widgets::card().show(ui, |ui| {
+            widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new(format!("{} focused checks · seven domains",complyph_checks::RULE_COUNT)).font(heading(21.0)));
             widgets::muted(ui,"Confirm applicability for the period you are reviewing. The app cannot establish coverage from the document or a job title.");
@@ -145,7 +136,7 @@ impl CheckView {
             ui.add_space(10.0);
             ui.checkbox(&mut self.context.operative_terms_confirmed,"I compared the extracted text with the original; these are operative policy terms, not examples or quotations.");
             if saved.is_some_and(|s|s.report.ocr.is_some()) {
-                ui.colored_label(AMBER,"This text was recognized by OCR. High confidence does not establish that numbers, tables or clauses are correct.");
+                ui.colored_label(palette(ui).amber,"This text was recognized by OCR. High confidence does not establish that numbers, tables or clauses are correct.");
                 ui.checkbox(&mut self.context.ocr_text_confirmed,"I checked every OCR page, including numbers and low-confidence words, against the original.");
             }
             widgets::muted(ui,"Supported statements use explicit daily hours, additional ordinary-day/night premiums, regular-meal minutes, consecutive weekly-rest hours after six consecutive normal work days, annual paid service incentive leave, or the explicit formats shown in each additional check. Other wording stays unresolved.");
@@ -159,9 +150,9 @@ impl CheckView {
                     let review=crate::library_rules::apply(catalog,complyph_checks::review(&saved.report,&saved.sha256,self.context.clone()))?;
                     workspace.save_review_for_reading(document.id,saved,review).map_err(|e|e.to_string())
                 })();
-                match result { Ok(review)=>{self.result=Some(review);self.error=None;},Err(error)=>self.error=Some(error) }
+                match result { Ok(review)=>{self.set_review(review);ui.scroll_to_cursor(Some(egui::Align::TOP));},Err(error)=>self.error=Some(error) }
             }
-            if let Some(error)=&self.error {ui.colored_label(RED,error);}
+            if let Some(error)=&self.error {ui.colored_label(palette(ui).red,error);}
         });
         }
         if let Some(result) = &self.result {
@@ -169,7 +160,6 @@ impl CheckView {
                 self.current_reading_sha = saved
                     .and_then(|s| complyph_core::document_history::reading_sha256(&s.report).ok());
             }
-            ui.add_space(12.0);
             return show_review(
                 ui,
                 result,
@@ -177,6 +167,7 @@ impl CheckView {
                 self.current_reading_sha.as_deref(),
                 workspace,
                 tools,
+                Some(&mut self.editing),
             );
         }
         None
@@ -352,6 +343,121 @@ fn matching_reading(
         }
 }
 
+fn evidence_details(
+    ui: &mut Ui,
+    saved: &SavedReview,
+    finding: &complyph_checks::Finding,
+    can_jump: bool,
+) -> Option<ReviewAction> {
+    let mut action = None;
+    if let Some(review) = &finding.library_review {
+        egui::CollapsingHeader::new("Library rule assessment")
+            .id_salt(("rule-library-assessment", saved.id, &finding.rule_id))
+            .show(ui, |ui| {
+                ui.label(&review.reason);
+                widgets::muted(
+                    ui,
+                    &format!("Active reference SHA-256: {}", review.active_source_sha256),
+                );
+                widgets::muted(ui, &format!("Assessment token: {}", review.decision_token));
+                if let Some(actor) = &review.reviewed_by {
+                    ui.label(format!(
+                        "Reviewed by {actor} · {}",
+                        review.reviewed_on.as_deref().unwrap_or("not recorded")
+                    ));
+                }
+                if let Some(basis) = &review.basis {
+                    ui.label(basis);
+                }
+                if let Some(test) = &review.test_reference {
+                    ui.label(format!("Evaluation: {test}"));
+                }
+            });
+    }
+    let scope = saved.review.context.applicability(&finding.rule_id);
+    widgets::muted(ui, &format!("Confirmed scope: {}", scope.label()));
+    if finding.rule_id == "PH-LAB-095-01" {
+        for (label, value) in saved.review.context.service_incentive_leave.details() {
+            widgets::muted(ui, &format!("{label}: {value}"));
+        }
+        let basis = saved.review.context.service_incentive_leave.basis.trim();
+        if !basis.is_empty() {
+            ui.add(
+                egui::Label::new(format!("Reviewer-provided eligibility basis: {basis}"))
+                    .wrap()
+                    .selectable(true),
+            );
+        }
+    }
+    if let Some(scope) = saved.review.context.additional_checks.get(&finding.rule_id) {
+        widgets::muted(
+            ui,
+            &format!(
+                "Review-period date: {}",
+                if scope.review_on.is_empty() {
+                    "Not recorded"
+                } else {
+                    &scope.review_on
+                }
+            ),
+        );
+        widgets::muted(
+            ui,
+            &format!(
+                "Exceptions reviewed: {}",
+                if scope.exceptions_reviewed {
+                    "Yes (reviewer assertion)"
+                } else {
+                    "Not established"
+                }
+            ),
+        );
+        if !scope.basis.trim().is_empty() {
+            ui.add(
+                egui::Label::new(format!("Reviewer-provided basis: {}", scope.basis))
+                    .wrap()
+                    .selectable(true),
+            );
+        }
+    }
+    if let Some(source) = &finding.source {
+        widgets::muted(ui, &format!("Saved source: {}", source.key));
+        egui::CollapsingHeader::new("Source and profile details")
+            .id_salt(("finding-source", saved.id, &finding.rule_id))
+            .show(ui, |ui| {
+                ui.add(
+                    egui::Label::new(format!("Source SHA-256: {}", source.sha256))
+                        .wrap()
+                        .selectable(true),
+                );
+                ui.add(
+                    egui::Label::new(format!("Reading SHA-256: {}", source.text_sha256))
+                        .wrap()
+                        .selectable(true),
+                );
+                ui.add(egui::Label::new(&source.url).wrap().selectable(true));
+            });
+    }
+    for evidence in &finding.evidence {
+        if ui
+            .add_enabled(
+                can_jump,
+                egui::Button::new(format!("Show passage · {}", evidence.location.label()))
+                    .small()
+                    .wrap(),
+            )
+            .clicked()
+        {
+            action = Some(ReviewAction::Passage {
+                hash: saved.review.document_sha256.clone(),
+                evidence: evidence.clone(),
+            });
+        }
+        ui.add(egui::Label::new(&evidence.text).wrap().selectable(true));
+    }
+    action
+}
+
 pub fn show_review(
     ui: &mut Ui,
     saved: &SavedReview,
@@ -359,6 +465,7 @@ pub fn show_review(
     current_reading_sha: Option<&str>,
     workspace: &Workspace,
     tools: &mut crate::review_tools::ReviewTools,
+    editing: Option<&mut bool>,
 ) -> Option<ReviewAction> {
     let mut action = None;
     let workflow = workspace.review_workflow(saved.id);
@@ -369,71 +476,72 @@ pub fn show_review(
         .and_then(|v| v.reading_sha256.as_deref());
     let can_jump = workflow.is_ok()
         && current.is_some_and(|c| matching_reading(saved, c, current_reading_sha, recorded));
-    widgets::card().show(ui,|ui| {
+    widgets::card(ui).inner_margin(16).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        ui.label(RichText::new(format!("Findings · review #{}",saved.id)).font(heading(20.0)));
-        widgets::muted(ui,&format!("{} focused numeric checks in this saved review. No overall compliance verdict is produced.",saved.review.findings.len()));
-        match &workflow {
-            Ok(state) => { tools.header(ui, workspace, state); tools.document(ui, workspace, state); }
-            Err(error) => { ui.colored_label(RED,error.to_string()); }
-        }
+        let id = ui.make_persistent_id(("finding-cards",saved.id));
+        let mut selection = finding_cards::Selection::load(ui, id, &saved.review);
+        let visible = selection.header(ui, &saved.review);
+        ui.horizontal_wrapped(|ui| {
+            if let Some(editing) = editing && !*editing && ui.button("Review or change scope").clicked() {
+                *editing = true;
+            }
+            if let Ok(state) = &workflow {
+                ui.menu_button("Report actions", |ui| tools.header(ui,workspace,state));
+            }
+        });
+        tools.export_status(ui);
+        if let Err(error) = &workflow {ui.colored_label(palette(ui).red,error.to_string());}
+        ui.label(RichText::new(format!("Saved review #{} · Numeric checks only. No overall compliance verdict.", saved.id)).size(12.5).color(palette(ui).muted));
         if current.is_some() && !can_jump {
-            ui.colored_label(AMBER,"The displayed file or reading method differs from this saved review. Its findings remain historical; passage navigation is disabled. Open its exact saved reading or prepare a fresh review.");
+            ui.colored_label(palette(ui).amber,"The displayed file or reading method differs from this saved review. Its findings remain historical; passage navigation is disabled. Open its exact saved reading or prepare a fresh review.");
             if recorded.is_some() && ui.button("Open exact saved reading").clicked(){action=Some(ReviewAction::SavedReading{review:Box::new(saved.clone())});}
         }else if !can_jump {widgets::muted(ui,"Open the connected review and wait for text reading to navigate document passages.");}
         if recorded.is_none() && workflow.is_ok(){widgets::muted(ui,"This earlier review did not record an exact reading. Any passage shown requires matching file bytes and saved text; its original reading method is not established.");}
-        for (index,finding) in saved.review.findings.iter().enumerate() {
-            ui.add_space(12.0);ui.separator();ui.add_space(8.0);
-            let can_select=can_jump && !finding.evidence.is_empty();
-            let title=egui::Button::new(RichText::new(&finding.title).strong().size(16.0)).frame(false).wrap();
-            if ui.add_enabled(can_select,title).on_hover_text("Jump to the first saved passage in the document").clicked(){
-                action=Some(ReviewAction::Passage{hash:saved.review.document_sha256.clone(),evidence:finding.evidence[0].clone()});
-            }
-            let color=match finding.outcome {Outcome::PotentialIssue=>RED,Outcome::StatedTermMeetsMinimum=>GREEN,_=>AMBER};
-            ui.colored_label(color,finding.outcome.label());
-            ui.label(&finding.explanation);
-            if let Some(review)=&finding.library_review {
-                egui::CollapsingHeader::new("Library rule assessment").id_salt(("rule-library-assessment",saved.id,&finding.rule_id)).show(ui,|ui|{
-                    ui.label(&review.reason);
-                    widgets::muted(ui,&format!("Active reference SHA-256: {}",review.active_source_sha256));
-                    widgets::muted(ui,&format!("Assessment token: {}",review.decision_token));
-                    if let Some(actor)=&review.reviewed_by {ui.label(format!("Reviewed by {actor} · {}",review.reviewed_on.as_deref().unwrap_or("not recorded")));}
-                    if let Some(basis)=&review.basis {ui.label(basis);}
-                    if let Some(test)=&review.test_reference {ui.label(format!("Evaluation: {test}"));}
+        // Wait for the previous card to collapse before measuring the new one.
+        let reveal_id=id.with("reveal");
+        let reveal=ui.data_mut(|d|d.remove_temp::<usize>(reveal_id));
+        let previous=selection.expanded;
+        for index in visible {
+            let finding=&saved.review.findings[index];
+            ui.push_id((saved.id, &finding.rule_id), |ui| {
+                let border=if selection.expanded==Some(index){palette(ui).accent}else{palette(ui).border};
+                let card=widgets::card(ui).stroke(egui::Stroke::new(1.,border)).inner_margin(13).corner_radius(9).show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    if !selection.toggle(ui, index, finding) {return;}
+                    finding_cards::figures(ui,&saved.review,finding);
+                    ui.label(&finding.explanation);
+                    ui.horizontal_wrapped(|ui| {
+                        widgets::icon(ui,widgets::Icon::Library,18.0,palette(ui).accent);
+                        if ui.add(egui::Button::new(RichText::new(&finding.article).color(palette(ui).accent).underline()).frame(false).wrap())
+                            .on_hover_text("Open supporting provision offline").clicked() {
+                            action=Some(ReviewAction::Provision{review:Box::new(saved.clone()),finding:index});
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        if let Some(first)=finding.evidence.first()
+                            && ui.add_enabled(can_jump,egui::Button::new("View passage")).clicked() {
+                            action=Some(ReviewAction::Passage{hash:saved.review.document_sha256.clone(),evidence:first.clone()});
+                        }
+                        if let Ok(state)=&workflow {tools.finding_button(ui,state,&finding.rule_id);}
+                    });
+                    if let Ok(state)=&workflow {tools.finding(ui,workspace,state,&finding.rule_id);}
+                    egui::CollapsingHeader::new("Evidence and scope").id_salt(("details",saved.id,&finding.rule_id)).show(ui,|ui| {
+                        if let Some(selected)=evidence_details(ui,saved,finding,can_jump) {
+                            action=Some(selected);
+                        }
+                    });
                 });
-            }
-            let scope=saved.review.context.applicability(&finding.rule_id);
-            widgets::muted(ui,&format!("Confirmed scope: {}",scope.label()));
-            if finding.rule_id=="PH-LAB-095-01" {
-                for (label,value) in saved.review.context.service_incentive_leave.details() {widgets::muted(ui,&format!("{label}: {value}"));}
-                let basis=saved.review.context.service_incentive_leave.basis.trim();
-                if !basis.is_empty() {ui.add(egui::Label::new(format!("Reviewer-provided eligibility basis: {basis}")).wrap().selectable(true));}
-            }
-            if let Some(scope)=saved.review.context.additional_checks.get(&finding.rule_id) {
-                widgets::muted(ui,&format!("Review-period date: {}",if scope.review_on.is_empty(){"Not recorded"}else{&scope.review_on}));
-                widgets::muted(ui,&format!("Exceptions reviewed: {}",if scope.exceptions_reviewed{"Yes (reviewer assertion)"}else{"Not established"}));
-                if !scope.basis.trim().is_empty(){ui.add(egui::Label::new(format!("Reviewer-provided basis: {}",scope.basis)).wrap().selectable(true));}
-            }
-            if let Some(source)=&finding.source {
-                widgets::muted(ui,&format!("Saved source: {}",source.key));
-                egui::CollapsingHeader::new("Source and profile details").id_salt(("finding-source",saved.id,&finding.rule_id)).show(ui,|ui| {
-                    ui.add(egui::Label::new(format!("Source SHA-256: {}",source.sha256)).wrap().selectable(true));
-                    ui.add(egui::Label::new(format!("Reading SHA-256: {}",source.text_sha256)).wrap().selectable(true));
-                    ui.add(egui::Label::new(&source.url).wrap().selectable(true));
-                });
-            }
-            for evidence in &finding.evidence {
-                if ui.add_enabled(can_jump,egui::Button::new(format!("Show passage · {}",evidence.location.label())).small().wrap()).clicked(){
-                    action=Some(ReviewAction::Passage{hash:saved.review.document_sha256.clone(),evidence:evidence.clone()});
+                if reveal==Some(index) && selection.expanded==reveal && !ui.clip_rect().contains_rect(card.response.rect) {
+                    card.response.scroll_to_me(Some(egui::Align::TOP));
                 }
-                ui.add(egui::Label::new(&evidence.text).wrap().selectable(true));
-            }
-            ui.label(RichText::new(&finding.article).small().strong());
-            if ui.button("Open supporting provision offline").clicked(){
-                action=Some(ReviewAction::Provision{review:Box::new(saved.clone()),finding:index});
-            }
-            if let Ok(state) = &workflow { tools.finding(ui, workspace, state, &finding.rule_id); }
+            });
         }
+        if previous!=selection.expanded && let Some(index)=selection.expanded {
+            ui.data_mut(|data|data.insert_temp(reveal_id,index));
+            ui.ctx().request_repaint();
+        }
+        ui.data_mut(|data|data.insert_temp(id,selection));
+        if let Ok(state) = &workflow { tools.document(ui, workspace, state); }
         ui.add_space(12.0);
         egui::CollapsingHeader::new("Scope and limitations").id_salt(("limits",saved.id)).show(ui,|ui|{ui.label(&saved.review.limitation);});
         egui::CollapsingHeader::new("Snapshot and rule identifiers").id_salt(("hashes",saved.id)).show(ui,|ui| {
