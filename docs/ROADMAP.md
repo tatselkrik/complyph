@@ -112,6 +112,7 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [ ] Assess remaining filesystem and code-integrity gaps including coarse timestamps, later sidecar replacements, network filesystems and initial Windows imports.
 - [x] **Local development, not yet released:** add the finite [expanded synthetic accuracy profile](SYNTHETIC_ACCURACY.md): all twenty checks, supported wording/wrapping, unsupported paraphrases, explicit conditions, conflicting figures, missing evidence and incomplete readings, with thirteen real Word/PDF fixtures and regressions for demonstrated misses/false flags.
 - [x] Extend [accuracy coverage](SYNTHETIC_ACCURACY.md) to mixed restatements, five more exception forms and truncated Word/PDF containers. Retain qualifying evidence for human review.
+- [x] Check for missed issues and false flags across 152 mixed-term scenarios and two additional Word/PDF fixtures, including exceptions next to unrelated adverse terms.
 - [ ] Broaden representative cases and independent evaluation beyond that profile and continue investigating missed issues and false flags.
 - [x] Prepare the [independent review kit](INDEPENDENT_VALIDATION.md) with twenty rule cards, thirty blind synthetic cases and offline scoring for two trials per case.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.

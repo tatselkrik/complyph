@@ -30,6 +30,19 @@ def paragraphs(rules, kind):
             result.extend([rule['meets'], rule['issue']])
         elif kind == 'paraphrase':
             result.append(rule['paraphrase'])
+        elif kind == 'mixed':
+            # One fictional policy with neighboring, independently assessed terms.
+            if rule['id'] in ('PH-LAB-083-01', 'PH-SSS-EMPLOYEE-01',
+                              'PH-HDMF-EE-HIGH-01', 'PH-HDMF-EE-LOW-01'):
+                result.append(rule['issue'])
+            elif rule['id'] == 'PH-LAB-087-01':
+                result.append(rule['issue'].removesuffix('.') + '; ' + CONDITION)
+            elif rule['id'] == 'PH-OSH-008-01':
+                result.append(rule['paraphrase'])
+            elif rule['id'] == 'PH-PHIC-CEILING-01':
+                result.extend([rule['issue'], rule['meets']])
+            elif rule['id'] != 'PH-SSS-EMPLOYER-01':
+                result.append(rule['meets'])
         else:
             raise ValueError('Unknown fixture kind: ' + kind)
     return result

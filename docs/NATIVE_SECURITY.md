@@ -158,7 +158,7 @@ See [the inventory and upstream sources](../packaging/native/README.md),
 [Tesseract 5.5.5](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5),
 and the exact evidence links in `Native-reviews.json`.
 
-On **16 December 2026**, the source-commit check flagged both OpenJPEG entries
+On **16 and 18 December 2026**, the source-commit check flagged both OpenJPEG entries
 for CVE-2026-147812. Comparing the two OSV payloads showed only a change to
 `modified`. The pinned OCR configuration still excludes OpenJPIP, and the
 PDFium target still builds the codec without the server. Both reviews now

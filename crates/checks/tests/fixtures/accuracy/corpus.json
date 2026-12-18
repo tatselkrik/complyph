@@ -164,6 +164,16 @@
       "paraphrase": "The Pag-IBIG employer mandatory savings amount to two percent of fund salary."
     }
   ],
+  "mixed_overrides": {
+    "PH-LAB-083-01": "potential_issue",
+    "PH-LAB-087-01": "needs_review",
+    "PH-OSH-008-01": "needs_review",
+    "PH-SSS-EMPLOYEE-01": "potential_issue",
+    "PH-SSS-EMPLOYER-01": "needs_evidence",
+    "PH-PHIC-CEILING-01": "needs_review",
+    "PH-HDMF-EE-HIGH-01": "potential_issue",
+    "PH-HDMF-EE-LOW-01": "potential_issue"
+  },
   "documents": [
     {"name":"Synthetic accuracy wrapping.docx","kind":"wrapped","band":"high","status":"ready","expected":"stated_term_meets_minimum"},
     {"name":"Synthetic accuracy inline conditions.docx","kind":"inline_condition","band":"high","status":"ready","expected":"needs_review"},
@@ -177,6 +187,8 @@
     {"name":"Synthetic accuracy wrapping.pdf","kind":"wrapped","band":"high","status":"ready","expected":"stated_term_meets_minimum"},
     {"name":"Synthetic accuracy inline conditions.pdf","kind":"inline_condition","band":"high","status":"ready","expected":"needs_review"},
     {"name":"Synthetic accuracy conflicting figures.pdf","kind":"conflict","band":"high","status":"ready","expected":"needs_review"},
-    {"name":"Synthetic accuracy missing evidence.pdf","kind":"missing","band":"high","status":"ready","expected":"needs_evidence"}
+    {"name":"Synthetic accuracy missing evidence.pdf","kind":"missing","band":"high","status":"ready","expected":"needs_evidence"},
+    {"name":"Synthetic accuracy mixed terms.docx","kind":"mixed","band":"high","status":"ready","expected":"stated_term_meets_minimum"},
+    {"name":"Synthetic accuracy mixed terms.pdf","kind":"mixed","band":"low","status":"ready","expected":"stated_term_meets_minimum"}
   ]
 }

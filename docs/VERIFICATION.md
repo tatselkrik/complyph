@@ -79,7 +79,7 @@ these local changes; prior release evidence remains separate.
 ## Local development: expanded synthetic accuracy
 
 The [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) adds a hand-authored
-twenty-rule corpus and thirteen test-only Word/PDF fixtures. New cases reproduced
+twenty-rule corpus and fifteen test-only Word/PDF fixtures. New cases reproduced
 condition detachment, missed soft-wrapped terms and daily-hours interference from
 weekly-rest wording. Targeted checking, extraction, saved-history, library and
 report regressions verify the corresponding corrections. Fast fixture/oracle

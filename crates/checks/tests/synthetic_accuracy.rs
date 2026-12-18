@@ -2,7 +2,11 @@
 use complyph_checks::{Applicability, Context, Finding, Outcome, review};
 use complyph_extract::{Format, Location, Report, Status, TextUnit};
 use serde::Deserialize;
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -11,6 +15,7 @@ struct Corpus {
     synthetic_only: bool,
     basis: String,
     rules: Vec<RuleCase>,
+    mixed_overrides: BTreeMap<String, Outcome>,
     documents: Vec<DocumentCase>,
 }
 #[derive(Deserialize)]
@@ -40,6 +45,13 @@ fn corpus() -> Corpus {
     assert!(corpus.synthetic_only && !corpus.basis.is_empty());
     let ids: BTreeSet<_> = corpus.rules.iter().map(|case| case.id.as_str()).collect();
     assert_eq!(ids.len(), corpus.rules.len());
+    assert_eq!(corpus.mixed_overrides.len(), 8);
+    assert!(
+        corpus
+            .mixed_overrides
+            .keys()
+            .all(|id| ids.contains(id.as_str()))
+    );
     let compiled = review(
         &input(&["Fictional note."]),
         "synthetic",
@@ -486,9 +498,90 @@ fn other_supported_terms_do_not_invalidate_the_correct_daily_hours_statement() {
 }
 
 #[test]
+fn changing_one_term_only_changes_its_own_finding_in_both_bands() {
+    use Outcome::*;
+    let corpus = corpus();
+    let exception = "This provision does not apply to the excluded category.";
+    for (low_band, excluded) in [(false, "PH-HDMF-EE-LOW-01"), (true, "PH-HDMF-EE-HIGH-01")] {
+        let active: Vec<_> = corpus.rules.iter().filter(|r| r.id != excluded).collect();
+        assert_eq!(active.len(), 19);
+        let context = context(low_band);
+        for (index, target) in active.iter().enumerate() {
+            for (changed, others) in [
+                (PotentialIssue, StatedTermMeetsMinimum),
+                (StatedTermMeetsMinimum, PotentialIssue),
+                (NeedsEvidence, PotentialIssue),
+                (NeedsReview, PotentialIssue),
+            ] {
+                let mut paragraphs: Vec<_> = active
+                    .iter()
+                    .map(|r| {
+                        if others == PotentialIssue {
+                            r.issue.as_str()
+                        } else {
+                            r.meets.as_str()
+                        }
+                    })
+                    .collect();
+                match changed {
+                    PotentialIssue => paragraphs[index] = &target.issue,
+                    StatedTermMeetsMinimum => paragraphs[index] = &target.meets,
+                    NeedsEvidence => paragraphs[index] = "Fictional administration note.",
+                    NeedsReview => paragraphs.insert(index + 1, exception),
+                    _ => unreachable!(),
+                }
+                let report = input(&paragraphs);
+                let result = review(&report, "synthetic-only", context.clone());
+                assert_eq!(result.findings.len(), 20);
+                for rule in &corpus.rules {
+                    let actual = result
+                        .findings
+                        .iter()
+                        .find(|f| f.rule_id == rule.id)
+                        .unwrap();
+                    let expected = if rule.id == excluded {
+                        OutsideScope
+                    } else if rule.id == target.id {
+                        changed
+                    } else {
+                        others
+                    };
+                    assert_eq!(
+                        actual.outcome, expected,
+                        "low_band={low_band}, {} changed to {changed:?}, checking {}",
+                        target.id, rule.id
+                    );
+                    if rule.id != target.id {
+                        continue;
+                    }
+                    if changed == NeedsEvidence {
+                        assert!(actual.evidence.is_empty());
+                        continue;
+                    }
+                    let value = if changed == StatedTermMeetsMinimum {
+                        target.meets_hundredths
+                    } else {
+                        target.issue_hundredths
+                    };
+                    assert_eq!(actual.evidence[0].hundredths, Some(value));
+                    assert_eq!(actual.evidence[0].location, report.units[index].location);
+                    if changed == NeedsReview {
+                        assert_eq!(actual.evidence[1].text, exception.trim_end_matches('.'));
+                        assert_eq!(
+                            actual.evidence[1].location,
+                            report.units[index + 1].location
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
     let corpus = corpus();
-    assert_eq!(corpus.documents.len(), 13);
+    assert_eq!(corpus.documents.len(), 15);
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accuracy");
     for case in &corpus.documents {
         assert!(
@@ -525,6 +618,12 @@ fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
         for rule in &corpus.rules {
             let expected = if context.applicability(&rule.id) == Applicability::OutsideScope {
                 Outcome::OutsideScope
+            } else if case.kind == "mixed" {
+                corpus
+                    .mixed_overrides
+                    .get(&rule.id)
+                    .copied()
+                    .unwrap_or(case.expected)
             } else {
                 case.expected
             };
@@ -538,6 +637,11 @@ fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
                 "{} / {}: {}",
                 case.name, rule.id, result.explanation
             );
+            if expected == Outcome::PotentialIssue {
+                assert_eq!(result.evidence.len(), 1);
+                assert_eq!(result.evidence[0].hundredths, Some(rule.issue_hundredths));
+                assert_eq!(result.evidence[0].text, rule.issue.trim_end_matches('.'));
+            }
             if expected == Outcome::StatedTermMeetsMinimum {
                 assert!(
                     result

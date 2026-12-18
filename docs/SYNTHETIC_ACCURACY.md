@@ -10,7 +10,7 @@ Pag-IBIG employee bands selected separately.
 
 ## Coverage
 
-Twenty rule rows drive eleven test groups. The groups include transformed inputs
+Twenty rule rows drive twelve test groups. The groups include transformed inputs
 and repeated contexts; they are not independently reviewed legal opinions.
 
 | Group | Expected behavior |
@@ -25,14 +25,28 @@ and repeated contexts; they are not independently reviewed legal opinions.
 | Missing/incomplete readings | Missing statements need evidence. Partial text in non-ready reports, omitted-content warnings and an unknown reader engine cannot establish a numeric outcome. |
 | Legacy line boundaries | Complete line-based statements without punctuation remain supported. Wrapping and newline-adjacent conditions preserve their qualifiers. |
 | Rule isolation | Supported weekly-rest wording containing “normal workdays” does not contaminate the daily-hours finding. Both employee contribution bands are checked separately. |
-| Real documents | Nine Word and four PDF fixtures pass through the actual extractor and all twenty findings. Covered findings match their explicit oracles; the excluded employee band remains outside scope. |
+| Mixed terms | Change one term in a policy with 19 applicable rules. Check that only the intended finding changes and that the excluded employee band stays outside scope. |
+| Real documents | Ten Word and five PDF fixtures pass through the actual extractor and all twenty findings. Covered findings match their explicit oracles. |
 
-The thirteen test-only documents cover supported soft wrapping, attached and
+The fifteen test-only documents cover supported soft wrapping, attached and
 following conditions, conflicting figures, unsupported paraphrases, absent
 evidence, an omitted embedded object, malformed Word XML and the lower employee
 contribution band. Omitted content requires review, and malformed Word XML must
 produce no partial reading. The tests also check exact numeric evidence for
 accepted statements and the source-location type for generated Word/PDF evidence.
+
+The mixed-term test exercises 152 scenarios across two contribution bands,
+19 applicable rules per band and four changes per rule. It checks one adverse
+term among acceptable terms, then one acceptable, absent or explicitly
+qualified term among adverse terms. Every scenario checks all twenty outcomes.
+The qualified term must retain the figure and the following exception at their
+respective paragraph locations.
+
+The mixed Word and PDF fixtures combine three potential issues, an exception,
+an unsupported paraphrase, conflicting figures, an omitted employer rate and
+twelve acceptable terms. The excluded employee band accounts for the twentieth
+finding. The hand-authored `mixed_overrides` in the corpus apply to the active
+rules in those two documents. The generator reads only the inputs.
 
 Fixtures are stored under `crates/checks/tests/fixtures/accuracy`, separately from
 the installed Samples. Their names and contents are explicitly synthetic. The
@@ -83,7 +97,7 @@ repair a changed fixture. Fixture names are constrained to the test directory.
 
 To verify bytes directly, run
 `python scripts/generate-accuracy-fixtures.py --check`. To deliberately regenerate
-the thirteen test documents after reviewing a corpus change, omit `--check`.
+the fifteen test documents after reviewing a corpus change, omit `--check`.
 The generator leaves the hand-authored expectations intact.
 
 ## Interpretation limits
