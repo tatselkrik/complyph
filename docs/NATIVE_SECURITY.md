@@ -164,3 +164,11 @@ for CVE-2026-147812. Comparing the two OSV payloads showed only a change to
 PDFium target still builds the codec without the server. Both reviews now
 bind the updated record. The inventory, expiry and full CI requirements are
 unchanged.
+
+On **18 December 2026**, the Grype database changed between the pull request
+and main scans of the same revision. Its CVE-2026-85091 record now lists
+[zlib 1.4](https://github.com/madler/zlib/releases/tag/v1.4) as fixed. The
+other change was daily EPSS telemetry. PDFium still embeds the 1.3.2 base.
+The bound rendering calls load memory and produce bitmaps without using the
+affected gzip file writer. Only the Grype review for this component changed.
+Keep checking fix information and reassess any future output path.
