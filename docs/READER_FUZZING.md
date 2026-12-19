@@ -16,8 +16,14 @@ synthetic seeds reuse the message shapes and failure boundaries exercised by the
   three bytes and injects a single interruption or broken pipe at an input-selected
   offset. Interrupted reads must resume and leave the second frame intact.
   Broken pipes must fail at the exact offset even when more bytes are available.
+  A matching output test accepts at most three bytes per write. It injects an
+  interruption, a broken pipe or a zero-byte write once, then accepts more data.
+  Only an interruption may resume. The resulting bytes must match the complete
+  frame and a second frame after recovery, or exactly the prefix before a
+  permanent failure.
   Stable replay covers every header and body offset for payload lengths 0–64
-  and four boundary positions at the 8192-byte maximum.
+  and four boundary positions at the 8192-byte maximum. These 2,344 positions
+  exercise 7,032 deterministic write faults in addition to the read cases.
 - `reader_readiness` decodes arbitrary proofs and tests accepted proofs by changing
   each required boolean and identity control individually. Each change must
   invalidate acceptance. A proof for one OCR mode must fail for the other. The

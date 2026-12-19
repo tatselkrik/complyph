@@ -30,20 +30,26 @@ A missing original or malformed document cannot produce a new numeric review. **
 Run the separate test-only profile with
 `cargo test --locked -p complyph-desktop --bin complyph app::quality::crash -- --nocapture`.
 It uses the desktop app's egui controls and an isolated synthetic workspace.
-Each child navigates to Reports, opens a review and types into the reviewer
-and note fields. The parent waits up to 90 seconds for confirmation of the
-expected saved history, then terminates only that child.
+Each child navigates to Reports and opens a saved review. Three children edit
+document notes and three edit the daily-hours finding. The latter select a
+follow-up status and type the reason. The parent waits up to 90 seconds for
+confirmation of the expected saved history, then terminates only that child.
 
 | State at termination | Expected after restart |
 | --- | --- |
 | Draft with Save enabled | No new history entry |
 | Saved note | One entry with the original reviewer and text |
 | Saved note followed by another draft | Only the saved entry |
+| Unsaved change to Acknowledged | Unresolved, with no new event |
+| Saved change to Acknowledged | One event from Unresolved to Acknowledged with the saved reason |
+| Saved Acknowledged followed by unsaved Resolved | Still Acknowledged, with only the first event |
 
 The parent moves the original document before restarting the app. Reports
-must reopen as the remembered page. The test saves a new note, clicks
+must reopen as the remembered page. In finding cases, the control must show
+the saved status. The test saves a new note or a transition to Resolved, clicks
 **Open connected review**, checks the exact retained reading and review
-fingerprint, then reopens storage to check history and original bytes.
+fingerprint, then reopens storage to check the event target, previous and new
+statuses, unchanged automated review, history and original bytes.
 Unsaved text is transient. These tests do not add automatic draft recovery.
 
 This is a headless test build. The child entry point is absent from shipped

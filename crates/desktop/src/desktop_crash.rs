@@ -1,5 +1,6 @@
 //! Test-only egui processes. No native window, live account or default workspace.
 use super::*;
+use complyph_core::ReviewStatus;
 use std::{
     io::Read,
     process::{Child, Command, Stdio},
@@ -10,8 +11,9 @@ const ORIGINAL: &[u8] = include_bytes!("../../../examples/Synthetic labour issue
 const NOTE: &str = "SYNTHETIC reviewer entry";
 const AFTER: &str = "SYNTHETIC entry after restart";
 const REVIEWER: &str = "SYNTHETIC reviewer";
+const RULE: &str = "PH-LAB-083-01";
 
-fn desktop(root: &Path, expected_page: Page) -> (ComplyApp, Harness) {
+fn desktop(root: &Path, expected_page: Page, finding: bool) -> (ComplyApp, Harness) {
     let mut app = ComplyApp::new(Ok(WorkspacePaths::under(root.join("data"))));
     assert_eq!(app.startup_error, None);
     assert_eq!(app.library_error, None);
@@ -30,7 +32,12 @@ fn desktop(root: &Path, expected_page: Page) -> (ComplyApp, Harness) {
         .find(|text| text.contains("SYNTHETIC.docx") && text.contains("Review #"))
         .expect("Missing saved report header");
     h.click(&mut app, &header).unwrap();
-    h.click(&mut app, "Document review notes").unwrap();
+    let editor = if finding {
+        "Review finding"
+    } else {
+        "Document review notes"
+    };
+    h.click(&mut app, editor).unwrap();
     (app, h)
 }
 
@@ -60,8 +67,59 @@ fn enter(h: &mut Harness, app: &mut ComplyApp, name: &str, value: &str) {
     h.frame(app, vec![egui::Event::Text(value.into())]);
 }
 
-fn edit(h: &mut Harness, app: &mut ComplyApp, note: &str, save: bool) {
-    enter(h, app, "Review note (required)", note);
+fn status_control(output: &egui::FullOutput, expected: ReviewStatus) -> NodeId {
+    let tree = nodes(output).unwrap();
+    let mut controls = tree.iter().filter(|(_, n)| {
+        n.role() == Role::ComboBox && n.value() == Some(expected.label()) && !n.is_disabled()
+    });
+    let id = *controls.next().expect("Expected finding status missing").0;
+    assert!(controls.next().is_none(), "Ambiguous status control");
+    id
+}
+
+fn click_control(h: &mut Harness, app: &mut ComplyApp, id: NodeId) {
+    // Drive both the popup and its option with a complete pointer click.
+    // Selecting an option by accessibility action alone can leave the popup open.
+    let rect = widget_response(&h.ctx, id).unwrap().interact_rect;
+    assert!(rect.is_positive());
+    let pos = rect.center();
+    h.frame(app, vec![egui::Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        h.frame(
+            app,
+            vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+    }
+}
+
+fn edit(
+    h: &mut Harness,
+    app: &mut ComplyApp,
+    note: &str,
+    save: bool,
+    transition: Option<(ReviewStatus, ReviewStatus)>,
+) {
+    let field = if let Some((from, to)) = transition {
+        // The selected status is the combo box value, not the button label.
+        let id = status_control(&h.settle(app), from);
+        click_control(h, app, id);
+        let tree = nodes(&h.settle(app)).unwrap();
+        let (choice, _) = tree
+            .iter()
+            .find(|(_, n)| n.role() == Role::Button && label(n, &tree) == to.label())
+            .expect("Status menu choice missing");
+        click_control(h, app, *choice);
+        status_control(&h.settle(app), to);
+        "Note or reason for status change (required)"
+    } else {
+        "Review note (required)"
+    };
+    enter(h, app, field, note);
     let output = h.settle(app);
     let tree = nodes(&output).unwrap();
     assert!(
@@ -85,13 +143,29 @@ fn desktop_actor() {
     );
     assert_eq!(fs::read(root.join("SYNTHETIC.docx")).unwrap(), ORIGINAL);
     let mode = std::env::var("COMPLYPH_TEST_DESKTOP_MODE").unwrap();
-    assert!(matches!(mode.as_str(), "draft" | "committed" | "mixed"));
+    let (finding, mode) = match mode.strip_prefix("finding-") {
+        Some(mode) => (true, mode),
+        None => (false, mode.as_str()),
+    };
+    assert!(matches!(mode, "draft" | "committed" | "mixed"));
     let save = mode != "draft";
-    let (mut app, mut h) = desktop(&root, Page::Review);
+    let (mut app, mut h) = desktop(&root, Page::Review, finding);
     enter(&mut h, &mut app, "Reviewer name (self-reported)", REVIEWER);
-    edit(&mut h, &mut app, NOTE, save);
+    edit(
+        &mut h,
+        &mut app,
+        NOTE,
+        save,
+        finding.then_some((ReviewStatus::Unresolved, ReviewStatus::Acknowledged)),
+    );
     if mode == "mixed" {
-        edit(&mut h, &mut app, "SYNTHETIC next draft", false);
+        edit(
+            &mut h,
+            &mut app,
+            "SYNTHETIC next draft",
+            false,
+            finding.then_some((ReviewStatus::Acknowledged, ReviewStatus::Resolved)),
+        );
     }
     let workspace = app.workspace.as_ref().unwrap();
     let id = workspace.reviews().unwrap()[0].id;
@@ -100,6 +174,11 @@ fn desktop_actor() {
     if save {
         assert_eq!(events[0].note, NOTE);
         assert_eq!(events[0].reviewer, REVIEWER);
+        assert_eq!(events[0].rule_id.as_deref(), finding.then_some(RULE));
+        assert_eq!(
+            events[0].new_status,
+            finding.then_some(ReviewStatus::Acknowledged)
+        );
     }
     assert_eq!(workspace.preferences().unwrap().last_page, "reports");
     fs::write(root.join("ready.tmp"), token.to_str().unwrap()).unwrap();
@@ -159,7 +238,22 @@ fn terminate_at_barrier(root: &Path, mode: &str) {
 
 #[test]
 fn desktop_restart_keeps_saved_notes_and_reopens_the_exact_reading() {
+    restart_cases(false);
+}
+
+#[test]
+fn desktop_restart_preserves_only_saved_finding_transitions() {
+    restart_cases(true);
+}
+
+fn restart_cases(finding: bool) {
     for mode in ["draft", "committed", "mixed"] {
+        let saved_before_crash = mode != "draft";
+        let mode = if finding {
+            format!("finding-{mode}")
+        } else {
+            mode.to_owned()
+        };
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let path = root.join("SYNTHETIC.docx");
@@ -186,10 +280,10 @@ fn desktop_restart_keeps_saved_notes_and_reopens_the_exact_reading() {
             .unwrap()
             .review_fingerprint;
         drop(workspace);
-        terminate_at_barrier(root, mode);
+        terminate_at_barrier(root, &mode);
         let moved = root.join("SYNTHETIC moved.docx");
         fs::rename(&path, &moved).unwrap();
-        let (mut app, mut h) = desktop(root, Page::Reports);
+        let (mut app, mut h) = desktop(root, Page::Reports, finding);
         let state = app
             .workspace
             .as_ref()
@@ -197,13 +291,34 @@ fn desktop_restart_keeps_saved_notes_and_reopens_the_exact_reading() {
             .review_workflow(review.id)
             .unwrap();
         assert_eq!(state.review_fingerprint, fingerprint);
-        assert_eq!(state.events.len(), usize::from(mode != "draft"));
-        if mode != "draft" {
+        assert_eq!(state.events.len(), usize::from(saved_before_crash));
+        if saved_before_crash {
             assert_eq!(state.events[0].note, NOTE);
             assert_eq!(state.events[0].reviewer, REVIEWER);
+            assert_eq!(state.events[0].rule_id.as_deref(), finding.then_some(RULE));
+            assert_eq!(
+                state.events[0].previous_status,
+                finding.then_some(ReviewStatus::Unresolved)
+            );
+            assert_eq!(
+                state.events[0].new_status,
+                finding.then_some(ReviewStatus::Acknowledged)
+            );
         }
+        let recovered = if finding && saved_before_crash {
+            ReviewStatus::Acknowledged
+        } else {
+            ReviewStatus::Unresolved
+        };
+        assert_eq!(state.status(RULE), recovered);
         enter(&mut h, &mut app, "Reviewer name (self-reported)", REVIEWER);
-        edit(&mut h, &mut app, AFTER, true);
+        edit(
+            &mut h,
+            &mut app,
+            AFTER,
+            true,
+            finding.then_some((recovered, ReviewStatus::Resolved)),
+        );
         h.click(&mut app, "Open connected review").unwrap();
         assert_eq!(app.page, Page::Review);
         assert_eq!(app.selected, Some(doc.id));
@@ -218,8 +333,24 @@ fn desktop_restart_keeps_saved_notes_and_reopens_the_exact_reading() {
         let final_state = reopened.review_workflow(review.id).unwrap();
         assert_eq!(final_state.review_fingerprint, fingerprint);
         assert_eq!(final_state.events.len(), state.events.len() + 1);
-        assert_eq!(final_state.events.last().unwrap().note, AFTER);
-        assert_eq!(final_state.events.last().unwrap().reviewer, REVIEWER);
+        let last = final_state.events.last().unwrap();
+        assert_eq!(last.note, AFTER);
+        assert_eq!(last.reviewer, REVIEWER);
+        assert_eq!(last.rule_id.as_deref(), finding.then_some(RULE));
+        assert_eq!(last.previous_status, finding.then_some(recovered));
+        assert_eq!(last.new_status, finding.then_some(ReviewStatus::Resolved));
+        assert_eq!(
+            final_state.status(RULE),
+            if finding {
+                ReviewStatus::Resolved
+            } else {
+                ReviewStatus::Unresolved
+            }
+        );
+        assert_eq!(
+            serde_json::to_value(&final_state.saved).unwrap(),
+            serde_json::to_value(&review).unwrap()
+        );
         assert_eq!(
             serde_json::to_value(&final_state.events[..state.events.len()]).unwrap(),
             serde_json::to_value(&state.events).unwrap()

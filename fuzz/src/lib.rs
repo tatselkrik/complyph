@@ -57,7 +57,9 @@ pub fn frames(data: &[u8]) {
         .rev()
         .take(2)
         .fold(0usize, |n, b| (n << 8) | usize::from(*b));
-    fragmented_frames(payload, selector % (payload.len() + 4));
+    let fault = selector % (payload.len() + 4);
+    fragmented_frames(payload, fault);
+    fragmented_writes(payload, fault);
     typed::<Handshake>(data);
     typed::<Reply>(data);
     typed::<Probe>(data);
@@ -113,6 +115,62 @@ fn fragmented_frames(payload: &[u8], fault: usize) {
         } else {
             assert!(result.is_err());
             assert_eq!(stream.position, fault);
+        }
+    }
+}
+
+// The sink accepts bytes again after one fault. A retry of a permanent
+// error would therefore appear to succeed unless we check the exact prefix.
+struct FragmentedWriter {
+    bytes: Vec<u8>,
+    fault: usize,
+    response: Option<io::Result<usize>>,
+}
+
+impl Write for FragmentedWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.bytes.len() == self.fault
+            && let Some(response) = self.response.take()
+        {
+            return response;
+        }
+        let mut count = buf.len().min(3);
+        if self.response.is_some() {
+            count = count.min(self.fault - self.bytes.len());
+        }
+        self.bytes.extend_from_slice(&buf[..count]);
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn fragmented_writes(payload: &[u8], fault: usize) {
+    let mut expected = (payload.len() as u32).to_le_bytes().to_vec();
+    expected.extend_from_slice(payload);
+    for (response, retry) in [
+        (Err(io::ErrorKind::Interrupted.into()), true),
+        (Err(io::ErrorKind::BrokenPipe.into()), false),
+        (Ok(0), false),
+    ] {
+        let mut writer = FragmentedWriter {
+            bytes: Vec::with_capacity(expected.len() + 6),
+            fault,
+            response: Some(response),
+        };
+        let result = protocol::write_bytes(payload, protocol::MAX_READY, &mut writer);
+        assert!(writer.response.is_none(), "write fault was never reached");
+        if retry {
+            result.unwrap();
+            assert_eq!(writer.bytes, expected);
+            protocol::write_bytes(b"OK", 2, &mut writer).unwrap();
+            assert_eq!(&writer.bytes[..expected.len()], expected);
+            assert_eq!(&writer.bytes[expected.len()..], b"\x02\0\0\0OK");
+        } else {
+            assert!(result.is_err());
+            assert_eq!(writer.bytes, expected[..fault]);
         }
     }
 }
@@ -271,16 +329,18 @@ mod tests {
     }
 
     #[test]
-    fn injected_read_faults_cover_header_body_and_last_byte() {
+    fn injected_io_faults_cover_header_body_and_last_byte() {
         for length in 0..=64 {
-            let payload = vec![0xa5; length];
+            let payload: Vec<_> = (0..length).map(|i| i as u8).collect();
             for fault in 0..length + 4 {
                 fragmented_frames(&payload, fault);
+                fragmented_writes(&payload, fault);
             }
         }
-        let largest = vec![0; protocol::MAX_READY];
+        let largest: Vec<_> = (0..protocol::MAX_READY).map(|i| i as u8).collect();
         for fault in [0, 3, 4, largest.len() + 3] {
             fragmented_frames(&largest, fault);
+            fragmented_writes(&largest, fault);
         }
     }
 
