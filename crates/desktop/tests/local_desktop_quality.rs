@@ -48,6 +48,7 @@ fn compact_layout_keyboard_and_failed_reads_preserve_the_saved_history() {
     }
     assert_eq!(evidence["interactive_windows_display_tested"], false);
     assert_eq!(evidence["qualified_legal_review"], false);
+    assert_eq!(evidence["ai_live_review_enabled"], false);
     for (name, count) in [
         ("ai_preview_layout_cases", 12),
         ("ai_connected_layout_cases", 12),

@@ -539,6 +539,7 @@ foreach ($case in $desktopQuality.layout_cases) { if ($case.passed -ne $true -or
 foreach ($case in @($desktopQuality.keyboard_cases) + @($desktopQuality.recovery_cases)) { if ($case.passed -ne $true) { throw "Failed desktop workflow: $($case.name)" } }
 if ($desktopQuality.interactive_windows_display_tested -ne $false -or $desktopQuality.qualified_legal_review -ne $false) { throw 'Desktop evidence misrepresents its verification scope.' }
 if ($desktopQuality.ai_preview_layout_cases -ne 12 -or $desktopQuality.ai_local_redaction_passed -ne $true -or $desktopQuality.ai_preview_edit_invalidation_passed -ne $true -or $desktopQuality.ai_no_automatic_submission_passed -ne $true -or $desktopQuality.ai_live_account_tested -ne $false) { throw 'Incomplete AI preview evidence.' }
+if ($desktopQuality.ai_live_review_enabled -isnot [bool] -or $desktopQuality.ai_live_review_enabled) { throw 'Expected local AI preview only.' }
 if ($desktopQuality.ai_connected_layout_cases -ne 12 -or $desktopQuality.ai_history_layout_cases -ne 24 -or $desktopQuality.ai_safety_settings_cases -ne 12 -or $desktopQuality.ai_safety_settings_passed -ne $true) { throw 'Incomplete expanded AI desktop evidence.' }
 if (!(Test-Path -LiteralPath (Join-Path $installDirectory 'Desktop-quality.md'))) { throw 'Desktop controls guide is missing.' }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $privateHash) { throw 'Desktop-quality tests changed the default private workspace.' }

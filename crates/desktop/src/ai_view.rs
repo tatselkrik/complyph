@@ -2,6 +2,7 @@
 use crate::{ai_transport, theme::*, widgets};
 use complyph_ai::{
     credentials::{State, Store},
+    protocol::{LIVE_REVIEW_ENABLED, PREVIEW_NOTICE},
     review::{CapturedReview, Draft, Reference},
 };
 use complyph_core::{
@@ -59,7 +60,7 @@ impl AiView {
         self.open_connection_with_store(Store::default_location().ok());
     }
 
-    fn open_connection_with_store(&mut self, store: Option<Store>) {
+    pub(crate) fn open_connection_with_store(&mut self, store: Option<Store>) {
         if self.open && self.connection_only {
             return;
         }
@@ -85,7 +86,9 @@ impl AiView {
             catalog,
             document,
             reading,
-            Store::default_location().ok(),
+            LIVE_REVIEW_ENABLED
+                .then(Store::default_location)
+                .and_then(Result::ok),
         );
     }
     pub(crate) fn open_with_store(
@@ -149,7 +152,13 @@ impl AiView {
         self.selected_history = None;
         self.reload(workspace);
         self.store = store;
-        self.load_connection();
+        if LIVE_REVIEW_ENABLED {
+            self.load_connection();
+        } else {
+            self.notice = None;
+            self.state = None;
+            self.model.clear();
+        }
     }
     pub(crate) fn quality_prepare(&mut self) -> Result<(), String> {
         let history_count = self.history.len();
@@ -387,14 +396,15 @@ impl AiView {
         }
         let mut open = self.open;
         if self.connection_only {
-            crate::layout::window(ctx, egui::Window::new("ChatGPT connection")
+            crate::layout::window(ctx, egui::Window::new("AI review · Future preview")
                 .id(egui::Id::unique("ai-connection"))
                 .open(&mut open)
                 .default_size([610.0, 305.0])
                 .collapsible(false))
                 .show(ctx, |ui| {
-                    ui.label(RichText::new("Sign in with ChatGPT").font(heading(22.0)));
-                    widgets::muted(ui, "Complete sign-in in your browser, then return here to check plan access. No document is required or sent. Offline checks work without an account.");
+                    ui.label(RichText::new("AI review is in development").font(heading(22.0)));
+                    widgets::muted(ui, PREVIEW_NOTICE);
+                    widgets::muted(ui, "Open a document and choose AI preview to try local redaction or read saved AI history.");
                     ui.add_space(10.0);
                     if let Some(note) = &self.notice {
                         ui.label(note);
@@ -415,13 +425,14 @@ impl AiView {
             self.open = open;
             return;
         }
-        crate::layout::window(ctx,egui::Window::new("AI review · optional sharing").id(egui::Id::unique("ai-review")).open(&mut open).default_size([940.0,750.0]).collapsible(false)).show(ctx,|ui|{
-            ui.label(RichText::new("Review with your ChatGPT plan").font(heading(22.0)));
-            widgets::muted(ui,"Offline review remains the default. AI review sends only the approved preview to OpenAI. Redaction needs your inspection; it cannot guarantee anonymity. Account data policies, plan limits and credit settings apply. store:false is requested; it does not guarantee zero retention.");
+        crate::layout::window(ctx,egui::Window::new("AI review · Future preview").id(egui::Id::unique("ai-review")).open(&mut open).default_size([940.0,750.0]).collapsible(false)).show(ctx,|ui|{
+            ui.label(RichText::new("Local preview").font(heading(22.0)));
+            widgets::muted(ui, PREVIEW_NOTICE);
+            widgets::muted(ui, "Try redacting selected text locally. Check for missed identifiers. No new AI result will be generated.");
             if let Some((_,name,_,_))=&self.document{ui.label(format!("Document: {name}"));}
             if let Some(note)=&self.notice{ui.label(note);}
             if let Some(job)=&self.job{ui.spinner();if ui.button("Cancel current action").clicked(){job.cancel.store(true,Ordering::Relaxed);}widgets::muted(ui,"Cancellation stops this app's connection. It cannot recall content already received by OpenAI.");}
-            self.connection(ui);
+            if LIVE_REVIEW_ENABLED { self.connection(ui); }
             ui.separator();
             ui.collapsing("1. Select passages and legal excerpts locally",|ui|{
                 widgets::muted(ui,"Select only relevant passages. Legal excerpts come from the saved offline review's exact source versions. Run an offline check first to populate them. Nothing is selected automatically.");
@@ -429,16 +440,17 @@ impl AiView {
                 if ui.button("Clear selection").clicked(){for (_,_,selected) in &mut self.units{*selected=false;}}});
                 egui::ScrollArea::vertical().id_salt("ai-units").max_height(160.0).show(ui,|ui|{for (label,text,selected) in &mut self.units{ui.checkbox(selected,format!("{label} · {}",text.chars().take(110).collect::<String>()));}});
                 for (reference,selected) in &mut self.candidates{ui.checkbox(selected,format!("{} · {} · {}",reference.id,reference.title,reference.locator));}
-                if ui.add_enabled(self.job.is_none(),egui::Button::new("Prepare selected text and redact locally")).clicked(){let mut draft=Draft::new(self.units.iter().filter(|u|u.2).map(|u|format!("{}\n{}",u.0,u.1)).collect::<Vec<_>>().join("\n\n"),self.candidates.iter().filter(|r|r.1).map(|r|r.0.clone()).collect());match draft.redact(&self.manual){Ok(n)=>{self.draft=Some(draft);self.approved=None;self.notice=Some(format!("Prepared locally; {n} pattern replacements. Inspect and edit every outgoing field below."));},Err(e)=>self.notice=Some(e)}}
+                if ui.add_enabled(self.job.is_none(),egui::Button::new("Prepare selected text and redact locally")).clicked(){let mut draft=Draft::new(self.units.iter().filter(|u|u.2).map(|u|format!("{}\n{}",u.0,u.1)).collect::<Vec<_>>().join("\n\n"),self.candidates.iter().filter(|r|r.1).map(|r|r.0.clone()).collect());match draft.redact(&self.manual){Ok(n)=>{self.draft=Some(draft);self.approved=None;self.notice=Some(format!("Prepared locally; {n} pattern replacements. Check the text below for missed identifiers."));},Err(e)=>self.notice=Some(e)}}
             });
             if let Some(draft)=&mut self.draft{
-                ui.label(RichText::new("2. Edit and inspect what will be sent").strong());
+                ui.label(RichText::new("2. Inspect the local preview").strong());
                 crate::layout::multiline(ui,"Document passages (editable)",&mut draft.document_text,8,complyph_ai::MAX_TEXT);
                 crate::layout::multiline(ui,"Additional names or identifiers to remove (one literal per line)",&mut self.manual,2,8000);
                 if ui.button("Apply local redaction again").clicked(){self.notice=Some(match draft.redact(&self.manual){Ok(n)=>format!("{n} replacements applied locally. Inspect the preview again."),Err(e)=>e});}
-                ui.collapsing("Instructions sent to the model (editable)",|ui|{crate::layout::multiline(ui,"Instructions",&mut draft.instructions,6,complyph_ai::MAX_TEXT);});
-                for reference in &mut draft.references{ui.collapsing(format!("{} · {} · {}",reference.id,reference.title,reference.locator),|ui|{ui.label(&reference.url);crate::layout::multiline(ui,"Reference excerpt sent (editable)",&mut reference.excerpt,5,complyph_ai::MAX_TEXT);widgets::muted(ui,"Edited reference text is not treated as a verified legal quotation. Original source text stays local for citation matching.");});}
+                ui.collapsing("Example instructions (editable)",|ui|{crate::layout::multiline(ui,"Instructions",&mut draft.instructions,6,complyph_ai::MAX_TEXT);});
+                for reference in &mut draft.references{ui.collapsing(format!("{} · {} · {}",reference.id,reference.title,reference.locator),|ui|{ui.label(&reference.url);crate::layout::multiline(ui,"Reference excerpt (editable)",&mut reference.excerpt,5,complyph_ai::MAX_TEXT);widgets::muted(ui,"Edited reference text is not treated as a verified legal quotation. Original source text stays local for citation matching.");});}
             }
+            if LIVE_REVIEW_ENABLED {
             let request=self.draft.as_ref().ok_or("No preview is prepared.".into()).and_then(|d|d.request(&self.model));
             match &request{Ok(request)=>{
                 let fingerprint=request.fingerprint().unwrap_or_default();let account_id=self.state.as_ref().and_then(|s|s.active.as_deref()).unwrap_or_default();let approval=complyph_ai::hash(format!("{account_id}:{fingerprint}").as_bytes());
@@ -448,6 +460,7 @@ impl AiView {
                 let ready=confirmed && self.job.is_none() && self.state.as_ref().and_then(|s|s.active()).is_some_and(|a|a.credentials.as_ref().is_some_and(|c|c.plan_enabled()) && a.models.iter().any(|m|m.slug==self.model));
                 if widgets::primary(ui,"Send to OpenAI",ready).clicked(){self.send(ctx,workspace,paths,request.clone());}
             },Err(e)=>{self.approved=None;widgets::muted(ui,e);}}
+            }
             ui.separator();ui.label(RichText::new("AI review history · stored locally").strong());
             widgets::muted(ui,"AI suggestions require human review. Matched text establishes quotation identity, not correct legal interpretation. They do not change offline rule findings or issue statuses.");
             for saved in &self.history{let status=saved.terminal.as_ref().map(|t|t.status.as_str()).unwrap_or("interrupted or in progress");if ui.selectable_label(self.selected_history==Some(saved.id),format!("AI review #{} · {status} · {}",saved.id,saved.captured.request.model)).clicked(){self.selected_history=Some(saved.id);}}
@@ -473,6 +486,9 @@ impl AiView {
         consent: bool,
         retry: Option<ai_transport::RegistrationRetry>,
     ) {
+        if !LIVE_REVIEW_ENABLED {
+            return;
+        }
         self.launch(ctx, move |cancel, sender, ctx| {
             ai_transport::connect_attempt(
                 &store,
@@ -490,6 +506,29 @@ impl AiView {
         self.notice = Some("Opening your default browser…".into());
     }
     fn connection(&mut self, ui: &mut egui::Ui) {
+        if !LIVE_REVIEW_ENABLED {
+            if let (Some(store), Some(state)) = (&self.store, &self.state) {
+                for account in state.accounts.iter().filter(|a| a.credentials.is_some()) {
+                    ui.label(account.label());
+                    widgets::muted(
+                        ui,
+                        "Signing out removes local credentials and asks OpenAI to revoke the saved connection. No document is sent.",
+                    );
+                    if ui
+                        .add_enabled(self.job.is_none(), egui::Button::new("Sign out"))
+                        .clicked()
+                    {
+                        let id = account.id.clone();
+                        let store = store.clone();
+                        self.launch(ui.ctx(), move |cancel, _, _| {
+                            ai_transport::sign_out(&store, &id, &cancel)
+                        });
+                        return;
+                    }
+                }
+            }
+            return;
+        }
         let busy = self.job.is_some();
         let ctx = ui.ctx().clone();
         ui.horizontal_wrapped(|ui| {
@@ -644,6 +683,9 @@ impl AiView {
         paths: &WorkspacePaths,
         request: complyph_ai::review::WireRequest,
     ) {
+        if !LIVE_REVIEW_ENABLED {
+            return;
+        }
         let Some((document_id, _, document_sha256, reading_sha256)) = &self.document else {
             return;
         };
@@ -720,6 +762,14 @@ mod tests {
         assert!(view.open && view.connection_only && view.state.is_some());
         assert!(view.document.is_none() && view.draft.is_none() && view.history.is_empty());
         assert!(view.job.is_none() && view.approved.is_none() && view.retry.is_none());
+        view.sign_in(
+            &egui::Context::default(),
+            view.store.clone().unwrap(),
+            None,
+            false,
+            None,
+        );
+        assert!(view.job.is_none());
     }
 
     #[test]
@@ -792,6 +842,11 @@ mod tests {
             view.document.as_ref().unwrap().3,
             complyph_core::document_history::reading_sha256(&second.report).unwrap()
         );
+        view.quality_prepare().unwrap();
+        view.quality_account().unwrap();
+        let request = view.draft.as_ref().unwrap().request(&view.model).unwrap();
+        view.send(&egui::Context::default(), &workspace, &paths, request);
+        assert!(view.job.is_none());
         assert!(workspace.ai_reviews(document.id).unwrap().is_empty());
         assert_eq!(std::fs::read(&original).unwrap(), bytes);
         assert!(!paths.library_dir.exists());

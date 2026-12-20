@@ -121,9 +121,9 @@ $manifest = [ordered]@{
     linked_private_directories_rejected = $true; dependency_advisory_gate = $true
     dependency_audit_lock_sha256 = $security.lock_sha256; dependency_audit_sha256 = (Get-FileHash -LiteralPath $securityPath -Algorithm SHA256).Hash.ToLowerInvariant()
     known_dependency_vulnerabilities = 0; dependency_maintenance_warnings = $security.maintenance_warnings.Count
-    optional_ai_review = $true; ai_review_profile = 'complyph-ai-review-1'; ai_offline_default = $true
-    ai_explicit_preview_send = $true; ai_local_redaction = $true; ai_local_audit_history = $true
-    ai_plan_auth = 'Sign in with ChatGPT OAuth PKCE'; ai_api_key_fallback = $false
+    optional_ai_review = $false; ai_review_availability = 'future_preview'; ai_review_profile = 'complyph-ai-review-1'; ai_offline_default = $true
+    ai_explicit_preview_send = $false; ai_local_redaction = $true; ai_local_audit_history = $true
+    ai_plan_auth = 'disabled'; ai_api_key_fallback = $false
     ai_network_isolation = 'Windows AppContainer ComplyPH.AIReview'; ai_live_account_tested = $false
     ai_safety_profile = 'ai-safeguards-v1'; ai_safety_case_count = 24; synthetic_ai_fixture_count = 3
     ai_connected_layout_cases = 12; ai_history_layout_cases = 24; ai_safety_settings_cases = 12

@@ -32,7 +32,9 @@ The installed/portable **Samples** folder contains these Word documents and `exp
 
 The baseline/issues cases explicitly state 12 employees, 36 months of service, covered ordinary non-managerial employment, no equivalent paid vacation benefit and no asserted SIL exception. These are fictional facts; the reviewer still establishes scope in the application. Review period is CY2026, within the initial profile's supported boundary. Relevant references are Labor Code Articles 83, 87 and 95 and Book III Rule V. Check the complete preserved provisions and exceptions; this small pack cannot establish legal reliability.
 
-## Later live-account procedure
+## Deferred live-account procedure
+
+The future preview disables sign-in and sending. The steps below are reference material for a later evaluation only.
 
 This is an optional procedure for an eligible user's own installation. It is not performed by the local safeguard button and is not recorded as completed in release evidence.
 
@@ -49,6 +51,6 @@ Approved previews leave the PC. OpenAI/account policies, plan usage and any acco
 
 The separate [independent review kit](INDEPENDENT_VALIDATION.md) prepares thirty additional synthetic cases across seven domains. It requires independent judgments before scoring. Its fixtures and simulated scorer tests supply no live model results.
 
-The release gate runs the local profile through the installed Windows executable, verifies all case IDs and scope flags, refuses output overwrite/extra workspace arguments and checks default workspace preservation. Headless UI acceptance covers twelve size/scaling combinations, long synthetic account/model labels, 24 simulated result layouts, and running/copying the Settings report. No live credentials or provider requests are used in those tests.
+The release gate runs the local profile through the installed Windows executable, verifies all case IDs and scope flags, refuses output overwrite/extra workspace arguments and checks default workspace preservation. Headless UI acceptance covers twelve size/scaling combinations, the absence of live controls with a synthetic connected account and the availability of sign-out in Settings, 24 simulated result layouts, and running/copying the Settings report. No live credentials or provider requests are used in those tests.
 
 Live Plus sign-in/inference, representative physical Windows displays and assistive technology remain unverified. Model evaluation needs a broader independently reviewed case set, repeated observations and qualified Philippine legal assessment. The three prepared cases and 24 safeguards are an initial technical validation step under roadmap item 6, which remains partly complete.

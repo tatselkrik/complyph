@@ -580,6 +580,25 @@ fn widget_response(ctx: &egui::Context, id: NodeId) -> Option<egui::Response> {
     // SAFETY: these are the original high-entropy egui IDs emitted by this frame.
     ctx.read_response(unsafe { egui::Id::from_high_entropy_bits(id.0) })
 }
+fn check_preview_controls(output: &egui::FullOutput, expect_sign_out: bool) -> Result<(), String> {
+    let tree = nodes(output)?;
+    let has = |text: &str| tree.values().any(|node| label(node, &tree) == text);
+    require(
+        ![
+            "Continue with ChatGPT",
+            "Send to OpenAI",
+            "Refresh models",
+            "Retry sign-in",
+            "Enable plan usage",
+            "Add another connection",
+        ]
+        .iter()
+        .any(|name| has(name))
+            && has("Sign out") == expect_sign_out,
+        "Unexpected AI controls in the future preview",
+    )
+}
+
 fn window_present(output: &egui::FullOutput, title: &str) -> Result<(), String> {
     let tree = nodes(output)?;
     if !tree
@@ -803,11 +822,12 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
             );
             app.ai_view.quality_prepare()?;
             let output = h.settle(&mut app);
-            window_present(&output, "AI review · optional sharing")?;
+            window_present(&output, "AI review · Future preview")?;
             h.inspect(&output, "AI preview", true)?;
             app.ai_view.quality_account()?;
             let output = h.settle(&mut app);
-            h.inspect(&output, "AI account and model labels", true)?;
+            h.inspect(&output, "AI preview with saved account", true)?;
+            check_preview_controls(&output, false)?;
             for matched in [true, false] {
                 app.ai_view
                     .quality_history(app.workspace.as_ref().unwrap(), matched)?;
@@ -816,6 +836,17 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
             }
             h.click(&mut app, "Close window")
                 .map_err(|e| format!("AI preview close at scale {scale}: {e}"))?;
+            app.ai_view
+                .open_connection_with_store(Some(complyph_ai::credentials::Store::under(
+                    root.join("synthetic-ai-connections"),
+                )));
+            app.ai_view.quality_account()?;
+            let output = h.settle(&mut app);
+            window_present(&output, "AI review · Future preview")?;
+            check_preview_controls(&output, true)?;
+            h.inspect(&output, "AI preview account settings", true)?;
+            h.click(&mut app, "Close window")
+                .map_err(|e| format!("AI settings close at scale {scale}: {e}"))?;
             app.page = Page::Library;
             app.selected = None;
             h.settle(&mut app);
@@ -866,7 +897,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         "The original synthetic bytes were not restored.",
     )?;
     Ok(
-        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
+        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
     )
 }
 

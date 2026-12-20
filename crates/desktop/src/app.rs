@@ -794,8 +794,10 @@ impl ComplyApp {
                     self.check_view.edit_scope();
                     self.review_pane = ReviewPane::Findings;
                 }
-                if widgets::review_button(ui, "AI review…", Icon::Spark, ready)
-                    .on_hover_text("Optional sharing · preview and approval required")
+                if widgets::review_button(ui, "AI preview", Icon::Spark, ready)
+                    .on_hover_text(
+                        "AI review · Future preview. Try local redaction without sending anything.",
+                    )
                     .clicked()
                     && let (Some(workspace), Some(reading)) =
                         (&self.workspace, self.reader_view.current())
@@ -1139,7 +1141,7 @@ impl ComplyApp {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Workspace preferences").font(heading(19.0)));
-                if widgets::secondary(ui, "ChatGPT connection…").clicked() {
+                if widgets::secondary(ui, "AI review · Future preview…").clicked() {
                     self.ai_view.open_connection();
                 }
             });
@@ -1194,7 +1196,7 @@ impl ComplyApp {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| { widgets::icon(ui,Icon::Lock,22.0,palette(ui).ink); ui.label(RichText::new("Stored on this computer").font(heading(19.0))); });
             ui.add_space(8.0);
-            widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place. Offline checking stays local; optional AI review shares only the preview you explicitly approve with OpenAI.");
+            widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place. AI review is a future preview. Document sharing is disabled.");
             if widgets::secondary(ui,"Import an existing workspace…").clicked() {self.workspace_picker.pick_directory();}
             widgets::muted(ui,"For a workspace stored elsewhere: choose the folder containing private and library. Import only into an empty workspace; originals and old databases are preserved.");
             if let Some(paths) = &self.paths {

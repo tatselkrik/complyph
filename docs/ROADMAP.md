@@ -1,6 +1,16 @@
 # Roadmap
 
-This roadmap covers the [0.18.0 release](releases/v0.18.0.md). Checked items describe the source tree. See [GitHub Releases](https://github.com/tatselkrik/complyph/releases/latest) for the published build.
+The latest published baseline is [0.18.0](releases/v0.18.0.md). The development plan below tracks work toward 0.19.0. See [GitHub Releases](https://github.com/tatselkrik/complyph/releases/latest) for the published build.
+
+## Proposed 0.19.0 work
+
+1. **Current development** — mark AI review as a future preview, disable sign-in and sending, and clarify HR responsibility.
+2. Show tentative flags on opening a document. Ask HR about scope and exceptions only where relevant. Preserve warnings about uncertain or incomplete readings.
+3. Simplify reference browsing, separate updates and advanced maintenance, and add a built-in guide.
+4. Default to private, one-time review. Save readings and version comparisons only on request.
+5. Encrypt saved workspaces and backups, test migration and recovery, and protect keys with the Windows account. Defer separate passwords and automatic locking.
+6. Give users retention, cleanup and storage controls.
+7. Verify the complete workflow with fictional documents, upgrade tests and Windows desktop checks before release.
 
 ## Available desktop features
 
@@ -25,7 +35,7 @@ This roadmap covers the [0.18.0 release](releases/v0.18.0.md). Checked items des
 - [x] Add coverage, exception, review-period and factual-basis gates for the fourteen new checks, including the mutually exclusive Pag-IBIG employee bands.
 - [x] Preserve exact source hashes and complete offline provisions per finding, rule-pack identity, historical reviews and independently expected boundary/document cases.
 
-This completes the initial technical milestone, not full coverage of each domain. Qualified legal review remains under item 6. Further labour coverage, OSHS staffing/facility matrices, privacy/security requirements, full tax/contribution calculations, remittance deadlines and special regimes are future expansion. Profiles beyond the supported CY2026 boundary require separate assessment. See [scope and source assessment](INITIAL_CHECKS.md).
+This completes the initial technical milestone, not full coverage of each domain. HR checks each flag against the source and the facts. The rules have no independent legal certification. Further labour coverage, OSHS staffing/facility matrices, privacy/security requirements, full tax/contribution calculations, remittance deadlines and special regimes are future expansion. Profiles beyond the supported CY2026 boundary require separate assessment. See [scope and source assessment](INITIAL_CHECKS.md).
 
 ### 2. Better reports and review tracking — implemented
 
@@ -39,7 +49,7 @@ PDF reports, document/finding notes and status history have been available since
 - [x] Retain extracted readings for overwritten/moved originals, explicitly link/unlink revisions and bind new reviews to exact reading fingerprints.
 - [x] Compare findings with scope/source/method differences visible; keep human statuses separate and export comparison PDF/full JSON.
 
-The complete reporting milestone is available in 0.13.0. Comparison covers retained extracted text; images/layouts and legal meaning are not inferred. Missing historical readings remain explicitly unavailable. Broader extraction coverage belongs to item 3 and legal/desktop quality review to item 6.
+The complete reporting milestone is available in 0.13.0. Comparison covers retained extracted text; images/layouts and legal meaning are not inferred. Missing historical readings remain explicitly unavailable. Broader extraction coverage belongs to item 3 and desktop quality testing to item 6.
 
 ### 3. Local OCR, folder monitoring and initial reading quality — implemented
 
@@ -52,25 +62,11 @@ Local PDF OCR and optional nonrecursive folder intake are implemented. The finit
 - [x] Wait for stable writes/completion markers, preserve originals and avoid duplicate/unchanged intake; numeric reviews are not automatic.
 - [x] Keep watched-folder processing local; it must never trigger an AI upload automatically.
 
-### 4. Optional AI review — initial implementation
+### 4. AI review — Future preview
 
-The initial integration is available in 0.16.0 as a separate document action. Local previews, redaction, approval, streaming/result handling and history are tested with synthetic fixtures. Live eligible-account sign-in/inference remains unverified; availability is controlled by OpenAI. See [AI review controls and verification limits](AI_REVIEW.md).
+The development desktop supports local text selection, redaction, safeguard checks and viewing existing AI history. Live sign-in, model refresh and submission are disabled, including for previously connected accounts. Existing users can sign out in Settings. Offline document checks remain available.
 
-- [x] Keep **offline review as the default**.
-- [x] Add a separate **AI review** action for each document.
-- [x] Prepare an editable local preview of exactly what will be sent, including approved document passages, instructions and supporting legal excerpts.
-- [x] Offer local redaction of names and identifiers, with manual corrections before submission. Redaction assistance must not promise that every sensitive detail has been removed.
-- [x] Require an explicit **Send to OpenAI** action for the approved preview; sign-in, document import and folder monitoring must not send document content.
-- [x] Integrate the documented **Sign in with ChatGPT** plan-usage route, including eligible Plus accounts, subject to preview availability, account/workspace policy and shared usage limits. Protect credentials and show connection/usage-limit failures without silently switching to paid API billing.
-- [x] Display AI results inside ComplyPH, clearly separated from validated rule findings, and check supporting citations against the saved legal references.
-- [x] Retain a local audit record of the approved submission and AI response, model and source versions; apply appropriate data-handling and retention information before enabling the feature.
-
-The interface must make the privacy choice clear:
-
-- **Offline review — document stays on this device.**
-- **AI review — approved text is shared with OpenAI.**
-
-Sending excerpts and redacting identifiers reduce disclosure; approved text still leaves the PC. Reduced context can also limit the AI review. This integration makes its own requests and does not automatically post into an existing ChatGPT/Codex conversation or access conversation history or memories. See OpenAI's [plan-usage integration](https://developers.openai.com/siwc/token-sharing-open-source) and [eligibility and usage controls](https://learn.chatgpt.com/docs/sign-in-with-chatgpt).
+[Earlier releases](AI_REVIEW.md) included an experimental account and submission flow. Synthetic tests cover preview controls, citation matching and simulated results. They do not establish live availability or accuracy.
 
 ### 5. Library maintenance — implemented
 
@@ -82,14 +78,14 @@ The complete maintenance workflow is available in 0.12.0. See [library maintenan
 - [x] Track exact rule/source dependencies, hold affected checks, require unchanged-support/scope/evaluation gates for revalidation, retain legal-change holds across unrelated edits/upgrades and bind future findings to the adopted source.
 - [x] Add Linux Landlock ABI 3+/seccomp isolation alongside Windows AppContainer; fail closed on unsupported kernels/platforms.
 
-Discovery is a bounded official-page link inventory, not an exhaustive legal search or automatic effectivity determination. A changed requirement still needs a newly implemented and tested rule profile; source adoption does not rewrite thresholds. Qualified Philippine legal review remains under item 6. Private document data never becomes source-updater input.
+Discovery is a bounded official-page link inventory, not an exhaustive legal search or automatic effectivity determination. A changed requirement still needs a newly implemented and tested rule profile; source adoption does not rewrite thresholds. Private document data never becomes source-updater input.
 
 ### 6. Validation, desktop quality and security — partly implemented
 
 - [x] Complete the finite [initial desktop-quality profile](DESKTOP_QUALITY.md): twelve size/scaling combinations, compact review, bounded dialogs, keyboard focus/shortcuts, safe removal defaults and labelled edits.
 - [x] Add actual-application missing/malformed-file retry and history-preservation cases, plus late-reader-reply and palette-contrast regressions. Require the installed Windows executable to pass the headless UI profile before publication.
 
-- [x] Add the initial 24-case local AI safeguard profile, Settings check/copy action, three fictional evaluation documents with expected behavior, and installed Windows acceptance. Expand headless AI layouts to synthetic long account/model labels and matched/unmatched results; no live account is used.
+- [x] Add the initial 24-case local AI safeguard profile, Settings check/copy action, three fictional evaluation documents with expected behavior, and installed Windows acceptance. Check preview-only controls with a synthetic account and matched/unmatched results; no live account is used.
 - [x] Add the initial [security pass](../SECURITY.md): patched URL dependency, stricter source-origin checks, rejection of linked private-directory roots, CI/publication dependency-advisory gates and installed Windows junction refusal.
 - [x] Isolate new PDF/DOCX/OCR operations in a dedicated helper: readiness before private input, capability-free Windows LPAC, default-deny Linux syscall confinement, protected pipe identity and real text/OCR denial tests in CI/installed Windows. See [document sandboxing](DOCUMENT_SANDBOX.md).
 - [x] Assess the pinned Windows native OCR/rendering components, update Tesseract, backport Leptonica/OpenJPEG fixes, and require a fresh source-bound native advisory report with visible match reviews for packaging/publication. See [native security](NATIVE_SECURITY.md) for coverage limits.
@@ -117,7 +113,7 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [x] Check for missed issues and false flags across 152 mixed-term scenarios and two additional Word/PDF fixtures, including exceptions next to unrelated adverse terms.
 - [ ] Broaden representative cases and independent evaluation beyond that profile and continue investigating missed issues and false flags.
 - [x] Prepare the [independent review kit](INDEPENDENT_VALIDATION.md) with twenty rule cards, thirty blind synthetic cases and offline scoring for two trials per case.
-- [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
-- [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.
+- **#8 · Removed from the active plan** — ~~Obtain qualified Philippine legal review of checking rules and their supporting interpretations.~~ HR validates document findings and records follow-up decisions. Independent legal review has not been performed.
+- **#9 · Future preview** — Live AI evaluation is deferred. Do not claim reliability without independent evaluation and citation checks.
 - [x] Check the installed Windows desktop with synthetic Word and PDF drops, compact and wide navigation, accessible control names and keyboard focus. See the [device check and scope](VERIFICATION.md#windows-desktop-check).
 - [ ] Check mixed-DPI monitor changes, high-contrast preferences and screen-reader output on representative Windows devices.

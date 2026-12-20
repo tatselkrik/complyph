@@ -21,7 +21,7 @@ Inspect document text beside findings, follow evidence to its original location,
 
 ## About
 
-**ComplyPH** is a free, open-source Rust desktop application for reviewing Philippine workplace documents against a local reference library. It reads PDF and DOCX files locally and provides 20 focused checks across seven compliance domains with visible applicability, evidence and source citations. Offline use requires no AI model, account, API key or subscription. Optional AI review uses an eligible ChatGPT plan after explicit approval.
+**ComplyPH** is a free, open-source Rust desktop application for reviewing Philippine workplace documents against a local reference library. It reads PDF and DOCX files locally and provides 20 focused checks across seven compliance domains with visible applicability, evidence and source citations. Offline use requires no AI model, account, API key or subscription. HR reviews the evidence and decides how to follow up.
 
 The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IBIG. The [initial twenty-check set](docs/INITIAL_CHECKS.md) covers seven labour terms, OSH seminar hours and PPE charges, breach-notification timing, an annual taxable-compensation band, and stated contribution rates/base limits. Each comparison requires the relevant confirmed facts and evidence. New profiles require an explicit review-period date and recorded applicability basis, with supported periods through CY2026. This is initial coverage; full-domain and payroll/remittance assessments remain future work.
 
@@ -31,7 +31,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Service incentive leave:** confirm employee coverage, qualifying service and exceptions; record the basis, inspect the annual paid entitlement and open Article 95 / Book III Rule V offline.
 
 - **Local AI safeguards:** run 24 fictional checks from Settings without a connection or document upload. Three sample documents and an [evaluation guide](docs/AI_VALIDATION.md) support later live testing; model/legal accuracy remains unverified.
-- **Optional AI review:** choose passages and legal excerpts, redact locally, edit the full outgoing preview and explicitly **Send to OpenAI**. Use eligible ChatGPT plans, including Plus where enabled; inspect separate AI suggestions and matched offline citations. [Controls and limits](docs/AI_REVIEW.md).
+- **AI review · Future preview (development)** — Try local redaction and inspect earlier AI history. Live sign-in and sending are disabled. [Preview guide](docs/AI_REVIEW.md).
 - **Connected review:** independently scrolling document and findings panes; click a finding to jump to and highlight its PDF page or Word paragraph/table passage.
 - **Offline legal provisions:** open the complete supporting article, related provisions or full preserved source from the exact version used by a saved review.
 - **Local OCR:** bundled English recognition with rotation, layout and faint-scan enhancement controls; page references, low-confidence flags and separate accuracy confirmation.
@@ -83,11 +83,11 @@ A matching numeric term is not a complete compliance verdict. Unclear applicabil
 
 On smaller windows the connected review uses **Document text / Findings** tabs; selecting a passage opens the document tab. **Ctrl+1–5** switches sections, **Ctrl+O** chooses a document and **Ctrl+F** focuses the current document/library search. Use Tab / Shift+Tab and Enter / Space for keyboard navigation. See [desktop controls and verification limits](docs/DESKTOP_QUALITY.md).
 
-## Optional AI review
+## AI review · Future preview
 
-Open **AI review…** on a read document, connect with **Continue with ChatGPT**, and select an available model. Choose relevant passages and legal excerpts, prepare/redact locally, then inspect and edit every outgoing field. Confirm the preview and choose **Send to OpenAI**. Imports, folder intake and sign-in never submit document content. Results and submission history remain separate from numeric checks.
+**Development change after 0.18.0.** Select **AI preview** on a read document to try local text selection and redaction or view existing history. The preview cannot sign in, refresh models or submit a document, even with a previous connection. Under **Settings → AI review · Future preview**, existing users can sign out. This asks OpenAI to revoke the connection without sending a document.
 
-Eligible Plus and other supported ChatGPT plans use the documented plan-usage route, subject to availability and shared limits. Plus is not API credit. Account limits/credit settings and OpenAI data policies apply; `store:false` does not guarantee zero retention. See the [AI review guide](docs/AI_REVIEW.md).
+The [0.18.0 downloads](docs/releases/v0.18.0.md) still have the earlier experimental connection controls. Live account access and AI accuracy have not been verified. See the [preview guide](docs/AI_REVIEW.md).
 
 Use **Settings → AI review safeguards → Run local AI checks** for a local diagnostic. It tests preview, redaction, citation and response safeguards with fictional inputs; it does not sign in, invoke a model or read your documents. See [AI validation](docs/AI_VALIDATION.md) for the three packaged samples and their expected behavior.
 
@@ -145,7 +145,7 @@ Source documents and checking rules are maintained separately. See the [inventor
 
 ## Privacy and limitations
 
-Offline review keeps documents, findings and reviewer history in the private workspace. Optional AI review sends only an explicitly approved preview to OpenAI; redaction assistance requires manual inspection and does not guarantee anonymity. A separate confined helper handles OpenAI requests. The independent source-updater helper receives public URLs only. Opening supporting provisions stays offline. There is no telemetry or hosted ComplyPH backend.
+Offline review keeps documents, findings and reviewer history in the private workspace. Development builds keep AI previews local. Redaction can miss identifiers. The independent source-updater helper receives public URLs only. Opening supporting provisions stays offline. There is no telemetry or hosted ComplyPH backend.
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
@@ -155,7 +155,7 @@ New extraction/OCR uses a dedicated helper with OS confinement. Windows requires
 
 Reader limits are 32 MiB input, 300 PDF pages, 4 MiB extracted text and a 20-second worker timeout. PDF OCR is available for up to 20 pages per run, with a 120-second elapsed limit and explicit human confirmation. Recognition estimates do not establish text accuracy. Images, text boxes, layout and revisions can affect coverage. The initial checks are technically tested, not qualified legal certification.
 
-Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule/layout coverage, qualified legal review, independent AI evaluation, screen-reader testing and mixed-DPI monitor checks remain future work. See the [Windows desktop check](docs/VERIFICATION.md#windows-desktop-check) for keyboard, resizing and file-drop results. AI review is an initial integration tested with synthetic fixtures; live account eligibility and sign-in remain to be verified on an eligible installation. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
+Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule coverage, screen-reader testing and mixed-DPI monitor checks remain future work. HR decisions concern individual findings. Independent legal review has not been performed. See the [Windows desktop check](docs/VERIFICATION.md#windows-desktop-check) for keyboard, resizing and file-drop results. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
 
 ## Build from source
 

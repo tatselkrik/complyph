@@ -117,10 +117,12 @@ jobs:
           assert manifest['compiled_rule_profile_sha256'] == compiled
           assert check['manual_source_count'] == check['awaiting_verification_count'] == 1
           assert manifest['private_schema'] == check['private_schema'] == 7
-          for name in ('optional_ai_review','ai_offline_default','ai_explicit_preview_send','ai_local_redaction','ai_local_audit_history'):
+          assert manifest['optional_ai_review'] is manifest['ai_explicit_preview_send'] is False
+          assert manifest['ai_review_availability'] == 'future_preview'
+          for name in ('ai_offline_default','ai_local_redaction','ai_local_audit_history'):
               assert manifest[name] is True, name
           assert manifest['ai_review_profile'] == 'complyph-ai-review-1'
-          assert manifest['ai_plan_auth'] == 'Sign in with ChatGPT OAuth PKCE'
+          assert manifest['ai_plan_auth'] == 'disabled'
           assert manifest['ai_api_key_fallback'] is False
           assert manifest['ai_live_account_tested'] is check['ai_live_account_tested'] is False
           assert manifest['ai_network_isolation'] == 'Windows AppContainer ComplyPH.AIReview'
@@ -219,6 +221,7 @@ jobs:
           desktop = check['desktop_quality']
           assert desktop['profile'] == manifest['desktop_quality_profile'] == 'initial-desktop-quality-v1'
           assert desktop['version'] == version
+          assert desktop['ai_live_review_enabled'] is False
           assert desktop['ai_preview_layout_cases'] == 12 and desktop['ai_live_account_tested'] is False
           assert desktop['ai_connected_layout_cases'] == manifest['ai_connected_layout_cases'] == 12
           assert desktop['ai_history_layout_cases'] == manifest['ai_history_layout_cases'] == 24

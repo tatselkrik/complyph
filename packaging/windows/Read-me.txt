@@ -87,8 +87,8 @@ it is not a shared multi-user store. SQLite is not encrypted by the app. Removin
 a document entry deletes its cache, reports and tracking history, preserving the original file.
 Uninstall preserves active data, backups and original documents.
 
-Offline checking stays local. Optional AI review sends only explicitly approved
-preview text to OpenAI through a separate confined helper. The independent
+Offline checking and AI previews stay local. Live AI review is unavailable.
+The independent
 AppContainer source updater checks approved agency URLs only. Settings > Watched
 document folder enables local, nonrecursive intake after a quiet interval.
 Folder intake adds entries only; it never runs OCR/reviews automatically.
@@ -162,16 +162,18 @@ tables, unread content and other quality warnings require manual review. Word
 text boxes have their own locations; floating page placement is not inferred.
 See Reading-quality.md for supported layouts, retained method history and limits.
 
-OPTIONAL AI REVIEW
-Open AI review on a read document. Continue with ChatGPT, select an available model, choose relevant passages/legal excerpts, redact and edit locally, then approve the full preview and Send to OpenAI. Offline use remains the default. Eligible Plus/other supported plans depend on current availability and shared limits; this is not API credit. Any sensitive text remaining in the preview is sent. OpenAI policies apply; store:false does not guarantee zero retention. AI suggestions and local audit history are separate from numeric checks. See AI-review.md. Real-account access and physical Windows sign-in remain unverified by synthetic acceptance tests.
+AI REVIEW - FUTURE PREVIEW
+Choose AI preview on a read document to try local redaction or view past AI
+results. Sign-in, model refresh and sending are disabled. Offline checks still
+work. Existing users can sign out under Settings > AI review - Future preview.
+Sign-out asks OpenAI to revoke the saved connection. See AI-review.md.
 
 AI review validation
 Settings > AI review safeguards > Run local AI checks runs 24 fictional checks
 without opening your documents, loading a connection or contacting OpenAI. Copy
 safeguard report copies technical results only. Samples contains Synthetic AI
 review baseline, issues and ambiguous Word files and expected-ai-review.json.
-See AI-validation.md for the separate, explicit live-account procedure and its
-expected behavior. These tests do not establish model accuracy or legal reliability.
+See AI-validation.md for the local checks and their limits. These tests do not establish model accuracy or legal reliability.
 
 Security hardening
 This version updates the URL dependency to address RUSTSEC-2026-0592 and rejects

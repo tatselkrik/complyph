@@ -68,7 +68,11 @@ New cross-domain review records also contain the selected review-period dates, e
 
 Linux workers establish Landlock ABI 3+ filesystem confinement and seccomp before accepting input or constructing HTTP. They can read exact protected DNS/NSS runtime files only; private paths, catalog files, writable paths, Unix sockets, child executables and process-memory/handle bypasses are blocked. Cleared environment/descriptors, parent-death guards and resource deadlines apply. Unsupported kernels fail closed. Release CI tests real Linux x86-64 file denial; document parsing uses its own offline helper and separate default-deny policy, rather than the network sandbox.
 
-## Optional AI review
+## AI review · Future preview
+
+Development builds after 0.18.0 disable sign-in, model refresh and submission. Local previews and redaction do not send document content. Existing history is retained. Signing out of a saved connection asks OpenAI to revoke its token. The private workspace still retains ordinary readings and reports.
+
+### Earlier releases through 0.18.0
 
 AI review is an explicit per-document action. Only the approved outgoing preview (selected passages, editable instructions and legal excerpts), chosen model and required request/connection metadata go to OpenAI. Redaction patterns/manual literals run locally; missed identifiers remain visible in the editable fields and will be sent. The full JSON preview and a fresh approval are required before **Send to OpenAI**. Signing in, imports, folder intake and preview preparation do not send a document. No original file, hidden full-document context, path, filename or reviewer history is attached.
 

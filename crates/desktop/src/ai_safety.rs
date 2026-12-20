@@ -21,7 +21,7 @@ impl AiSafety {
                     if report.passed() { palette(ui).green } else { palette(ui).red },
                     format!("{passed} / {} local safeguards passed", report.checks.len()),
                 );
-                widgets::muted(ui, "Passing these checks does not establish ChatGPT plan access, legal accuracy or complete redaction. Live account testing and qualified legal review remain separate.");
+                widgets::muted(ui, "Passing these checks does not establish ChatGPT plan access, legal accuracy or complete redaction. HR reviews the evidence and decides what needs follow-up.");
                 if ui.button("Copy safeguard report").clicked() {
                     match serde_json::to_string_pretty(report) {
                         Ok(text) => ui.ctx().copy_text(text),
@@ -38,9 +38,9 @@ impl AiSafety {
             }
             ui.collapsing("Test AI review with a fictional document", |ui| {
                 ui.label("Open a document from the packaged Samples folder. The Synthetic AI review baseline, issues and ambiguous files contain fictional identifiers and independently stated review expectations.");
-                ui.label("Run an offline check first to make its preserved legal excerpts available. Open AI review, continue with ChatGPT, choose passages and complete supporting excerpts, then inspect all outgoing fields before approving Send to OpenAI.");
+                ui.label("Run an offline check first to make its preserved legal excerpts available. Choose AI preview, select passages, then try local redaction. Sign-in and sending are disabled.");
                 ui.label("For the issues sample, inspect the stated 9-hour day, 20% overtime premium and 3-day service incentive leave entitlement. For the ambiguous sample, missing figures and unconfirmed coverage should produce questions, not a full compliance verdict.");
-                widgets::muted(ui, "The AI-validation.md guide and expected-ai-review.json file explain the cases and the remaining live-account checks. No command prompt is required for normal use.");
+                widgets::muted(ui, "The AI-validation.md guide and expected-ai-review.json file explain the cases and the limitations of the preview. No command prompt is required for normal use.");
             });
         });
     }

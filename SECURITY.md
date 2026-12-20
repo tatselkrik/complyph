@@ -1,6 +1,6 @@
 # Security
 
-ComplyPH keeps offline document review local. Optional AI review sends only an explicitly approved preview to OpenAI. Approved legal-source updates use a separate confined downloader. See [privacy](PRIVACY.md) and [architecture](docs/ARCHITECTURE.md) for the boundaries and limits.
+ComplyPH keeps offline document review local. AI review is a local future preview. The AI helper accepts isolation tests and explicit token revocation for sign-out. It rejects sign-in exchanges, refresh, model queries and inference. Approved legal-source updates use a separate confined downloader. See [privacy](PRIVACY.md) and [architecture](docs/ARCHITECTURE.md) for the boundaries and limits.
 
 ## Report a vulnerability
 
@@ -54,4 +54,4 @@ Version 0.17.0 adds [OS-isolated document/OCR processing](docs/DOCUMENT_SANDBOX.
 
 Version 0.17.1 adds the separate [native dependency assessment](docs/NATIVE_SECURITY.md), upgrades Tesseract to 5.5.5 and backports upstream Leptonica/OpenJPEG bounds checks. A source-associated inventory, SPDX report, fresh public advisory scans and time-limited, exact-source match reviews qualify each package. All reviewed matches and coverage limits remain visible; the unused gzip writer in PDFium's zlib base remains affected outside the app's enabled API. This assessment is not a reproducible PDFium build attestation or independent exploit test. The Rust registry scan remains separate. Broader malicious-document/fuzz cases, maintenance migrations and remaining filesystem races require further work; neither scan covers the whole installer or OS.
 
-Private workspace SQLite files are not encrypted by the app. DPAPI and owner-only ACLs protect the Windows connection store but do not defend against malware with the owning user's privileges or an administrator. Approved AI text leaves the device and follows OpenAI/account policies. Windows installers remain unsigned; a GitHub Verified commit is distinct from executable code signing. Physical-device/assistive-technology checks, live eligible-account testing and independent legal/security review are separate from the automated evidence.
+Private workspace SQLite files are not encrypted by the app. DPAPI and owner-only ACLs protect the Windows connection store but do not defend against malware with the owning user's privileges or an administrator. The development preview does not submit AI text. Earlier builds with live controls can share approved text under OpenAI/account policies. Windows installers remain unsigned; a GitHub Verified commit is distinct from executable code signing. Physical-device/assistive-technology checks, live eligible-account testing and independent legal/security review are separate from the automated evidence.
