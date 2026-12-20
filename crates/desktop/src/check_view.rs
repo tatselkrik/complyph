@@ -100,7 +100,7 @@ impl CheckView {
                 .reference_has_pending_downloads(&p.key)
                 .unwrap_or(false)
         }) {
-            ui.colored_label(palette(ui).amber,"A source change awaits an adoption or dismissal decision. Affected checks are held for new reviews. Open Legal library → Maintain library to review it.");
+            ui.colored_label(palette(ui).amber,"A source change awaits an adoption or dismissal decision. Affected checks are held for new reviews. Open Legal library → Updates to review it.");
         }
         if self.result.is_none() && !self.editing {
             if self.historical_reading {

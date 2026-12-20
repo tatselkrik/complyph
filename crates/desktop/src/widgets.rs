@@ -11,6 +11,7 @@ pub enum Icon {
     Library,
     Reports,
     Settings,
+    Guide,
     Lock,
     Arrow,
     Search,
@@ -30,6 +31,16 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         painter.line_segment([at(a.0, a.1), at(b.0, b.1)], stroke);
     };
     match icon {
+        Icon::Guide => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.415, stroke);
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "?",
+                heading(rect.width() * 0.66),
+                color,
+            );
+        }
         Icon::Review => {
             for (a, b) in [
                 ((3.0, 8.0), (3.0, 4.0)),

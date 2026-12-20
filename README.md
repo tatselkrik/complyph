@@ -41,6 +41,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Private document reader:** local extraction, text search, location navigation and content-hash-validated caching. Original files remain in place.
 - **Document versions:** explicitly link revisions, retain complete extracted readings, compare text changes and reopen each version’s own reviews and follow-up history.
 - **Finding comparison:** compare selected reviews with visible scope/source/method differences; corrected numeric results never inherit earlier resolved statuses. Export comparison PDF or full JSON locally.
+- **Legal library and offline guide (development)** — Start in **Browse** to search saved sources and check their dates. Use **Updates** for approved online checks and **Advanced** to import or maintain references. Open **User guide** from the sidebar or press **F1** for help with the current page.
 - **Automatic flags (development)** — Opening a readable file brings possible issues and uncertain terms to the front. Inspect evidence first, then decide which checks apply. Save a report only when needed.
 - **Saved reports:** retain the confirmed scope, matched passages, outcomes, rule versions and document/source hashes; reopen a report beside its document.
 - **Reviewer notes and tracking:** add document-review and finding notes; track Unresolved, Acknowledged and Resolved follow-up with append-only local history. Original automated findings stay intact.
@@ -126,11 +127,13 @@ The collection contains **14 verified agency downloads, 3 identity-checked impor
 
 ### Add a legal source
 
-1. Open **Legal library → Add legal source** and choose a local PDF or DOCX reference.
+These steps use the development layout. In the published 0.18.0 build, import and maintenance are on the library page and update controls are in the source reader.
+
+1. Open **Legal library → Advanced → Add legal source** and choose a local PDF or DOCX reference.
 2. Enter its title, instrument/number, issuing agency and official HTTPS URL. Choose one or more compliance domains.
 3. Record issue/effective dates as `YYYY-MM-DD`, or leave them blank when unknown. Add effectivity, scope and verification notes as needed.
 4. Keep **Awaiting verification**, or choose **Identity checked by me** after comparing the copy with the official publication and recording your comparison.
-5. Select **Save legal source**, then find it in the library and **Read local snapshot**. The source URL is a saved citation; importing makes no online request.
+5. Select **Save legal source**, then find it under **Browse** and choose **Read source**. Importing saves the citation locally without a network request.
 
 Manual imports are stored in `library/catalog.sqlite3`, alongside the starter collection and separately from private reviews. Identical files under the same URL keep their original metadata; changed files under that URL create new snapshots and preserve earlier versions. Bundled references cannot be replaced through manual intake. Scans need external OCR before import; the existing reader limits apply.
 
@@ -138,9 +141,9 @@ A user-recorded identity check is distinct from a verified agency download. Impo
 
 ### Check source updates
 
-Open a source's **Read local snapshot → Source updates and downloaded history**. Inspect the proposed official URL and select **Approve daily checks**. Use **Check approved sources now** on the library page for an immediate batch. Approval is separate from source verification; no URLs are enabled by default.
+In **Legal library → Updates**, find the source and expand **Source updates and downloaded history**. Inspect the proposed official URL and select **Approve daily checks**. Use **Check approved sources now** under **Updates** for an immediate batch. Approval is separate from source verification; no URLs are enabled by default.
 
-New response bytes are preserved locally with their hashes and flagged for review. Use **Update review needed → Compare and review candidate** to inspect highlighted differences, read complete sections, compare the original and deliberately adopt or dismiss the candidate. **Maintain library** also provides metadata/identity editing, preserved-version restoration, rule revalidation and the source audit history. Earlier downloads and report citations remain available; a download never silently activates a source or checking rule.
+New response bytes are preserved locally with their hashes and flagged for review. Use **Update review needed → Compare and review candidate** to inspect highlighted differences, read complete sections, compare the original and deliberately adopt or dismiss the candidate. **Advanced → Maintain library** also provides metadata/identity editing, preserved-version restoration, rule revalidation and the source audit history. Earlier downloads and report citations remain available; a download never silently activates a source or checking rule.
 
 Use **Discover official issuances** to approve publication pages. Newly seen links are citations with unestablished publication/effectivity dates; they are not fetched automatically. **Add downloaded legal reference…** opens the existing local source intake, and **Assess rule impact…** links the citation to a reviewed rule assessment. See the [maintenance guide](docs/LIBRARY_MAINTENANCE.md) and [source update controls](docs/SOURCE_UPDATES.md).
 

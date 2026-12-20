@@ -15,11 +15,26 @@ struct Reader {
     reveal_match: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+enum Section {
+    #[default]
+    Browse,
+    Updates,
+    Advanced,
+}
+
+#[derive(Default)]
+struct Filters {
+    query: String,
+    domain: String,
+}
+
 pub struct LibraryView {
     focus_search: bool,
     sources: Vec<SourceRecord>,
-    query: String,
-    domain: String,
+    section: Section,
+    browse: Filters,
+    updates_filter: Filters,
     pending_only: bool,
     reader: Option<Reader>,
     export: FileDialog,
@@ -35,8 +50,9 @@ impl Default for LibraryView {
         Self {
             focus_search: false,
             sources: Vec::new(),
-            query: String::new(),
-            domain: String::new(),
+            section: Section::Browse,
+            browse: Filters::default(),
+            updates_filter: Filters::default(),
             pending_only: false,
             reader: None,
             export: FileDialog::new()
@@ -58,6 +74,9 @@ impl Default for LibraryView {
 
 impl LibraryView {
     pub fn focus_find(&mut self) {
+        if self.section == Section::Advanced {
+            self.section = Section::Browse;
+        }
         self.focus_search = true;
     }
     pub fn load(&mut self, catalog: &LibraryCatalog) -> Result<(), LibraryError> {
@@ -69,32 +88,89 @@ impl LibraryView {
         Ok(())
     }
 
+    pub fn scroll_key(&self) -> impl std::hash::Hash + std::fmt::Debug + use<> {
+        (
+            self.section,
+            self.reader
+                .as_ref()
+                .filter(|_| self.section == Section::Browse)
+                .map(|r| r.id),
+        )
+    }
+
+    pub fn guide_topic(&self) -> crate::user_guide::Topic {
+        match self.section {
+            Section::Browse => crate::user_guide::Topic::Library,
+            Section::Updates | Section::Advanced => crate::user_guide::Topic::Updates,
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, catalog: &LibraryCatalog, summary: &LibrarySummary) {
+        ui.horizontal_wrapped(|ui| {
+            for (section, title) in [
+                (Section::Browse, "Browse"),
+                (Section::Updates, "Updates"),
+                (Section::Advanced, "Advanced"),
+            ] {
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new(title).font(heading(15.0)))
+                            .selected(self.section == section)
+                            .min_size(egui::vec2(100., 36.)),
+                    )
+                    .clicked()
+                {
+                    self.section = section;
+                }
+            }
+            if summary.pending_update_count > 0 {
+                ui.colored_label(
+                    palette(ui).amber,
+                    format!("{} pending in Updates", summary.pending_update_count),
+                );
+            }
+        });
+        ui.add_space(12.);
         if let Some(message) = &self.message {
             ui.label(RichText::new(message).color(palette(ui).amber));
             ui.add_space(8.0);
         }
-        if self.reader.is_some() {
-            self.show_reader(ui, catalog);
-            return;
-        }
-        self.updates.overview(ui);
-        ui.horizontal_wrapped(|ui| {
-            if widgets::secondary(ui, "Maintain library").clicked() {
-                self.maintenance.open(catalog, None, false);
+        match self.section {
+            Section::Advanced => self.advanced(ui, catalog, summary),
+            Section::Browse if self.reader.is_some() => self.show_reader(ui),
+            section => {
+                ui.push_id(section, |ui| self.list(ui, catalog, summary));
             }
-            if widgets::secondary(ui, "Discover official issuances").clicked() {
-                self.maintenance.open(catalog, None, true);
+        }
+    }
+
+    fn advanced(&mut self, ui: &mut Ui, catalog: &LibraryCatalog, summary: &LibrarySummary) {
+        widgets::card(ui).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.label(RichText::new("Add a public reference").font(heading(17.)));
+            widgets::muted(ui, "Import a public PDF or DOCX with its citation. For private documents, use Review instead.");
+            if widgets::secondary(ui, "Add legal source").clicked() {
+                self.import.start();
             }
         });
+        ui.add_space(10.);
+        widgets::card(ui).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.label(RichText::new("Maintain sources and rules").font(heading(17.)));
+            widgets::muted(ui,"Edit source details, compare versions, review affected rules or inspect the audit history.");
+            if let Some(reader) = &self.reader {
+                ui.label(format!("Open reference: {}",reader.metadata.title));
+            }
+            if widgets::secondary(ui, "Maintain library").clicked() {
+                self.maintenance.open(catalog, self.reader.as_ref().map(|r| r.id), false);
+            }
+        });
+        ui.add_space(16.);
         let Ok(manifest) = starter_manifest() else {
             ui.colored_label(palette(ui).red, "Source metadata is unavailable.");
             return;
         };
         ui.horizontal_wrapped(|ui| {
-            if widgets::primary(ui, "Add legal source", true).clicked() {
-                self.import.start();
-            }
             widgets::pill(
                 ui,
                 "Local references",
@@ -145,37 +221,25 @@ impl LibraryView {
                 ),
             );
         }
-        ui.add_space(10.0);
-        widgets::muted(
-            ui,
-            "A starter collection, with coverage gaps. Source verification is not a complete or current compliance assessment.",
-        );
-        ui.add_space(12.0);
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .selectable_label(self.domain.is_empty(), "All domains")
-                .clicked()
-            {
-                self.domain.clear();
+    }
+
+    fn list(&mut self, ui: &mut Ui, catalog: &LibraryCatalog, summary: &LibrarySummary) {
+        let updates = self.section == Section::Updates;
+        let filters = if updates {
+            self.updates.overview(ui);
+            if widgets::secondary(ui, "Discover official issuances").clicked() {
+                self.maintenance.open(catalog, None, true);
             }
-            for domain in &summary.domains {
-                if ui
-                    .selectable_label(
-                        self.domain == domain.id,
-                        format!("{} ({})", domain.label, domain.source_count),
-                    )
-                    .clicked()
-                {
-                    self.domain = domain.id.clone();
-                }
-            }
-        });
-        ui.add_space(8.0);
+            ui.add_space(10.);
+            &mut self.updates_filter
+        } else {
+            &mut self.browse
+        };
         ui.horizontal_wrapped(|ui| {
             let response = ui
                 .add(
-                    TextEdit::singleline(&mut self.query)
-                        .hint_text("Search titles, instruments, or issuers…")
+                    TextEdit::singleline(&mut filters.query)
+                        .hint_text("Search by title, instrument or issuer")
                         .desired_width(ui.available_width().min(400.0)),
                 )
                 .accessible_name("Search legal sources");
@@ -183,34 +247,88 @@ impl LibraryView {
                 response.request_focus();
                 response.scroll_to_me(Some(egui::Align::Center));
             }
-            if !self.query.is_empty() && widgets::secondary(ui, "Clear").clicked() {
-                self.query.clear();
+            let current = summary.domains.iter().find(|d| d.id == filters.domain);
+            egui::ComboBox::from_id_salt("domain")
+                .selected_text(current.map_or("All domains", |d| &d.label))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut filters.domain, String::new(), "All domains");
+                    for domain in &summary.domains {
+                        ui.selectable_value(
+                            &mut filters.domain,
+                            domain.id.clone(),
+                            format!("{} ({})", domain.label, domain.source_count),
+                        );
+                    }
+                })
+                .response
+                .accessible_name("Filter by domain");
+            if updates {
+                ui.checkbox(&mut self.pending_only, "Update review needed");
             }
-            ui.checkbox(&mut self.pending_only, "Update review needed");
+            if (!filters.query.is_empty()
+                || !filters.domain.is_empty()
+                || (updates && self.pending_only))
+                && ui.button("Clear filters").clicked()
+            {
+                *filters = Filters::default();
+                if updates {
+                    self.pending_only = false;
+                }
+            }
         });
-        ui.add_space(12.0);
-        let query = self.query.to_lowercase();
+        let query = filters.query.trim().to_lowercase();
+        let matches = self
+            .sources
+            .iter()
+            .filter(|source| {
+                let m = &source.metadata;
+                (!updates || !self.pending_only || self.updates.pending_for(source.id) > 0)
+                    && (filters.domain.is_empty() || m.domains.contains(&filters.domain))
+                    && (query.is_empty()
+                        || [&m.title, &m.instrument, &m.issuer]
+                            .iter()
+                            .any(|v| v.to_lowercase().contains(&query)))
+            })
+            .collect::<Vec<_>>();
+        ui.add_space(6.);
+        widgets::muted(
+            ui,
+            &format!(
+                "Showing {} of {} saved references",
+                matches.len(),
+                summary.source_count
+            ),
+        );
+        if !updates {
+            ui.collapsing("Coverage gaps and additional references", |ui| {
+                let Ok(manifest) = starter_manifest() else {
+                    ui.colored_label(palette(ui).red, "Source metadata is unavailable.");
+                    return;
+                };
+                for gap in &manifest.coverage_gaps {
+                    ui.label(RichText::new(&gap.instrument).font(heading(14.0)));
+                    widgets::muted(ui, &gap.reason);
+                    ui.add_space(6.0);
+                }
+                for reference in &manifest.external_references {
+                    ui.label(RichText::new(&reference.title).font(heading(13.0)));
+                    widgets::muted(ui, &reference.note);
+                    ui.add(egui::Label::new(&reference.url).wrap().selectable(true));
+                }
+                ui.label(RichText::new("Check the issuing agency for any missing or later publications before relying on a reference.").color(palette(ui).amber));
+            });
+        }
+        ui.add_space(10.);
+        if matches.is_empty() {
+            widgets::muted(
+                ui,
+                "No matching references. Clear the filters to see all saved sources.",
+            );
+        }
         let mut selected = None;
-        let mut count = 0;
-        for source in &self.sources {
+        for source in matches {
             let metadata = &source.metadata;
             let pending = self.updates.pending_for(source.id);
-            if self.pending_only && pending == 0 {
-                continue;
-            }
-            if !self.domain.is_empty() && !metadata.domains.contains(&self.domain) {
-                continue;
-            }
-            if !format!(
-                "{} {} {}",
-                metadata.title, metadata.instrument, metadata.issuer
-            )
-            .to_lowercase()
-            .contains(&query)
-            {
-                continue;
-            }
-            count += 1;
             widgets::card(ui).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.label(RichText::new(&metadata.title).font(heading(17.0)));
@@ -222,7 +340,7 @@ impl LibraryView {
                     .domains
                     .iter()
                     .filter_map(|id| {
-                        manifest
+                        summary
                             .domains
                             .iter()
                             .find(|d| &d.id == id)
@@ -232,48 +350,49 @@ impl LibraryView {
                     .join("  /  ");
                 ui.label(RichText::new(labels).size(12.0).color(palette(ui).muted));
                 let verified = metadata.provenance == complyph_library::Provenance::AgencyDownload;
-                widgets::pill(
-                    ui,
-                    metadata.provenance.label(),
-                    if verified {
-                        palette(ui).green
-                    } else {
-                        palette(ui).amber
-                    },
-                    if verified {
-                        palette(ui).green_tint
-                    } else {
-                        palette(ui).amber_tint
-                    },
-                    false,
-                );
-                if let Some(identity) = source.identity_review {
+                ui.horizontal_wrapped(|ui| {
                     widgets::pill(
                         ui,
-                        identity.label(),
-                        palette(ui).amber,
-                        palette(ui).amber_tint,
+                        metadata.provenance.label(),
+                        if verified {
+                            palette(ui).green
+                        } else {
+                            palette(ui).amber
+                        },
+                        if verified {
+                            palette(ui).green_tint
+                        } else {
+                            palette(ui).amber_tint
+                        },
                         false,
                     );
-                }
-                if pending > 0 {
-                    widgets::pill(
-                        ui,
-                        &format!("{pending} downloaded change(s) · review needed"),
-                        palette(ui).amber,
-                        palette(ui).amber_tint,
-                        false,
-                    );
-                }
+                    if let Some(identity) = source.identity_review {
+                        widgets::pill(
+                            ui,
+                            identity.label(),
+                            palette(ui).amber,
+                            palette(ui).amber_tint,
+                            false,
+                        );
+                    }
+                    if pending > 0 {
+                        widgets::pill(
+                            ui,
+                            &format!("{pending} downloaded change(s) · review needed"),
+                            palette(ui).amber,
+                            palette(ui).amber_tint,
+                            false,
+                        );
+                    }
+                });
                 ui.add_space(5.0);
-                if widgets::secondary(ui, "Read local snapshot").clicked() {
+                if updates {
+                    self.updates.source(ui, catalog, source.id, metadata);
+                } else if widgets::secondary(ui, "Read source").clicked() {
                     selected = Some(source.id);
                 }
             });
             ui.add_space(8.0);
-        }
-        if count == 0 {
-            widgets::muted(ui, "No sources match this filter.");
         }
         if let Some(id) = selected {
             match catalog.snapshot(id) {
@@ -304,26 +423,9 @@ impl LibraryView {
                 Err(error) => self.message = Some(error.to_string()),
             }
         }
-        ui.add_space(12.0);
-        widgets::card(ui).show(ui,|ui| {
-            ui.set_min_width(ui.available_width());
-            ui.collapsing("Coverage gaps and update status",|ui| {
-                for gap in &manifest.coverage_gaps {
-                    ui.label(RichText::new(&gap.instrument).font(heading(14.0)));
-                    widgets::muted(ui,&gap.reason);
-                    ui.add_space(6.0);
-                }
-                for reference in &manifest.external_references {
-                    ui.label(RichText::new(&reference.title).font(heading(13.0)));
-                    widgets::muted(ui, &reference.note);
-                    ui.add(egui::Label::new(&reference.url).wrap().selectable(true));
-                }
-                ui.label(RichText::new("Source checks inspect approved URLs and publication pages only. Publication discovery is a bounded link inventory, not a complete legal search. Downloaded changes require reviewed adoption; affected profiles require rule assessment.").color(palette(ui).amber));
-            });
-        });
     }
 
-    fn show_reader(&mut self, ui: &mut Ui, catalog: &LibraryCatalog) {
+    fn show_reader(&mut self, ui: &mut Ui) {
         let mut back = false;
         let mut export = None;
         let reader = self.reader.as_mut().expect("reader was selected");
@@ -413,11 +515,6 @@ impl LibraryView {
                 ),
             );
         });
-        self.updates
-            .source(ui, catalog, reader.id, &reader.metadata);
-        if widgets::secondary(ui, "Edit metadata, compare versions and review rules").clicked() {
-            self.maintenance.open(catalog, Some(reader.id), false);
-        }
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
             let response = ui
@@ -549,6 +646,8 @@ impl LibraryView {
                 self.message = Some(error.to_string());
             }
             self.reader = None;
+            self.section = Section::Browse;
+            self.browse = Filters::default();
             ctx.request_repaint();
             return true;
         }

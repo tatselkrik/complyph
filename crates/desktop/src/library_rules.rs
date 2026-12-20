@@ -132,7 +132,7 @@ pub(crate) fn apply(catalog: &LibraryCatalog, mut review: Review) -> Result<Revi
             if finding.outcome != Outcome::OutsideScope {
                 finding.outcome = Outcome::NeedsReview;
                 finding.explanation = format!(
-                    "Library maintenance hold: {} No numeric conclusion is activated for this rule. Review Legal library → Rule revalidation. The preserved compiled citation remains available.",
+                    "Library maintenance hold: {} No numeric conclusion is activated for this rule. Open Legal library → Advanced → Maintain library → Rule revalidation. The preserved compiled citation remains available.",
                     finding
                         .library_review
                         .as_ref()

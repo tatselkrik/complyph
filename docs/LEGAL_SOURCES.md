@@ -4,7 +4,7 @@ ComplyPH can preserve local PDF and DOCX legal references with citation and veri
 
 ## Import
 
-Open **Legal library → Add legal source**. Choose a local file, inspect the extracted-text preview and enter:
+Open **Legal library → Advanced → Add legal source**. Choose a local file, inspect the extracted-text preview and enter:
 
 | Field | Meaning |
 | --- | --- |
@@ -18,7 +18,7 @@ Open **Legal library → Add legal source**. Choose a local file, inspect the ex
 | Effectivity / scope notes | Publication requirements, exclusions, amendments and unresolved applicability |
 | Verification status / note | Pending or user-recorded identity comparison, with its limits |
 
-Select **Save legal source**. Use the library's search/domain filters to find it, **Read local snapshot** to inspect its text, and **Save source copy** to export the preserved original to a new file. The source details show dates, citation, provenance, verification notes, extraction limits and the original SHA-256 hash.
+Select **Save legal source**. Use the search and domain filters under **Browse** to find it, **Read source** to inspect its text, and **Save source copy** to export the preserved original to a new file. The source details show dates, citation, provenance, verification notes, extraction limits and the original SHA-256 hash.
 
 The original selected file is unchanged. The import creates a public-reference copy in `library/catalog.sqlite3`, normally under `C:\ProgramData\ComplyPH`. It does not register that reference in Documents or write its text into the private review database. “Public” describes the catalog's reference-data role; it is a local database, not an upload or a publicly shared folder. Select public legal material for this workflow.
 

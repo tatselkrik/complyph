@@ -14,9 +14,10 @@ Wide review windows retain independently scrolling document and findings panes. 
 | --- | --- |
 | Tab / Shift+Tab | Move between available controls. |
 | Enter / Space | Activate a focused button or document row. |
+| F1 | Open the offline User guide for the current page. Select another topic without leaving the workspace. |
 | Ctrl+1–5 | Open Review, Documents, Legal library, Reports or Settings. |
 | Ctrl+O | Open the document picker. |
-| Ctrl+F | Focus filename search, an open document’s text search, or legal-source search. In compact review, open the document tab first. |
+| Ctrl+F | Focus filename search, an open document’s text search, or legal-source search. Browse and Updates have separate filters. Inside a reference, search its text. In compact review, open the document tab first. |
 | Escape | Cancel document removal or dismiss the file picker. Inner picker edits dismiss before the whole picker. |
 
 Custom navigation, document rows and action buttons expose keyboard focus. Search and edited metadata/note fields have descriptive accessibility names or associated labels. The file picker confines keyboard navigation to its modal layer; page shortcuts do not navigate behind it. The removal confirmation initially focuses **Keep document**, so Enter preserves the entry and its history. Removal still requires deliberate activation of **Remove entry**.

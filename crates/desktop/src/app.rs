@@ -91,6 +91,7 @@ pub struct ComplyApp {
     library: LibrarySummary,
     library_error: Option<String>,
     library_view: LibraryView,
+    guide: crate::user_guide::Guide,
     reader_view: crate::reader_view::ReaderView,
     check_view: crate::check_view::CheckView,
     review_tools: crate::review_tools::ReviewTools,
@@ -128,6 +129,7 @@ impl ComplyApp {
             library: LibrarySummary::default(),
             library_error: None,
             library_view: LibraryView::default(),
+            guide: crate::user_guide::Guide::default(),
             reader_view: crate::reader_view::ReaderView::default(),
             check_view: crate::check_view::CheckView::default(),
             review_tools: crate::review_tools::ReviewTools::default(),
@@ -371,6 +373,15 @@ impl ComplyApp {
         }
     }
 
+    fn open_guide(&mut self) {
+        use crate::user_guide::Topic;
+        self.guide.open(match self.page {
+            Page::Review => Topic::Review,
+            Page::Library => self.library_view.guide_topic(),
+            Page::Documents | Page::Reports | Page::Settings => Topic::History,
+        });
+    }
+
     fn sidebar(&mut self, ui: &mut Ui, rect: Rect) {
         let compact = crate::layout::DesktopLayout::new(ui.ctx().content_rect()).compact_navigation;
         ui.painter().rect_filled(rect, 0, NAVY_DEEP);
@@ -404,7 +415,7 @@ impl ComplyApp {
                 ),
             pos2(
                 rect.right() - if compact { 8.0 } else { 14.0 },
-                rect.bottom() - if compact { 42.0 } else { 92.0 },
+                rect.bottom() - if compact { 18.0 } else { 92.0 },
             ),
         );
         ui.scope_builder(UiBuilder::new().max_rect(nav), |ui| {
@@ -440,6 +451,19 @@ impl ComplyApp {
                             self.navigate(page);
                         }
                         ui.add_space(1.0);
+                    }
+                    if widgets::navigation(
+                        ui,
+                        "User guide",
+                        Icon::Guide,
+                        self.guide.is_open(),
+                        None,
+                        compact,
+                    )
+                    .on_hover_text("Open the offline guide (F1)")
+                    .clicked()
+                    {
+                        self.open_guide();
                     }
                 });
         });
@@ -1041,9 +1065,9 @@ impl ComplyApp {
     fn library_page(&mut self, ui: &mut Ui) {
         self.page_header(
             ui,
-            "OFFICIAL REFERENCE",
+            "PUBLIC REFERENCES",
             "Legal library",
-            "Browse saved official publications across Philippine compliance domains.",
+            "Check the wording, source and date. This collection has gaps and may omit later changes.",
         );
         if let Some(error) = &self.library_error {
             widgets::card(ui).show(ui, |ui| {
@@ -1202,7 +1226,7 @@ impl ComplyApp {
             ui.set_min_width(ui.available_width());
             ui.label(RichText::new("Keyboard navigation").font(heading(19.0)));
             widgets::muted(ui,"Tab / Shift+Tab moves between controls. Enter or Space activates a focused button. Escape dismisses the file picker or cancels document removal.");
-            widgets::muted(ui,"Ctrl+1–5 opens Review, Documents, Legal library, Reports or Settings. Ctrl+O chooses a document. Ctrl+F focuses search in Documents, an open document or the legal library.");
+            widgets::muted(ui,"F1 opens the offline user guide. Ctrl+1–5 opens Review, Documents, Legal library, Reports or Settings. Ctrl+O chooses a document. Ctrl+F focuses search in Documents, an open document or the legal library.");
         });
         ui.add_space(18.0);
         if let Some(workspace) = &self.workspace {
@@ -1396,7 +1420,8 @@ impl ComplyApp {
             if layout.split_review && self.page==Page::Review && self.selected.is_some() && self.startup_error.is_none() {
                 self.show_notice(ui);self.review(ui);return;
             }
-            ScrollArea::vertical().id_salt(("main",self.page.key())).auto_shrink([false,false]).show(ui,|ui| {
+            let library_key = (self.page == Page::Library).then(|| self.library_view.scroll_key());
+            ScrollArea::vertical().id_salt(("main",self.page.key(),library_key)).auto_shrink([false,false]).show(ui,|ui| {
                 if let Some(error) = &self.startup_error {
                     widgets::title(ui,"Your workspace needs attention.");
                     ui.add_space(15.0);
@@ -1428,6 +1453,7 @@ impl ComplyApp {
             );
         }
         self.provision_view.show(ui.ctx());
+        self.guide.show(ui.ctx());
         if let (Some(workspace), Some(paths)) = (&self.workspace, &self.paths) {
             let (changed, action) = self.document_versions.show(ui.ctx(), workspace, paths);
             if changed && let Ok(documents) = workspace.documents() {
@@ -1515,6 +1541,10 @@ impl ComplyApp {
             || self.workspace_picker.state() == &egui_file_dialog::DialogState::Open
             || ctx.memory(|m| m.top_modal_layer().is_some())
         {
+            return;
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
+            self.open_guide();
             return;
         }
         let shortcut = |key| {

@@ -22,6 +22,7 @@ mod source_import;
 mod source_updates;
 mod text_navigation;
 mod theme;
+mod user_guide;
 mod widgets;
 
 use complyph_core::WorkspacePaths;

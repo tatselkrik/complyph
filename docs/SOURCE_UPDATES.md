@@ -4,7 +4,7 @@ ComplyPH checks explicitly approved official URLs and preserves changed download
 
 ## Approve and check
 
-1. Open **Legal library → Read local snapshot → Source updates and downloaded history**.
+1. Open **Legal library → Updates**, find the reference and expand **Source updates and downloaded history**.
 2. Inspect the official source URL and choose **Approve daily checks**. Use the actual publication URL for reference versions; **Discover official issuances** separately configures publication/listing pages.
 3. No URL or publication page is approved by default. Importing a source or editing its citation does not approve a network request.
 4. The open desktop checks due approvals. **Check approved sources now** runs an immediate batch, including earlier failures.

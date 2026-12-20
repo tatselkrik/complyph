@@ -2,7 +2,7 @@
 
 ComplyPH 0.12.0 separates preserved references, source-review decisions and executable checking rules. Maintenance is local. Only explicitly approved source URLs and official publication pages can be checked online; private documents are never updater inputs.
 
-Open **Legal library → Maintain library**. The window has **Source details**, **Version comparison**, **Rule revalidation**, **Publication discovery** and **Audit history** tabs.
+Open **Legal library → Advanced → Maintain library**. The window has **Source details**, **Version comparison**, **Rule revalidation**, **Publication discovery** and **Audit history** tabs.
 
 ## Metadata and source identity
 
@@ -14,7 +14,7 @@ Enter a reviewer identifier, review date and factual basis, then **Save reviewed
 
 ## Compare and adopt versions
 
-1. Open a source's update history and choose **Compare and review candidate**, or select it in **Version comparison**.
+1. Under **Legal library → Updates**, expand **Source updates and downloaded history** for the reference and choose **Compare and review candidate**, or select it in **Version comparison**.
 2. Choose the current version on the left and a downloaded candidate on the right.
 3. Select **Read candidate locally**. PDF/DOCX use the bounded document worker. A scanned PDF can use local OCR, subject to the existing page/time limits. HTML is reduced to inert UTF-8 reading text; scripts and external resources are not executed or fetched.
 4. Inspect highlighted additions/removals and the complete reading sections. **Save right-hand original…** exports the exact public bytes to a new file for comparison with the source image/layout.

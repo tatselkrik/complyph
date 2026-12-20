@@ -876,6 +876,14 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
             app.page = Page::Library;
             app.selected = None;
             h.settle(&mut app);
+            let output = h.key(&mut app, egui::Key::F1, egui::Modifiers::NONE);
+            window_present(&output, "User guide")?;
+            h.inspect(&output, "Library guide", true)?;
+            h.click(&mut app, "Close window")?;
+            let output = h.click(&mut app, "Updates")?;
+            h.inspect(&output, "Library updates", true)?;
+            let output = h.click(&mut app, "Advanced")?;
+            h.inspect(&output, "Advanced library", true)?;
             let output = h.click(&mut app, "Maintain library")?;
             window_present(&output, "Library maintenance")?;
             h.inspect(&output, "Library maintenance", true)?;
@@ -886,6 +894,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
             h.inspect(&output, "Add legal source", false)?;
             scenarios += 1;
             h.click(&mut app, "Cancel")?;
+            h.click(&mut app, "Browse")?;
             app.pending_remove = Some(doc.id);
             let output = h.settle(&mut app);
             h.inspect(&output, "Remove confirmation", false)?;
@@ -946,6 +955,73 @@ pub fn run_cli(args: Vec<OsString>) -> Result<(), String> {
         .open(output)
         .map_err(|e| e.to_string())?;
     serde_json::to_writer_pretty(file, &result).map_err(|e| e.to_string())
+}
+
+#[test]
+fn library_guide_preserves_search_and_separates_source_actions() -> Result<(), String> {
+    fn has(output: &egui::FullOutput, text: &str) -> bool {
+        let tree = nodes(output).unwrap();
+        tree.values()
+            .any(|n| label(n, &tree) == text || n.value() == Some(text))
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let (mut app, _, _, _) = review_fixture(&temp.path().join("guide"))?;
+    let command = egui::Modifiers {
+        ctrl: true,
+        command: true,
+        ..Default::default()
+    };
+    for (w, hgt, scale) in [(1440, 960, 1.), (1280, 960, 2.)] {
+        app.page = Page::Library;
+        app.preferences.dark_mode = scale > 1.;
+        let mut h = Harness::new(w, hgt, scale);
+        let browse = h.settle(&mut app);
+        for hidden in [
+            "Maintain library",
+            "Check approved sources now",
+            "Add legal source",
+            "Approve daily checks",
+        ] {
+            assert!(!has(&browse, hidden), "{hidden} in Browse");
+        }
+        let search = h.key(&mut app, egui::Key::F, command);
+        assert_eq!(focused_label(&search)?, "Search legal sources");
+        h.frame(
+            &mut app,
+            vec![egui::Event::Text("unlikely-query-789".into())],
+        );
+        let empty = h.settle(&mut app);
+        assert!(has(&empty, "Clear filters"));
+        assert!(!has(&empty, "Read source"));
+        let updates = h.click(&mut app, "Updates")?;
+        assert!(has(&updates, "Check approved sources now"));
+        assert!(!has(&updates, "Clear filters"));
+        let guide = h.key(&mut app, egui::Key::F1, egui::Modifiers::NONE);
+        window_present(&guide, "User guide")?;
+        assert!(has(&guide, "1. Read offline or check for changes"));
+        h.click(&mut app, "Close window")?;
+        let back = h.click(&mut app, "Browse")?;
+        assert!(has(&back, "Clear filters"));
+        h.click(&mut app, "Clear filters")?;
+        h.key(&mut app, egui::Key::F, command);
+        h.frame(&mut app, vec![egui::Event::Text("499".into())]);
+        let reader = h.click(&mut app, "Read source")?;
+        h.inspect(&reader, "Source reader", true)?;
+        assert!(!has(&reader, "Source updates and downloaded history"));
+        let find = h.key(&mut app, egui::Key::F, command);
+        assert_eq!(focused_label(&find)?, "Find in saved legal source");
+        let guide = h.key(&mut app, egui::Key::F1, egui::Modifiers::NONE);
+        assert!(has(&guide, "1. Search saved references"));
+        let guide = h.click(&mut app, "Review a document")?;
+        assert!(has(&guide, "1. Open a PDF or Word document"));
+        h.click(&mut app, "Close window")?;
+        h.click(&mut app, "Back to library")?;
+        h.click(&mut app, "Clear filters")?;
+        let advanced = h.click(&mut app, "Advanced")?;
+        assert!(has(&advanced, "Maintain library") && has(&advanced, "Add legal source"));
+        h.click(&mut app, "Browse")?;
+    }
+    Ok(())
 }
 
 #[test]
