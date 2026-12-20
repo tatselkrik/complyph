@@ -1,5 +1,6 @@
 //! Explicit local, nonrecursive intake. No parser, review, OCR or network is invoked.
 use super::*;
+use complyph_paths::local_path;
 use std::{collections::HashMap, time::Instant};
 
 pub const QUIET_PERIOD: Duration = Duration::from_secs(10);
@@ -79,29 +80,6 @@ impl Workspace {
             [enabled],
         )?;
         Ok(())
-    }
-}
-
-fn local_path(path: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        let drive = match path.components().next() {
-            Some(std::path::Component::Prefix(prefix)) => match prefix.kind() {
-                std::path::Prefix::Disk(d) | std::path::Prefix::VerbatimDisk(d) => d,
-                _ => return false,
-            },
-            _ => return false,
-        };
-        let root = [drive as u16, 58, 92, 0];
-        // SAFETY: NUL-terminated drive root; no document is opened.
-        matches!(
-            unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) },
-            2 | 3 | 6
-        )
-    }
-    #[cfg(not(windows))]
-    {
-        path.is_absolute()
     }
 }
 

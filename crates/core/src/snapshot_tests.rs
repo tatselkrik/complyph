@@ -249,3 +249,32 @@ fn restored_time_edits_at_chunk_boundaries_and_in_the_tail_are_refused() {
         assert_eq!(stable.sha256, format!("{:x}", Sha256::digest(&expected)));
     }
 }
+
+#[test]
+fn byte_comparison_refuses_edits_even_with_a_frozen_change_clock() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("SYNTHETIC-tick.pdf");
+    let mut contents = vec![b'A'; 65537];
+    fs::write(&path, &contents).unwrap();
+    let modified = path.metadata().unwrap().modified().unwrap();
+    for offset in [0, 32767, 32768, 65536] {
+        contents[offset] = b'B';
+        let snapshot = snapshot_with_clock(
+            &path,
+            || {
+                let mut writer = fs::OpenOptions::new().write(true).open(&path).unwrap();
+                writer
+                    .seek(std::io::SeekFrom::Start(offset as u64))
+                    .unwrap();
+                writer.write_all(b"B").unwrap();
+                writer.set_modified(modified).unwrap();
+            },
+            |_| {},
+            |_| Ok(0),
+        );
+        assert_eq!(path.metadata().unwrap().modified().unwrap(), modified);
+        assert!(matches!(snapshot, Err(WorkspaceError::InvalidDocument(_))));
+        let stable = snapshot_with_clock(&path, || {}, |_| {}, |_| Ok(0)).unwrap();
+        assert_eq!(stable.bytes, contents);
+    }
+}

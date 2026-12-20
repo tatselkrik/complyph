@@ -290,3 +290,30 @@ fn target_only_directories_and_validated_legacy_files_remain_protected() {
     );
     assert_eq!(fs::read(&record).unwrap(), b"SYNTHETIC LEGACY RECORD");
 }
+
+#[test]
+fn read_only_recheck_catches_late_links_without_changing_permissions() {
+    let temp = tempfile::tempdir().unwrap();
+    let main = temp.path().join("SYNTHETIC.sqlite3");
+    fs::write(&main, b"main").unwrap();
+    let guard = complyph_paths::read_database_file(&main).unwrap();
+    let sentinel = temp.path().join("unrelated");
+    fs::write(&sentinel, b"unrelated").unwrap();
+    let before = permission_state(&sentinel);
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let sidecar = temp.path().join(format!("SYNTHETIC.sqlite3{suffix}"));
+        fs::write(&sidecar, b"normal").unwrap();
+        let normal = permission_state(&sidecar);
+        guard.check_database_files().unwrap();
+        assert_eq!(permission_state(&sidecar), normal);
+        fs::remove_file(&sidecar).unwrap();
+        fs::hard_link(&sentinel, &sidecar).unwrap();
+        assert_eq!(
+            guard.check_database_files().unwrap_err().kind(),
+            std::io::ErrorKind::PermissionDenied
+        );
+        assert_eq!(permission_state(&sentinel), before);
+        fs::remove_file(&sidecar).unwrap();
+        guard.check_database_files().unwrap();
+    }
+}

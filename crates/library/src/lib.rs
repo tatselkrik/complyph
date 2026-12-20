@@ -29,7 +29,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 const MANIFEST: &str = include_str!("../../../library/starter/manifest.json");
-const SCHEMA_VERSION: i32 = 5;
+use complyph_paths::CATALOG_SCHEMA_VERSION as SCHEMA_VERSION;
 
 #[derive(Debug, Error)]
 pub enum LibraryError {
@@ -216,6 +216,7 @@ fn validate_payload(metadata: &SourceMetadata, raw: &[u8], text: &str) -> Result
 impl LibraryCatalog {
     /// Only the public-library directory is passed in. Bundled data is local.
     pub fn open(directory: &Path) -> Result<Self> {
+        complyph_paths::require_local_storage(directory)?;
         let database = complyph_paths::protected_catalog_file(&directory.join("catalog.sqlite3"))?;
         let mut connection = database.open_database(|path| -> Result<_> {
             Ok(Connection::open_with_flags(
@@ -286,6 +287,7 @@ impl LibraryCatalog {
         };
         catalog.import_starter()?;
         catalog.validate_saved_snapshots()?;
+        catalog._database.check_database_files()?;
         Ok(catalog)
     }
 

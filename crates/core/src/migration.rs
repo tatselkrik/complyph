@@ -1,6 +1,8 @@
 //! Copy-once migration. SQLite's backup API includes committed WAL content.
 use crate::{Result, WorkspaceError, WorkspacePaths};
-use complyph_paths::{StoragePlan, has_workspace, secure_directory};
+use complyph_paths::{
+    FileGuard, StoragePlan, has_workspace, require_local_storage, secure_directory,
+};
 use rusqlite::{Connection, OpenFlags};
 use std::{
     fs,
@@ -9,6 +11,7 @@ use std::{
 };
 
 pub fn prepare(plan: &StoragePlan) -> Result<WorkspacePaths> {
+    require_local_storage(&plan.preferred)?;
     if has_workspace(&plan.preferred) {
         return Ok(WorkspacePaths::under(&plan.preferred));
     }
@@ -27,8 +30,20 @@ pub fn prepare(plan: &StoragePlan) -> Result<WorkspacePaths> {
     }
 }
 
+fn open_read_only(database: &FileGuard) -> Result<Connection> {
+    database.check_database_files()?;
+    let connection = Connection::open_with_flags(
+        database.path(),
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    database.check_database_files()?;
+    Ok(connection)
+}
+
 /// Explicit GUI import into an unused destination. Its empty databases are retained as a backup.
 pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths> {
+    require_local_storage(source)?;
+    require_local_storage(target)?;
     if !has_workspace(target) {
         return import(source, target);
     }
@@ -42,7 +57,8 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
         return Err(WorkspaceError::InvalidDocument("The destination has an existing library without a private workspace. It has been preserved.".into()));
     }
     {
-        let input = Connection::open_with_flags(&private, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let database = complyph_paths::read_database_file(&private)?;
+        let input = open_read_only(&database)?;
         let count: i64 = input.query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0))?;
         let version: i32 = input.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if count != 0 || version > crate::SCHEMA_VERSION {
@@ -66,10 +82,6 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
                 ));
             }
         }
-    }
-    if private.is_file() {
-        let input = Connection::open_with_flags(&private, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let version: i32 = input.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version >= 5 {
             let count: i64 = input.query_row(
                 "SELECT (SELECT COUNT(*) FROM folder_watch WHERE root<>'')+(SELECT COUNT(*) FROM folder_intake)",
@@ -83,6 +95,7 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
                 ));
             }
         }
+        database.check_database_files()?;
     }
     let backup = target.with_file_name(format!(
         "ComplyPH-empty-before-import-{}-{}",
@@ -111,6 +124,8 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
 
 /// Never merges/replaces an active workspace. Originals, references and legacy databases stay put.
 pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
+    require_local_storage(source)?;
+    require_local_storage(target)?;
     if !source.join("private/workspace.sqlite3").is_file() {
         return Err(WorkspaceError::InvalidDocument("Choose the workspace folder containing private/workspace.sqlite3 and library, not an installation folder.".into()));
     }
@@ -149,19 +164,22 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
     let result = (|| {
         for (relative, maximum) in [
             ("private/workspace.sqlite3", crate::SCHEMA_VERSION),
-            ("library/catalog.sqlite3", 4),
+            (
+                "library/catalog.sqlite3",
+                complyph_paths::CATALOG_SCHEMA_VERSION,
+            ),
         ] {
             let original = source.join(relative);
-            if !original.is_file() {
+            if relative == "library/catalog.sqlite3"
+                && fs::symlink_metadata(&original)
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+            {
                 continue;
             }
             let destination = stage.join(relative);
             secure_directory(destination.parent().expect("fixed relative parent"))?;
             let original = complyph_paths::read_database_file(&original)?;
-            let input = Connection::open_with_flags(
-                original.path(),
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-            )?;
+            let input = open_read_only(&original)?;
             input.busy_timeout(Duration::from_secs(3))?;
             let version: i32 = input.query_row("PRAGMA user_version", [], |r| r.get(0))?;
             if version > maximum {
@@ -176,10 +194,13 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
             }
             let before: i64 = input.query_row("PRAGMA data_version", [], |r| r.get(0))?;
             let destination = complyph_paths::protected_file(&destination)?;
-            let mut output = Connection::open_with_flags(
-                destination.path(),
-                OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-            )?;
+            let mut output = destination.open_database(|path| -> Result<_> {
+                Ok(Connection::open_with_flags(
+                    path,
+                    OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+                )?)
+            })?;
+            original.check_database_files()?;
             {
                 let backup = rusqlite::backup::Backup::new(&input, &mut output)?;
                 let deadline = Instant::now() + Duration::from_secs(30);
@@ -193,6 +214,8 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
                     std::thread::sleep(Duration::from_millis(10));
                 }
             }
+            original.check_database_files()?;
+            destination.check_database_files()?;
             let after: i64 = input.query_row("PRAGMA data_version", [], |r| r.get(0))?;
             if before != after {
                 return Err(WorkspaceError::InvalidDocument(
@@ -205,6 +228,8 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
                     "The copied database failed validation. The original is intact.".into(),
                 ));
             }
+            drop(output);
+            destination.check_database_files()?;
         }
         let marker = serde_json::json!({"copied_from":source,"copied_at":crate::now(),"original_preserved":true});
         fs::write(

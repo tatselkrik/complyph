@@ -28,18 +28,36 @@ impl FileGuard {
         &self,
         open: impl FnOnce(&Path) -> Result<T, E>,
     ) -> Result<T, E> {
-        let validate = || -> io::Result<()> {
-            for suffix in ["-wal", "-shm", "-journal"] {
-                let mut path = self.path.as_os_str().to_os_string();
-                path.push(suffix);
-                validate_private_file(Path::new(&path))?;
-            }
-            Ok(())
-        };
+        let validate = || self.sidecars(validate_private_file);
         validate()?;
         let connection = open(self.path())?;
         validate()?;
         Ok(connection)
+    }
+
+    fn sidecars(&self, check: fn(&Path) -> io::Result<()>) -> io::Result<()> {
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let mut path = self.path.as_os_str().to_os_string();
+            path.push(suffix);
+            check(Path::new(&path))?;
+        }
+        Ok(())
+    }
+
+    /// Recheck current names without requesting write access or changing ACLs.
+    /// Do not retain sidecar handles across SQLite cleanup or checkpointing.
+    pub fn check_database_files(&self) -> io::Result<()> {
+        inspect(&self.file, true)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let current = std::fs::symlink_metadata(self.path())?;
+            let pinned = self.file.metadata()?;
+            if (current.dev(), current.ino()) != (pinned.dev(), pinned.ino()) {
+                return Err(ambiguous_file());
+            }
+        }
+        self.sidecars(check_sidecar)
     }
 }
 
@@ -237,6 +255,7 @@ pub fn read_file(path: &Path) -> io::Result<FileGuard> {
 /// writes remain possible, while Windows replacement and linked files do not.
 /// This does not change the source database's permissions.
 pub fn read_database_file(path: &Path) -> io::Result<FileGuard> {
+    crate::require_local_storage(path)?;
     let path = std::path::absolute(path)?;
     let mut directory = pin_directory(
         path.parent()
@@ -315,11 +334,28 @@ fn protect_permissions(file: &File) -> io::Result<()> {
 /// Validate/protect an existing sidecar or credential record without excluding
 /// legitimate SQLite writers or treating a concurrently removed sidecar as live.
 pub fn validate_private_file(path: &Path) -> io::Result<()> {
-    retry_private_validation(|| validate_private_file_once(path))
+    retry_private_validation(|| validate_file_once(path, true))
 }
 
-fn validate_private_file_once(path: &Path) -> io::Result<()> {
-    let options = options(true);
+#[cfg(unix)]
+fn check_sidecar(path: &Path) -> io::Result<()> {
+    // Closing an extra descriptor can release process-wide SQLite locks.
+    use std::os::unix::fs::MetadataExt;
+    match std::fs::symlink_metadata(path) {
+        Ok(info) if info.is_file() && info.nlink() == 1 => Ok(()),
+        Ok(_) => Err(ambiguous_file()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(windows)]
+fn check_sidecar(path: &Path) -> io::Result<()> {
+    retry_private_validation(|| validate_file_once(path, false))
+}
+
+fn validate_file_once(path: &Path, protect: bool) -> io::Result<()> {
+    let options = options(protect);
     #[cfg(windows)]
     let options = {
         use std::os::windows::fs::OpenOptionsExt;
@@ -335,6 +371,7 @@ fn validate_private_file_once(path: &Path) -> io::Result<()> {
             inspect(&file, false)?;
             match link_count(&file)? {
                 0 => Ok(()),
+                1 if !protect => Ok(()),
                 1 => match protect_permissions(&file) {
                     Err(_) if link_count(&file)? == 0 => Ok(()),
                     result => result,
@@ -469,7 +506,7 @@ mod sidecar_tests {
         let mut pending = Some(pending_sidecar(&path));
         let mut attempts = 0;
         let result = retry_private_validation(|| {
-            let result = validate_private_file_once(&path);
+            let result = validate_file_once(&path, true);
             if attempts == 0 {
                 assert_eq!(result.as_ref().err().unwrap().raw_os_error(), Some(5));
                 // Release only after observing the real first failed open. This
@@ -494,7 +531,7 @@ mod sidecar_tests {
         let mut pending = Some(pending_sidecar(&path));
         let mut attempts = 0;
         let result = retry_private_validation(|| {
-            let result = validate_private_file_once(&path);
+            let result = validate_file_once(&path, true);
             if attempts == 0 {
                 assert_eq!(result.as_ref().err().unwrap().raw_os_error(), Some(5));
                 drop(pending.take());

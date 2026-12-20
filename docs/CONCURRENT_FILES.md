@@ -65,6 +65,13 @@ edit both upcoming and already compared regions, including just after the
 final short chunk. The writer must establish a distinct change-time tick
 within five seconds. A metadata-only change may also require a retry.
 
+A separate test holds the reported change time constant and restores modification
+time after overwriting one byte between the two reads. It exercises offsets 0,
+32767, 32768 and 65536 and checks a stable retry each time. The byte comparison
+catches these edits even on the simulated coarse clock. A write behind the
+comparison cursor can still be missed if no timestamp advances. ComplyPH keeps
+the original available to other editors throughout the read.
+
 ## Demonstrated Windows deletion failure
 
 The initial repeated WAL run caught `Access is denied` while validating a closing
@@ -105,7 +112,7 @@ Windows sharing and deletion controls only run on Windows.
 Two reads and a change-time check cannot provide an atomic snapshot. Edits
 within a single filesystem clock tick, timestamps that do not reflect the
 change and writes after the final observation can escape detection. The
-two sidecar passes do not pin paths for SQLite. Later replacements, network
+sidecar checks do not pin paths for SQLite. Later replacements, network
 filesystems, process/OS crashes and exhaustive scheduling remain outside this
 finite profile. The validator's retry deadline bounds retrying, not OS call or
 scheduler latency. Neither these tests nor private handles protect against a

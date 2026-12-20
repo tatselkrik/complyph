@@ -147,6 +147,8 @@ Offline review keeps documents, findings and reviewer history in the private wor
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
+**In development since 0.17.5** — Workspace import now accepts the current library format and checks SQLite companion files before and after opening each database. On Windows, keep the workspace, library and import source on a local drive. The [file access guide](docs/FILE_ACCESS.md) covers the limits of these checks and the new packaging check for Windows DLL imports.
+
 New extraction/OCR uses a dedicated helper with OS confinement. Windows requires capability-free LPAC; Linux uses a mandatory default-deny seccomp policy with additional Landlock protection when available. Missing protection stops reading. Historical text remains available; new Word reads revalidate older cache profiles. See [document sandboxing](docs/DOCUMENT_SANDBOX.md).
 
 Reader limits are 32 MiB input, 300 PDF pages, 4 MiB extracted text and a 20-second worker timeout. PDF OCR is available for up to 20 pages per run, with a 120-second elapsed limit and explicit human confirmation. Recognition estimates do not establish text accuracy. Images, text boxes, layout and revisions can affect coverage. The initial checks are technically tested, not qualified legal certification.

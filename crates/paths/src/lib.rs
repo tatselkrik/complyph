@@ -41,6 +41,74 @@ pub struct StoragePlan {
     pub machine_wide: bool,
 }
 
+/// Shared by catalog initialization and copy-once workspace migration.
+pub const CATALOG_SCHEMA_VERSION: i32 = 5;
+
+pub fn local_path(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        local_drive(path, |root| {
+            // SAFETY: NUL-terminated drive root; no document is opened.
+            unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) }
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        path.is_absolute()
+    }
+}
+
+#[cfg(windows)]
+fn local_drive(path: &Path, drive_type: impl FnOnce(&[u16; 4]) -> u32) -> bool {
+    let drive = match path.components().next() {
+        Some(std::path::Component::Prefix(prefix)) => match prefix.kind() {
+            std::path::Prefix::Disk(d) | std::path::Prefix::VerbatimDisk(d) => d,
+            _ => return false,
+        },
+        _ => return false,
+    };
+    let root = [drive as u16, 58, 92, 0];
+    // Removable, fixed or RAM disk. Exclude unknown and remote drives.
+    matches!(drive_type(&root), 2 | 3 | 6)
+}
+
+/// SQLite WAL storage needs local filesystem semantics. On Unix, mount
+/// locality remains a deployment requirement, not a pathname property.
+pub fn require_local_storage(path: &Path) -> std::io::Result<()> {
+    if !local_path(&std::path::absolute(path)?) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Choose a local drive for the workspace and its library.",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(all(windows, test))]
+#[test]
+fn database_drive_policy_checks_mapped_drives_and_rejects_network_prefixes() {
+    for path in [r"Z:\data", r"\\?\Z:\data"] {
+        for kind in 0..=6 {
+            assert_eq!(
+                local_drive(Path::new(path), |root| {
+                    assert_eq!(root, &[90, 58, 92, 0]);
+                    kind
+                }),
+                matches!(kind, 2 | 3 | 6)
+            );
+        }
+    }
+    for path in [
+        r"\\example.invalid\share",
+        r"\\?\UNC\example.invalid\share",
+        r"\\.\pipe\storage",
+    ] {
+        assert!(!local_drive(Path::new(path), |_| panic!(
+            "expected a drive letter"
+        )));
+    }
+}
+
 pub fn has_workspace(root: &Path) -> bool {
     root.join("private/workspace.sqlite3").is_file()
         || root.join("library/catalog.sqlite3").is_file()

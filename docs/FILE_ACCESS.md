@@ -60,6 +60,40 @@ identifier). This detects the tested replacements and [in-place changes with
 restored timestamps](CONCURRENT_FILES.md). Shared documents can still change
 after comparison.
 
+## Development assessment
+
+These changes follow the published 0.17.5 build.
+
+- **Document saves.** The [frozen-clock test](CONCURRENT_FILES.md) shows which
+  edits a second read catches. An edit to bytes already compared can still
+  escape detection in the same clock tick. Save and finish editing before review.
+- **SQLite companions.** Workspace and catalog opens recheck the main file and
+  the current WAL, SHM and rollback journal names after initialization. Import
+  checks the existing private destination before deciding it is empty. It
+  inspects source files without changing their permissions, checks both sides
+  of the backup and uses the catalog's current schema limit (5). The earlier
+  limit of 4 rejected current catalogs. Newer schemas are still refused.
+  Tests substitute links under all three names for both source databases and
+  the private destination, then exercise a clean retry. A replacement between
+  checks or a different single-link regular file can still go undetected.
+- **Database location.** [SQLite WAL requires local storage](https://sqlite.org/wal.html).
+  On Windows, use a local drive for the private workspace, catalog and migration
+  source. UNC and device paths are refused. For drive letters the app accepts
+  fixed, removable and RAM drives as reported by
+  [GetDriveTypeW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getdrivetypew).
+  Tests simulate mapped drives without contacting a share. This check cannot
+  establish the behavior of virtual disks or sync providers. On Unix the
+  operator must still select a local mount. Selected input documents retain
+  their existing sharing rules.
+- **Startup imports.** Windows packaging uses MSVC x64
+  [DUMPBIN /DEPENDENTS](https://learn.microsoft.com/en-us/cpp/build/reference/dependents)
+  to compare each staged executable's direct DLL names with its reviewed list
+  in [windows_imports.py](../scripts/windows_imports.py). Missing tools, incomplete
+  reports, unreviewed names, extra executables, DLLs or loader overrides in the
+  package root stop packaging. OCR libraries stay in their own directory.
+  This check cannot establish transitive dependencies, the actual files Windows
+  resolves at launch or changes made after installation.
+
 ## Windows executable and DLL preparation
 
 Each executable restricts late default DLL searches to System32 before processing
@@ -100,9 +134,8 @@ tests and installed storage tests provide different evidence.
 
 This is bounded regression coverage, not a proof against every filesystem race.
 Unix directory descriptors do not prevent an owning account from renaming paths;
-SQLite and export APIs still consume pathnames. Workspace and library sidecars
-are checked before and after opening the database. A later SQLite operation
-can still encounter a different file.
+SQLite and export APIs still consume pathnames. Even after the final sidecar
+check, a later SQLite operation can encounter a different file.
 Exports retain atomic no-overwrite behavior. Concurrent in-place document writes,
 network filesystem semantics and schedules beyond the finite concurrent profile
 require further assessment. The DLL policy begins at application entry, after initial executable

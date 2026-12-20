@@ -152,7 +152,16 @@ fn snapshot_after_read(path: &Path, after_read: impl FnOnce()) -> Result<Documen
 fn snapshot_with_observer(
     path: &Path,
     after_read: impl FnOnce(),
+    after_chunk: impl FnMut(usize),
+) -> Result<DocumentSnapshot> {
+    snapshot_with_clock(path, after_read, after_chunk, change_time)
+}
+
+fn snapshot_with_clock<T: Eq>(
+    path: &Path,
+    after_read: impl FnOnce(),
     mut after_chunk: impl FnMut(usize),
+    change_time: impl Fn(&fs::File) -> std::io::Result<T>,
 ) -> Result<DocumentSnapshot> {
     let mut file = complyph_paths::open_input_file(path)?;
     let identity = complyph_paths::FileIdentity::of(&file)?;
@@ -286,6 +295,8 @@ fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
 
 impl Workspace {
     pub fn open(paths: &WorkspacePaths) -> Result<Self> {
+        complyph_paths::require_local_storage(&paths.root)?;
+        complyph_paths::require_local_storage(&paths.database)?;
         complyph_paths::secure_directory(&paths.root)?;
         let database = complyph_paths::protected_file(&paths.database)?;
         let mut connection = database.open_database(|path| -> Result<_> {
@@ -355,6 +366,7 @@ impl Workspace {
         transaction.commit()?;
         enable_wal(&connection)?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
+        database.check_database_files()?;
         Ok(Self {
             connection,
             reading_context_cache: Default::default(),

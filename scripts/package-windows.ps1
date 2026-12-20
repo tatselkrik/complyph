@@ -63,6 +63,8 @@ foreach ($required in @('pdfium.dll','tesseract.dll','eng.traineddata','runtime-
     if (!(Test-Path -LiteralPath (Join-Path $ocr $required))) { throw 'Run scripts/prepare-ocr-windows.ps1 before packaging.' }
 }
 Copy-Item -LiteralPath $ocr -Destination (Join-Path $stage 'OCR') -Recurse -Force
+python (Join-Path $root 'scripts/windows_imports.py') $stage
+if ($LASTEXITCODE -ne 0) { throw 'Verify the Windows executable imports before packaging.' }
 # Exact uninstall list: preserve any user-added files, even inside the runtime folder.
 $uninstallOcr = Join-Path $root 'target/ocr-uninstall.nsh'
 $commands = @()
