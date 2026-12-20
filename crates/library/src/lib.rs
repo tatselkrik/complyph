@@ -194,6 +194,17 @@ pub struct LibraryCatalog {
     _database: complyph_paths::FileGuard,
 }
 
+impl LibraryCatalog {
+    /// Invalidate displayed screening when this connection or another writer changes the catalog.
+    pub fn change_token(&self) -> Result<(u64, i64)> {
+        Ok((
+            self.connection.total_changes(),
+            self.connection
+                .query_row("PRAGMA data_version", [], |row| row.get(0))?,
+        ))
+    }
+}
+
 pub fn starter_manifest() -> Result<StarterManifest> {
     Ok(serde_json::from_str(MANIFEST)?)
 }

@@ -4,9 +4,13 @@ use complyph_core::{Document, SavedExtraction, SavedReview, Workspace};
 use complyph_library::LibraryCatalog;
 use eframe::egui::{self, RichText, Ui};
 
+#[path = "screening.rs"]
+mod screening;
 #[derive(Default)]
 pub struct CheckView {
-    pub visible: bool,
+    screen: Option<screening::Screen>,
+    confirming: bool,
+    scroll_to_save: bool,
     context: Context,
     result: Option<SavedReview>,
     error: Option<String>,
@@ -23,6 +27,7 @@ pub enum ReviewAction {
         hash: String,
         evidence: complyph_checks::Evidence,
     },
+    ScreenProvision(usize),
     Provision {
         review: Box<SavedReview>,
         finding: usize,
@@ -54,7 +59,6 @@ impl CheckView {
         context.operative_terms_confirmed = false;
         context.ocr_text_confirmed = false;
         *self = Self {
-            visible: true,
             editing: true,
             context,
             ..Self::default()
@@ -64,8 +68,9 @@ impl CheckView {
         *self = Self::default();
     }
     pub fn set_review(&mut self, review: SavedReview) {
+        self.screen = None;
+        self.confirming = false;
         self.current_reading_sha = None;
-        self.visible = true;
         self.editing = false;
         self.context = review.review.context.clone();
         self.context.operative_terms_confirmed = false;
@@ -79,7 +84,6 @@ impl CheckView {
         }
     }
     pub fn edit_scope(&mut self) {
-        self.visible = true;
         self.editing = true;
     }
     pub fn show(
@@ -98,18 +102,42 @@ impl CheckView {
         }) {
             ui.colored_label(palette(ui).amber,"A source change awaits an adoption or dismissal decision. Affected checks are held for new reviews. Open Legal library → Maintain library to review it.");
         }
-        if !self.visible {
-            widgets::card(ui).show(ui,|ui| {
-                ui.label(RichText::new("Findings").font(heading(20.0)));
-                widgets::muted(ui,"Read the document on the left, then confirm the checking scope. Findings and their supporting provisions will appear here.");
-                if widgets::secondary(ui,"Set review scope").clicked(){self.edit_scope();}
-            });
-            return None;
+        if self.result.is_none() && !self.editing {
+            if self.historical_reading {
+                widgets::muted(
+                    ui,
+                    "Saved reading. Choose Review current file to see new flags.",
+                );
+                return None;
+            }
+            if self.confirming {
+                self.save_panel(ui, workspace, catalog, document, saved);
+            }
+            if self.result.is_none() {
+                if let Some(screen) = &mut self.screen {
+                    screen.refresh(catalog);
+                    return screen.show(ui, &mut self.context, &mut self.editing);
+                }
+                widgets::muted(
+                    ui,
+                    "Waiting for readable text. If reading fails, check Document text and try again. No assessment is available yet.",
+                );
+                return None;
+            }
         }
-        if self.editing && self.result.is_some() && ui.button("Hide scope form").clicked() {
+        if self.editing
+            && ui
+                .button(if self.result.is_some() {
+                    "Hide scope form"
+                } else {
+                    "Back to flags"
+                })
+                .clicked()
+        {
             self.editing = false;
+            ui.scroll_to_cursor(Some(egui::Align::TOP));
         }
-        if self.editing || self.result.is_none() {
+        if self.editing {
             if self.historical_reading {
                 widgets::muted(
                     ui,
@@ -118,42 +146,16 @@ impl CheckView {
             }
             widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(RichText::new(format!("{} focused checks · seven domains",complyph_checks::RULE_COUNT)).font(heading(21.0)));
+            ui.label(RichText::new(format!("Advanced · {} checks",complyph_checks::RULE_COUNT)).font(heading(21.0)));
             widgets::muted(ui,"Confirm applicability for the period you are reviewing. The app cannot establish coverage from the document or a job title.");
-            scope(ui,"Normal daily working hours", &mut self.context.normal_hours,
-                "Covered adult employment under Articles 82–85; standard eight-hour arrangement; stated hours are net working time, not a shift including unpaid meals. Excludes compressed/flexible schedules and special-sector or health-personnel arrangements.");
-            scope(ui,"Ordinary-day overtime", &mut self.context.ordinary_overtime,
-                "Covered employment under Articles 82 and 87. Ordinary working days beyond eight hours only; the figure is an additional premium on the regular hourly wage. Holiday, rest-day and special arrangements require separate review.");
-            scope(ui,"Night shift differential", &mut self.context.night_differential,
-                "Covered employment under Article 86 and Book III, Rule II; premium is additional to regular hourly wage for each hour 22:00–06:00. Check exclusions, including government, managerial/staff, field/unsupervised, domestic/personal service, qualifying paid-by-results work and retail/service establishments with not more than five workers.");
-            scope(ui,"Regular meal period", &mut self.context.meal_period,
-                "Covered employment under Articles 82 and 85 and Book III, Rule I, Section 7; ordinary regular-meal time-off measured in minutes. Confirm that the standard 60-minute requirement applies. Shorter compensable meals, on-call/interrupted meals, emergencies and other special arrangements need separate review; mark outside scope or leave unestablished when unsure.");
-            scope(ui,"Consecutive weekly rest period", &mut self.context.weekly_rest,
-                "Covered employment under Articles 82 and 91 and Book III, Rule III; uninterrupted weekly rest after every six consecutive normal work days. Confirm that Article 92/implementing-rule rest-day work exceptions and special-sector arrangements do not govern the term being checked. This does not assess actual schedules, religious preference, rest-day work or premium pay.");
+            for (id,title,help) in LABOUR {
+                scope(ui,title,labour_scope(&mut self.context,id),help);
+            }
             sil_scope(ui,&mut self.context.service_incentive_leave);
             additional_scopes(ui,&mut self.context.additional_checks);
             widgets::muted(ui,"For labour checks, establish Article 82 exclusions (including managerial, field, dependent family, domestic/personal service and qualifying paid-by-results workers), applicable amendments, contracts and CBAs. Leave scope unestablished when unsure.");
-            ui.add_space(10.0);
-            ui.checkbox(&mut self.context.operative_terms_confirmed,"I compared the extracted text with the original; these are operative policy terms, not examples or quotations.");
-            if saved.is_some_and(|s|s.report.ocr.is_some()) {
-                ui.colored_label(palette(ui).amber,"This text was recognized by OCR. High confidence does not establish that numbers, tables or clauses are correct.");
-                ui.checkbox(&mut self.context.ocr_text_confirmed,"I checked every OCR page, including numbers and low-confidence words, against the original.");
-            }
-            widgets::muted(ui,"Supported statements use explicit daily hours, additional ordinary-day/night premiums, regular-meal minutes, consecutive weekly-rest hours after six consecutive normal work days, annual paid service incentive leave, or the explicit formats shown in each additional check. Other wording stays unresolved.");
-            if widgets::primary(ui,"Run and save local review",!self.historical_reading && self.context.operative_terms_confirmed && saved.is_some_and(|s|s.report.status==complyph_extract::Status::Ready && (s.report.ocr.is_none() || self.context.ocr_text_confirmed))).clicked() {
-                self.result=None;
-                let result=(|| {
-                    let saved=saved.ok_or("Wait for this document to finish reading.")?;
-                    approved_source(catalog)?;
-                    let current=complyph_core::document_snapshot(&document.path).map_err(|e|e.to_string())?;
-                    if current.sha256!=saved.sha256 { return Err("The original changed. Read it again before checking.".into()); }
-                    let review=crate::library_rules::apply(catalog,complyph_checks::review(&saved.report,&saved.sha256,self.context.clone()))?;
-                    workspace.save_review_for_reading(document.id,saved,review).map_err(|e|e.to_string())
-                })();
-                match result { Ok(review)=>{self.set_review(review);ui.scroll_to_cursor(Some(egui::Align::TOP));},Err(error)=>self.error=Some(error) }
-            }
-            if let Some(error)=&self.error {ui.colored_label(palette(ui).red,error);}
-        });
+            });
+            self.save_panel(ui, workspace, catalog, document, saved);
         }
         if let Some(result) = &self.result {
             if self.current_reading_sha.is_none() {
@@ -173,6 +175,45 @@ impl CheckView {
         None
     }
 }
+const LABOUR: [(&str, &str, &str); 5] = [
+    (
+        "PH-LAB-083-01",
+        "Normal daily working hours",
+        "Covered adult employment under Articles 82–85; standard eight-hour arrangement; stated hours are net working time, not a shift including unpaid meals. Excludes compressed/flexible schedules and special-sector or health-personnel arrangements.",
+    ),
+    (
+        "PH-LAB-087-01",
+        "Ordinary-day overtime",
+        "Covered employment under Articles 82 and 87. Ordinary working days beyond eight hours only; the figure is an additional premium on the regular hourly wage. Holiday, rest-day and special arrangements require separate review.",
+    ),
+    (
+        "PH-LAB-086-01",
+        "Night shift differential",
+        "Covered employment under Article 86 and Book III, Rule II; premium is additional to regular hourly wage for each hour 22:00–06:00. Check exclusions, including government, managerial/staff, field/unsupervised, domestic/personal service, qualifying paid-by-results work and retail/service establishments with not more than five workers.",
+    ),
+    (
+        "PH-LAB-085-01",
+        "Regular meal period",
+        "Covered employment under Articles 82 and 85 and Book III, Rule I, Section 7; ordinary regular-meal time-off measured in minutes. Confirm that the standard 60-minute requirement applies. Shorter compensable meals, on-call/interrupted meals, emergencies and other special arrangements need separate review; mark outside scope or leave unestablished when unsure.",
+    ),
+    (
+        "PH-LAB-091-01",
+        "Consecutive weekly rest period",
+        "Covered employment under Articles 82 and 91 and Book III, Rule III; uninterrupted weekly rest after every six consecutive normal work days. Confirm that Article 92/implementing-rule rest-day work exceptions and special-sector arrangements do not govern the term being checked. This does not assess actual schedules, religious preference, rest-day work or premium pay.",
+    ),
+];
+
+fn labour_scope<'a>(context: &'a mut Context, id: &str) -> &'a mut Applicability {
+    match id {
+        "PH-LAB-083-01" => &mut context.normal_hours,
+        "PH-LAB-087-01" => &mut context.ordinary_overtime,
+        "PH-LAB-086-01" => &mut context.night_differential,
+        "PH-LAB-085-01" => &mut context.meal_period,
+        "PH-LAB-091-01" => &mut context.weekly_rest,
+        _ => unreachable!("Only LABOUR entries have a simple scope"),
+    }
+}
+
 fn additional_scopes(
     ui: &mut Ui,
     scopes: &mut std::collections::BTreeMap<String, complyph_checks::RuleScope>,
@@ -198,23 +239,63 @@ fn additional_scopes(
         "PhilHealth",
         "Pag-IBIG",
     ] {
-        egui::CollapsingHeader::new(domain).id_salt(("initial-scope-domain",domain)).show(ui,|ui| {
-            for rule in complyph_checks::initial_rules().iter().filter(|r|r.domain==domain) {
-                egui::CollapsingHeader::new(&rule.title).id_salt(("initial-scope",&rule.id)).show(ui,|ui| {
-                    widgets::muted(ui,&rule.help);
-                    widgets::muted(ui,&format!("Supported reference-profile dates: {} through {}. These are coverage bounds, not the law's expiry.",rule.valid_from,rule.valid_to));
-                    let scope=scopes.entry(rule.id.clone()).or_default();
-                    super_scope(ui,&mut scope.coverage);
-                    ui.checkbox(&mut scope.exceptions_reviewed,"I reviewed coverage, applicable amendments and exceptions for this check.");
-                    let label=ui.label("Date within the period being reviewed (YYYY-MM-DD)");
-                    ui.add(egui::TextEdit::singleline(&mut scope.review_on).char_limit(10).desired_width(170.0)).labelled_by(label.id);
-                    crate::layout::multiline(ui,"Factual and applicability basis",&mut scope.basis,3,1000);
-                    widgets::muted(ui,"Record coverage, period and the records/base/exception evidence used. This assertion is saved locally and included in requested reports; the app does not verify the underlying facts.");
-                });
-            }
-        });
+        egui::CollapsingHeader::new(domain)
+            .id_salt(("initial-scope-domain", domain))
+            .show(ui, |ui| {
+                for rule in complyph_checks::initial_rules()
+                    .iter()
+                    .filter(|r| r.domain == domain)
+                {
+                    egui::CollapsingHeader::new(&rule.title)
+                        .id_salt(("initial-scope", &rule.id))
+                        .show(ui, |ui| {
+                            additional_scope(ui, rule, scopes.entry(rule.id.clone()).or_default());
+                        });
+                }
+            });
     }
 }
+fn additional_scope(
+    ui: &mut Ui,
+    rule: &complyph_checks::InitialRule,
+    scope: &mut complyph_checks::RuleScope,
+) {
+    widgets::muted(ui, &rule.help);
+    widgets::muted(
+        ui,
+        &format!(
+            "Supported reference-profile dates: {} through {}. These are coverage bounds, not the law's expiry.",
+            rule.valid_from, rule.valid_to
+        ),
+    );
+    super_scope(ui, &mut scope.coverage);
+    if scope.coverage != Applicability::Covered {
+        return;
+    }
+    ui.checkbox(
+        &mut scope.exceptions_reviewed,
+        "I reviewed coverage, applicable amendments and exceptions for this check.",
+    );
+    let label = ui.label("Date within the period being reviewed (YYYY-MM-DD)");
+    ui.add(
+        egui::TextEdit::singleline(&mut scope.review_on)
+            .char_limit(10)
+            .desired_width(170.0),
+    )
+    .labelled_by(label.id);
+    crate::layout::multiline(
+        ui,
+        "Factual and applicability basis",
+        &mut scope.basis,
+        3,
+        1000,
+    );
+    widgets::muted(
+        ui,
+        "Record coverage, period and the records/base/exception evidence used. This assertion is saved locally and included in requested reports; the app does not verify the underlying facts.",
+    );
+}
+
 fn super_scope(ui: &mut Ui, value: &mut Applicability) {
     egui::ComboBox::from_id_salt(ui.scope_id().with("coverage"))
         .selected_text(value.label())

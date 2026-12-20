@@ -39,7 +39,19 @@ store/share them deliberately. Lato fonts are embedded; unsupported scripts caus
 an explicit error. Copy full report JSON is the alternative for unsupported text
 or reports above 200 pages. Exports do not recheck current originals or laws.
 
-Read PDF/DOCX text locally, compare it with the original, then choose Check document.
+AUTOMATIC FLAGS
+Open a PDF or DOCX to scan the current text. Start with Possible issue and Needs
+review. Choose View passage to check the wording and Legal basis for the local
+provision. Unclear text, OCR and conditions need human review. No flags does
+not establish compliance. Other matched terms and missing matches are grouped below.
+
+Expand HR review on a card to decide whether that check applies. Leave uncertain
+checks open. Choose Save review, verify the text and any OCR against the original,
+then Confirm and save. Unsaved flags create no report. The document entry and
+reading are still retained locally. Use Reports to revisit earlier decisions.
+
+ADVANCED CHECKS
+Open Advanced checks for the complete scope form.
 Confirm scope for normal daily working hours, ordinary-day overtime additional
 premium, night shift differential, regular meal periods and consecutive weekly rest.
 For service incentive leave, establish employee coverage, qualifying service and
@@ -113,8 +125,8 @@ webpage layout change and does not automatically change checking rules.
 Initial rule pack: 20 checks across seven domains. The fourteen added checks cover
 standard probationary duration, worker OSH seminar hours and required PPE charges,
 reportable-breach notification time limits, an annual taxable-compensation band,
-and stated SSS/PhilHealth/Pag-IBIG rates and base limits. Expand the relevant domain
-in the scope form. Confirm coverage, review amendments/exceptions, enter a date
+and stated SSS/PhilHealth/Pag-IBIG rates and base limits. Open HR review on a match
+or expand its domain under Advanced checks. Confirm coverage, review amendments/exceptions, enter a date
 within the period under review and record the factual basis. The initial new
 profiles support periods through CY2026; this is not a legal expiry date.
 

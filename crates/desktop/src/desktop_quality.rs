@@ -383,6 +383,23 @@ fn keyboard_checks(
         "Space did not open the focused document row.",
     )?;
     finish_reading(&mut h, app)?;
+    let output = h.settle(app);
+    h.inspect(&output, "Compact automatic flags", true)?;
+    let tree = nodes(&output)?;
+    require(
+        app.review_pane == ReviewPane::Findings
+            && !app.check_view.has_saved_review()
+            && tree.values().any(|n| label(n, &tree) == "Legal basis")
+            && app
+                .workspace
+                .as_ref()
+                .unwrap()
+                .reviews()
+                .map_err(|e| e.to_string())?
+                .len()
+                == 1,
+        "Opening the current file must show flags without replacing or adding a review.",
+    )?;
     // Opening a historical reading from Findings must reveal the document,
     // rather than leave the compact view on the now-cleared findings pane.
     app.review_pane = ReviewPane::Findings;
@@ -486,7 +503,7 @@ fn recovery_checks(
     let tree = nodes(&output)?;
     require(
         tree.values()
-            .any(|n| label(n, &tree) == "Check document" && n.is_disabled()),
+            .any(|n| label(n, &tree) == "Save review…" && n.is_disabled()),
         "A missing original allowed a numeric review.",
     )?;
     fs::rename(&moved, &doc.path).map_err(|e| e.to_string())?;
@@ -496,6 +513,15 @@ fn recovery_checks(
         app,
         complyph_extract::Status::Ready,
         "Retry did not recover the restored original.",
+    )?;
+    require(
+        app.review_pane == ReviewPane::Findings,
+        "Restored document did not show its automatic flags.",
+    )?;
+    h.click(app, "Document text")?;
+    require(
+        app.review_pane == ReviewPane::Document,
+        "The original is not reachable from automatic flags.",
     )?;
     results.push(passed("missing_original_and_retry"));
     fs::write(&doc.path, b"PK SYNTHETIC TRUNCATED ZIP - NO REAL DATA")
@@ -511,7 +537,7 @@ fn recovery_checks(
     let tree = nodes(&output)?;
     require(
         tree.values()
-            .any(|n| label(n, &tree) == "Check document" && n.is_disabled()),
+            .any(|n| label(n, &tree) == "Save review…" && n.is_disabled()),
         "Malformed content allowed a numeric review.",
     )?;
     results.push(passed("malformed_original_blocks_review"));
@@ -1074,4 +1100,71 @@ fn dark_workspace_reopens_the_latest_review_and_switches_back() -> Result<(), St
         h.ctx.theme() == egui::Theme::Light && !app.preferences.dark_mode,
         "Switching to light mode failed.",
     )
+}
+
+#[test]
+fn new_reading_flags_first_and_only_saves_explicit_hr_decisions() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    for width in [850, 1440] {
+        let (mut app, doc, saved, original) = review_fixture(&temp.path().join(width.to_string()))?;
+        let mut h = Harness::new(width, 1050, 1.0);
+        app.page = Page::Review;
+        app.select_document(doc.id, &h.ctx);
+        finish_reading(&mut h, &mut app)?;
+        let output = h.settle(&mut app);
+        h.inspect(&output, "Automatic flags", true)?;
+        assert!(!app.check_view.has_saved_review());
+        assert!(app.review_pane == ReviewPane::Findings);
+        let tree = nodes(&output)?;
+        assert!(tree.values().any(|n| label(n, &tree) == "Legal basis"));
+        assert!(!tree.values().any(|n| label(n, &tree) == "Confirm and save"));
+        let output = h.click(&mut app, "Legal basis")?;
+        window_present(&output, "Offline legal library")?;
+        h.click(&mut app, "Close window")?;
+        h.click(&mut app, "View passage")?;
+        assert!(app.review_pane == ReviewPane::Document);
+        if width == 850 {
+            h.click(&mut app, "Findings")?;
+        }
+        h.click(&mut app, "HR review")?;
+        h.click(&mut app, "Confirm issue")?;
+        h.click(&mut app, "Save review…")?;
+        let output = h.settle(&mut app);
+        let tree = nodes(&output)?;
+        assert!(
+            tree.values()
+                .any(|n| label(n, &tree) == "Confirm and save" && n.is_disabled())
+        );
+        assert_eq!(app.workspace.as_ref().unwrap().reviews().unwrap().len(), 1);
+        h.click(&mut app, "I verified the extracted text against the original and checked that the terms apply to this document, not examples or quotations.")?;
+        fs::write(&doc.path, b"changed synthetic bytes").unwrap();
+        h.click(&mut app, "Confirm and save")?;
+        assert_eq!(app.workspace.as_ref().unwrap().reviews().unwrap().len(), 1);
+        fs::write(&doc.path, REVIEW_SAMPLE).unwrap();
+        h.click(&mut app, "Confirm and save")?;
+        assert!(app.check_view.has_saved_review());
+        let reviews = app.workspace.as_ref().unwrap().reviews().unwrap();
+        assert_eq!(reviews.len(), 2);
+        let latest = reviews.iter().find(|r| r.id != original.id).unwrap();
+        assert_eq!(latest.review.document_sha256, saved.sha256);
+        assert_eq!(
+            latest
+                .review
+                .findings
+                .iter()
+                .filter(|f| f.outcome == complyph_checks::Outcome::PotentialIssue)
+                .count(),
+            1
+        );
+        assert_eq!(
+            latest
+                .review
+                .findings
+                .iter()
+                .filter(|f| f.outcome == complyph_checks::Outcome::NeedsContext)
+                .count(),
+            19
+        );
+    }
+    Ok(())
 }

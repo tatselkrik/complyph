@@ -115,7 +115,12 @@ pub fn rules() -> &'static [InitialRule] {
     &RULES
 }
 
-pub(crate) fn evaluate(report: &Report, context: &Context, readable: bool) -> Vec<Finding> {
+pub(crate) fn evaluate(
+    report: &Report,
+    context: &Context,
+    readable: bool,
+    signals: &mut Vec<crate::Signal>,
+) -> Vec<Finding> {
     let clauses: Vec<_> = report
         .units
         .iter()
@@ -147,6 +152,12 @@ pub(crate) fn evaluate(report: &Report, context: &Context, readable: bool) -> Ve
         }
         let scope=context.additional_checks.get(&rule.id).cloned().unwrap_or_default();
         let values:Vec<_>=evidence.iter().filter_map(|e|e.hundredths).collect();
+        let outside = |value| match rule.comparison {
+            Comparison::Minimum => value < rule.threshold,
+            Comparison::Maximum => value > rule.threshold,
+            Comparison::Exact => value != rule.threshold,
+        };
+        signals.push(crate::signal(readable, ambiguous, &evidence, outside));
         let applicability=scope.applicability();
         let (outcome,explanation)=if applicability==Applicability::OutsideScope {
             (Outcome::OutsideScope,"The reviewer marked this check outside its supported scope. No numeric conclusion was made; rights or duties under another regime require separate review.".to_string())
@@ -163,7 +174,7 @@ pub(crate) fn evaluate(report: &Report, context: &Context, readable: bool) -> Ve
         } else if values.is_empty() {
             (Outcome::NeedsEvidence,"No supported explicit statement was found. A missing match is not evidence of a legal breach.".into())
         } else {
-            let issue=match rule.comparison {Comparison::Minimum=>values[0]<rule.threshold,Comparison::Maximum=>values[0]>rule.threshold,Comparison::Exact=>values[0]!=rule.threshold};
+            let issue=outside(values[0]);
             if issue {(Outcome::PotentialIssue,"The stated term differs from the supported requirement under the confirmed scope and review-period profile. Inspect the evidence and full provision; actual implementation is not determined.".into())}
             else {(Outcome::StatedTermMeetsMinimum,"The stated term matches this supported numeric requirement under reviewer-confirmed facts and period. This does not establish full compliance, actual payment, attendance, notification or employer performance.".into())}
         };

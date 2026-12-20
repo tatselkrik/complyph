@@ -276,12 +276,6 @@ impl ComplyApp {
         self.review_pane = ReviewPane::Document;
         self.selected = Some(id);
         self.check_view.clear();
-        if let Some(workspace) = &self.workspace
-            && let Ok(reviews) = workspace.reviews()
-            && let Some(review) = reviews.into_iter().find(|r| r.document_id == id)
-        {
-            self.check_view.set_review(review);
-        }
         if let Some(paths) = self.paths.clone()
             && let Some(document) = self
                 .documents
@@ -628,9 +622,9 @@ impl ComplyApp {
                     widgets::muted(ui, "Your first saved review will appear here.");
                     ui.add_space(6.);
                     for (number, step) in [
-                        ("01", "Read the extracted text."),
-                        ("02", "Confirm which checks apply."),
-                        ("03", "Compare findings with the cited provisions."),
+                        ("01", "Open a document to see automatic flags."),
+                        ("02", "Check the passages and legal basis."),
+                        ("03", "Review the flags and save if needed."),
                     ] {
                         ui.horizontal_top(|ui| {
                             ui.label(
@@ -722,6 +716,18 @@ impl ComplyApp {
     }
 
     fn document_details(&mut self, ui: &mut Ui, document: &Document) {
+        self.check_view
+            .historical_reading(self.reader_view.is_retained());
+        if let Some(screen) = self.reader_view.screening.take()
+            && let Some(catalog) = &self.catalog
+        {
+            if let Some(crate::check_view::ReviewAction::Passage { hash, evidence }) =
+                self.check_view.accept_screen(screen, catalog)
+            {
+                self.reader_view.jump_to(&hash, &evidence);
+            }
+            self.review_pane = ReviewPane::Findings;
+        }
         let ready = self
             .reader_view
             .current()
@@ -781,17 +787,24 @@ impl ComplyApp {
                         .clicked()
                     {
                         self.select_document(document.id, ui.ctx());
-                        self.check_view.edit_scope();
                     }
                 } else if widgets::review_button(
                     ui,
-                    "Check document",
+                    if self.check_view.has_saved_review() {
+                        "Advanced checks"
+                    } else {
+                        "Save review…"
+                    },
                     Icon::Check,
                     ready && self.catalog.is_some() && self.library_error.is_none(),
                 )
                 .clicked()
                 {
-                    self.check_view.edit_scope();
+                    if self.check_view.has_saved_review() {
+                        self.check_view.edit_scope();
+                    } else {
+                        self.check_view.toggle_save();
+                    }
                     self.review_pane = ReviewPane::Findings;
                 }
                 if widgets::review_button(ui, "AI preview", Icon::Spark, ready)
@@ -822,8 +835,6 @@ impl ComplyApp {
         self.check_view.summary(ui);
         ui.add_space(4.0);
         let pane_height = crate::layout::remaining_height(ui);
-        self.check_view
-            .historical_reading(self.reader_view.is_retained());
         let mut reread = false;
         let mut action = None;
         if crate::layout::review_split(ui) {
@@ -914,6 +925,12 @@ impl ComplyApp {
             crate::check_view::ReviewAction::Passage { hash, evidence } => {
                 self.review_pane = ReviewPane::Document;
                 self.reader_view.jump_to(&hash, &evidence)
+            }
+            crate::check_view::ReviewAction::ScreenProvision(index) => {
+                if let Some(catalog) = &self.catalog {
+                    self.check_view
+                        .open_basis(&mut self.provision_view, catalog, index);
+                }
             }
             crate::check_view::ReviewAction::Provision { review, finding } => {
                 if let Some(catalog) = &self.catalog {
@@ -1050,7 +1067,7 @@ impl ComplyApp {
                     ui,
                     Icon::Reports,
                     "Your first report will appear here.",
-                    "Open a document in Review, confirm scope and run the focused labour checks.",
+                    "Open a document, inspect automatic flags and choose Save review to keep your decisions.",
                 ),
                 Ok(reviews) => {
                     for saved in reviews {
@@ -1329,7 +1346,7 @@ impl eframe::App for ComplyApp {
             if let Ok(documents) = workspace.documents() {
                 self.documents = documents;
             }
-            self.notice=Some(Notice {text:"Folder intake added or updated local document entries. Open them from Documents and confirm reading accuracy and scope before review.".into(),error:false});
+            self.notice=Some(Notice {text:"Folder intake added or updated local document entries. Open them from Documents for automatic flags. No review was saved.".into(),error:false});
         }
         self.review_tools.tick(ctx, self.workspace.as_ref());
         self.shortcuts(ctx);

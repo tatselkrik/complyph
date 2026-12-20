@@ -322,7 +322,7 @@ fn restart_cases(finding: bool) {
         h.click(&mut app, "Open connected review").unwrap();
         assert_eq!(app.page, Page::Review);
         assert_eq!(app.selected, Some(doc.id));
-        assert!(app.check_view.visible && app.reader_view.is_retained());
+        assert!(app.check_view.has_saved_review() && app.reader_view.is_retained());
         assert_eq!(
             serde_json::to_value(app.reader_view.current().unwrap()).unwrap(),
             serde_json::to_value(&saved).unwrap()

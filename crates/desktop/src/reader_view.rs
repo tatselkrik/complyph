@@ -8,7 +8,11 @@ use std::sync::{
     mpsc::{self, Receiver, Sender},
 };
 
-type Reply = (u64, Result<SavedExtraction, String>);
+type Reply = (
+    u64,
+    Result<SavedExtraction, String>,
+    Option<complyph_checks::Screening>,
+);
 
 // Only adjacent paragraphs in the same Word part can supply prose context.
 // Never join header, table, text box or long chunked content to the selection.
@@ -206,6 +210,7 @@ pub struct ReaderView {
     retained: bool,
     state: State,
     generation: u64,
+    pub screening: Option<complyph_checks::Screening>,
     cancel: Option<reader::Cancel>,
     sender: Sender<Reply>,
     receiver: Receiver<Reply>,
@@ -229,6 +234,7 @@ impl Default for ReaderView {
             retained: false,
             state: State::Idle,
             generation: 0,
+            screening: None,
             cancel: None,
             sender,
             receiver,
@@ -298,6 +304,7 @@ impl ReaderView {
             cancel.store(true, Ordering::Relaxed);
         }
         self.generation += 1;
+        self.screening = None;
         self.state = State::Idle;
         self.passage = None;
         self.scroll_to_passage = false;
@@ -343,15 +350,21 @@ impl ReaderView {
             } else {
                 reader::read_document(&paths, &document, force, &cancel)
             };
-            let _ = sender.send((generation, result));
+            let screening = result
+                .as_ref()
+                .ok()
+                .filter(|s| s.report.status == Status::Ready && !cancel.load(Ordering::Relaxed))
+                .map(|s| complyph_checks::screen(&s.report, &s.sha256));
+            let _ = sender.send((generation, result, screening));
             ctx.request_repaint();
         });
     }
 
     pub fn poll(&mut self) {
-        while let Ok((generation, result)) = self.receiver.try_recv() {
+        while let Ok((generation, result, screening)) = self.receiver.try_recv() {
             if generation == self.generation {
                 self.cancel = None;
+                self.screening = screening;
                 self.state = match result {
                     Ok(saved) => {
                         self.ocr_settings = saved
@@ -609,16 +622,16 @@ mod tests {
         assert!(cancelled.load(Ordering::Relaxed));
         let mut stale = saved.clone();
         stale.sha256 = "fictional-earlier-version".into();
-        view.sender.send((old_generation, Ok(stale))).unwrap();
+        view.sender.send((old_generation, Ok(stale), None)).unwrap();
         view.sender
-            .send((old_generation, Err("Earlier read failed.".into())))
+            .send((old_generation, Err("Earlier read failed.".into()), None))
             .unwrap();
         view.poll();
         assert!(view.is_retained());
         assert_eq!(view.current().unwrap().sha256, saved.sha256);
         assert_eq!(view.current().unwrap().report, saved.report);
         view.clear();
-        view.sender.send((old_generation, Ok(saved))).unwrap();
+        view.sender.send((old_generation, Ok(saved), None)).unwrap();
         view.poll();
         assert!(view.current().is_none());
     }

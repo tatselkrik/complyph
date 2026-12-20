@@ -671,3 +671,70 @@ fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
         }
     }
 }
+
+#[test]
+fn automatic_flags_use_all_twenty_rules_without_fabricating_reviewer_decisions() {
+    use complyph_checks::{Signal, screen};
+    for rule in corpus().rules {
+        let classify = |report: &Report| {
+            let scan = screen(report, "synthetic");
+            assert_eq!(scan.signals.len(), complyph_checks::RULE_COUNT);
+            assert!(
+                scan.evidence
+                    .findings
+                    .iter()
+                    .all(|f| f.outcome == Outcome::NeedsContext)
+            );
+            assert!(!scan.evidence.context.operative_terms_confirmed);
+            let index = scan
+                .evidence
+                .findings
+                .iter()
+                .position(|f| f.rule_id == rule.id)
+                .unwrap();
+            scan.signals[index]
+        };
+        assert_eq!(
+            classify(&input(&[&rule.issue])),
+            Signal::PossibleIssue,
+            "{}",
+            rule.id
+        );
+        assert_eq!(
+            classify(&input(&[&rule.meets])),
+            Signal::OtherMatch,
+            "{}",
+            rule.id
+        );
+        assert_eq!(
+            classify(&input(&[&rule.meets, &rule.issue])),
+            Signal::Inspect,
+            "{}",
+            rule.id
+        );
+        assert_eq!(
+            classify(&input(&[
+                &rule.issue,
+                "This applies only if the worker is eligible."
+            ])),
+            Signal::Inspect,
+            "{}",
+            rule.id
+        );
+        assert_eq!(
+            classify(&input(&[&rule.paraphrase])),
+            Signal::Inspect,
+            "{}",
+            rule.id
+        );
+        assert_eq!(classify(&input(&["Unrelated heading."])), Signal::NoMatch);
+        let mut incomplete = input(&[&rule.issue]);
+        incomplete.warnings.push("Missing page".into());
+        assert_eq!(classify(&incomplete), Signal::Inspect);
+        incomplete.warnings.clear();
+        incomplete.engine = complyph_extract::OCR_ENGINE.into();
+        assert_eq!(classify(&incomplete), Signal::Inspect);
+        incomplete.status = Status::Unreadable;
+        assert_eq!(classify(&incomplete), Signal::Inspect);
+    }
+}

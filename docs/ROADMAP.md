@@ -5,7 +5,7 @@ The latest published baseline is [0.18.0](releases/v0.18.0.md). The development 
 ## Proposed 0.19.0 work
 
 1. **Current development** — mark AI review as a future preview, disable sign-in and sending, and clarify HR responsibility.
-2. Show tentative flags on opening a document. Ask HR about scope and exceptions only where relevant. Preserve warnings about uncertain or incomplete readings.
+2. **Current development** — open a document to see tentative flags, inspect passages and offline sources, and review relevant exceptions before explicitly saving. Advanced checks retain the full scope form. Automatic screening does not save a review. Document registration and reading history still persist.
 3. Simplify reference browsing, separate updates and advanced maintenance, and add a built-in guide.
 4. Default to private, one-time review. Save readings and version comparisons only on request.
 5. Encrypt saved workspaces and backups, test migration and recovery, and protect keys with the Windows account. Defer separate passwords and automatic locking.

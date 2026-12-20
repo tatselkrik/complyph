@@ -1,5 +1,13 @@
 # Reports, document versions and follow-up
 
+## Automatic flags in development builds after 0.18.0
+
+Opening the current file screens its extracted text. A tentative flag is an invitation to check the passage, source, applicable period and exceptions. It does not create a report or carry over earlier decisions. Conflicts and unconfirmed OCR need human review. A lack of matched text cannot establish compliance.
+
+Expand **HR review** on a card or use **Advanced checks** for all rules. Use **Save review…** and **Confirm and save** after comparing the extraction with the original. The app rechecks the original file and source status before saving. Unestablished applicability stays unresolved in the report. For a new assessment using previous scope, start from version comparison and reconfirm the text.
+
+Use **Reports → Open connected review** for earlier decisions. Document entries and readings remain in the workspace even if you choose not to save a report.
+
 ComplyPH 0.14.0 retains document readings and keeps each saved review's automated findings and human follow-up separate. All processing and storage are local. No account, AI service, printer or command prompt is required.
 
 ## Compare revised documents

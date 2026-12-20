@@ -329,7 +329,6 @@ impl Unit {
 }
 
 fn comparison(review: &Review, finding: &Finding) -> Option<(String, &'static str, String)> {
-    use Unit::*;
     static PACK: std::sync::LazyLock<String> =
         std::sync::LazyLock::new(complyph_checks::rule_pack_sha256);
     if !matches!(
@@ -340,6 +339,12 @@ fn comparison(review: &Review, finding: &Finding) -> Option<(String, &'static st
     {
         return None;
     }
+    reference_figures(finding)
+}
+
+/// The caller must first check the screening signal or saved verdict.
+pub(crate) fn reference_figures(finding: &Finding) -> Option<(String, &'static str, String)> {
+    use Unit::*;
     let value = finding.evidence.first()?.hundredths?;
     if finding.evidence.iter().any(|e| e.hundredths != Some(value)) {
         return None;

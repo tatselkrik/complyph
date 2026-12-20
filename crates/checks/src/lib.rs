@@ -439,7 +439,56 @@ static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Applicability is asserted by a human. Never inferred from a job title or document.
+/// Priorities for an unsaved first reading. These never establish scope or compliance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Signal {
+    PossibleIssue,
+    Inspect,
+    OtherMatch,
+    NoMatch,
+}
+
+pub struct Screening {
+    /// Unconfirmed findings and exact evidence, in the same order as the signals.
+    pub evidence: Review,
+    pub signals: Vec<Signal>,
+    pub readable: bool,
+}
+
+fn signal(
+    readable: bool,
+    ambiguous: bool,
+    evidence: &[Evidence],
+    outside: impl Fn(u32) -> bool,
+) -> Signal {
+    if evidence.is_empty() {
+        return Signal::NoMatch;
+    }
+    if !readable || ambiguous {
+        return Signal::Inspect;
+    }
+    let Some(value) = evidence[0].hundredths else {
+        return Signal::Inspect;
+    };
+    if evidence.iter().any(|e| e.hundredths != Some(value)) {
+        Signal::Inspect
+    } else if outside(value) {
+        Signal::PossibleIssue
+    } else {
+        Signal::OtherMatch
+    }
+}
+
+pub fn screen(report: &Report, document_sha256: &str) -> Screening {
+    evaluate(report, document_sha256, Context::default())
+}
+
 pub fn review(report: &Report, document_sha256: &str, context: Context) -> Review {
+    evaluate(report, document_sha256, context).evidence
+}
+
+fn evaluate(report: &Report, document_sha256: &str, context: Context) -> Screening {
+    let mut signals = Vec::with_capacity(RULE_COUNT);
     let ocr = report.ocr.is_some() || report.engine == complyph_extract::OCR_ENGINE;
     let readable = report.status == Status::Ready
         && ((!ocr && report.engine == complyph_extract::ENGINE)
@@ -494,6 +543,8 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
             }
         }
         let values: Vec<_> = evidence.iter().filter_map(|e| e.hundredths).collect();
+        let outside = |value| if rule.upper { value > rule.threshold } else { value < rule.threshold };
+        signals.push(signal(readable, ambiguous, &evidence, outside));
         let (outcome, explanation) = match context.applicability(rule.id) {
             Applicability::Unknown if rule.id=="PH-LAB-095-01" => (Outcome::NeedsContext, "Establish employee coverage, at least one qualifying year, applicable exceptions and a recorded eligibility basis before comparing annual paid service incentive leave."),
             Applicability::Unknown => (Outcome::NeedsContext, "Confirm this rule's coverage, review period and exceptions before interpreting a numeric comparison."),
@@ -503,13 +554,13 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
             Applicability::Covered if ambiguous => (Outcome::NeedsReview, "A relevant clause is unsupported, conditional, quoted or ambiguous. Read the passages; no numeric conclusion was inferred."),
             Applicability::Covered if values.is_empty() => (Outcome::NeedsEvidence, "No supported explicit numeric statement was found. Absence of a match is not evidence of a legal breach."),
             Applicability::Covered if values.iter().any(|v| *v != values[0]) => (Outcome::NeedsReview, "Different stated values were found. Their applicability must be resolved by a human."),
-            Applicability::Covered if (rule.upper && values[0] > rule.threshold) || (!rule.upper && values[0] < rule.threshold) => (Outcome::PotentialIssue, "The explicit stated term is outside this rule's numeric threshold, subject to the confirmed scope. Check the cited evidence and legal context."),
+            Applicability::Covered if outside(values[0]) => (Outcome::PotentialIssue, "The explicit stated term is outside this rule's numeric threshold, subject to the confirmed scope. Check the cited evidence and legal context."),
             Applicability::Covered => (Outcome::StatedTermMeetsMinimum, "The explicit stated term meets this numeric threshold under the reviewer-confirmed scope. This does not establish full legal compliance or actual payment."),
         };
         Finding { rule_id: rule.id.into(), title: rule.title.into(), article: rule.article.into(), legal_quote: rule.quote.into(), outcome, explanation: explanation.into(), evidence, source:None,provision:None,library_review:None }
     }).collect();
-    findings.extend(initial::evaluate(report, &context, readable));
-    Review {
+    findings.extend(initial::evaluate(report, &context, readable, &mut signals));
+    let evidence = Review {
         engine: ENGINE.into(),
         document_sha256: document_sha256.into(),
         rule_pack_sha256: Some(rule_pack_sha256()),
@@ -521,6 +572,11 @@ pub fn review(report: &Report, document_sha256: &str, context: Context) -> Revie
         findings,
         limitation: LIMITATION.into(),
         ocr: report.ocr.clone(),
+    };
+    Screening {
+        evidence,
+        signals,
+        readable,
     }
 }
 

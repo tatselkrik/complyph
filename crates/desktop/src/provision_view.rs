@@ -209,22 +209,30 @@ impl ProvisionView {
         }
     }
     pub fn open(&mut self, catalog: &LibraryCatalog, saved: &SavedReview, index: usize) {
+        self.open_evidence(catalog, &saved.review, index);
+    }
+
+    pub fn open_evidence(
+        &mut self,
+        catalog: &LibraryCatalog,
+        review: &complyph_checks::Review,
+        index: usize,
+    ) {
         self.open = true;
         self.source = None;
         self.error = None;
         let result = (|| {
-            let finding = saved
-                .review
+            let finding = review
                 .findings
                 .get(index)
-                .ok_or("This saved finding is unavailable.")?;
+                .ok_or("This finding is unavailable.")?;
             let (key, raw_hash, text_hash) = if let Some(source) = &finding.source {
                 (&source.key, &source.sha256, &source.text_sha256)
             } else {
                 (
-                    &saved.review.source_key,
-                    &saved.review.source_sha256,
-                    &saved.review.source_text_sha256,
+                    &review.source_key,
+                    &review.source_sha256,
+                    &review.source_text_sha256,
                 )
             };
             let snapshot = catalog

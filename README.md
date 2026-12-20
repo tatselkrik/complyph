@@ -41,6 +41,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Private document reader:** local extraction, text search, location navigation and content-hash-validated caching. Original files remain in place.
 - **Document versions:** explicitly link revisions, retain complete extracted readings, compare text changes and reopen each version’s own reviews and follow-up history.
 - **Finding comparison:** compare selected reviews with visible scope/source/method differences; corrected numeric results never inherit earlier resolved statuses. Export comparison PDF or full JSON locally.
+- **Automatic flags (development)** — Opening a readable file brings possible issues and uncertain terms to the front. Inspect evidence first, then decide which checks apply. Save a report only when needed.
 - **Saved reports:** retain the confirmed scope, matched passages, outcomes, rule versions and document/source hashes; reopen a report beside its document.
 - **Reviewer notes and tracking:** add document-review and finding notes; track Unresolved, Acknowledged and Resolved follow-up with append-only local history. Original automated findings stay intact.
 - **Offline PDF export:** save findings, evidence, exact legal quotes, scope, identifiers and complete reviewer history in a readable report with embedded fonts. No printer or browser is required.
@@ -69,10 +70,12 @@ Normal use requires no command prompt or development tools. The current Windows 
 
 ## Review a document
 
-1. Choose **Review → Choose document**, or drag a local PDF/DOCX into the app. The packaged **Samples** folder contains fictional examples.
-2. Compare the extracted text with the original, then select **Check document** and establish each rule's applicability.
-3. Run the local review. Click a finding title or **Show passage** to navigate to its highlighted evidence.
-4. Select **Open supporting provision offline** to inspect the complete cited article and related provisions.
+**Development workflow after 0.18.0.** The [published build](docs/releases/v0.18.0.md) still uses **Check document** and the scope form first.
+
+1. Choose **Review → Choose document**, or drop a local PDF or DOCX into the app. Try **Synthetic labour issues.docx** from **Samples**. Opening a current document starts a fresh scan. Reading history still stays in the local workspace.
+2. Start with **Automatic flags**. Use **View passage** to compare the wording with the original and **Legal basis** to open the cited provision offline. Check conflicting figures, conditions, incomplete text and OCR manually.
+3. Expand **HR review** on the relevant card. Confirm applicability, mark an exclusion or leave the question open. Some checks also require the period, factual basis or specific exceptions. **Advanced checks** opens all twenty checks.
+4. Choose **Save review…**, verify the original and any OCR, then **Confirm and save**. Only confirmed checks can produce numeric conclusions. Unconfirmed checks stay unresolved. Opening a document alone never adds a report.
 5. Expand **Document review notes** or a finding’s **Reviewer notes and status**. Enter a reviewer name, note/reason and optional follow-up status, then **Save reviewer update**. Earlier entries remain visible.
 6. Select **Export PDF…** and choose a new local filename, or **Copy full report JSON**. Save pending notes first.
 7. Use **Reports → Open connected review** to return to a saved assessment. Exact retained readings remain available after originals move or change; older reviews without one show that limitation.
