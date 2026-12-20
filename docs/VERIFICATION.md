@@ -1,4 +1,23 @@
-# Verification — ComplyPH 0.17.5
+# Verification — ComplyPH 0.18.0 candidate
+
+## Windows desktop check
+
+On 20 December 2026 the installed Windows development build from
+[commit d7f192f](https://github.com/tatselkrik/complyph/commit/d7f192f7d555b3b4b764a941eeafd4ff6a1feadb)
+showed compact and wide layouts. Windows exposed names for the navigation
+buttons and filename search. Ctrl+2 opened Documents, Ctrl+F focused search
+and Tab moved to Add documents. Dropping a synthetic DOCX and PDF together
+registered each path once. Both readings opened successfully and their hashes
+matched the unchanged originals.
+
+The separate [desktop diagnostic](DESKTOP_QUALITY.md) passed 12 simulated
+window and scale combinations, five keyboard cases and three recovery cases.
+Physical monitor transitions, high-contrast mode and screen-reader speech
+remain unverified. This check predates the version change. The installer and
+portable package still require their own exact-commit CI evidence.
+
+The dated results below describe earlier builds. Later verification of the
+Windows reader supersedes the original error 183 failure.
 
 ## Local Windows reader fix — 14 December 2026
 

@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ai"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "base64",
  "complyph-paths",
@@ -691,7 +691,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ai-network"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-ai",
  "complyph-paths",
@@ -707,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-checks"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-extract",
  "complyph-library",
@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-core"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-ai",
  "complyph-checks",
@@ -738,7 +738,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-desktop"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-ai",
  "complyph-checks",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-extract"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "lopdf",
  "pdf-extract",
@@ -773,7 +773,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-library"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-paths",
  "directories",
@@ -791,7 +791,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-ocr"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-extract",
  "libloading",
@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-paths"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "directories",
  "libc",
@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-reader"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-checks",
  "complyph-core",
@@ -833,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-reports"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-checks",
  "complyph-core",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "complyph-updater"
-version = "0.17.5"
+version = "0.18.0"
 dependencies = [
  "complyph-library",
  "complyph-paths",

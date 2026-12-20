@@ -1,4 +1,4 @@
-ComplyPH 0.17.5 - Protected storage and Windows loading
+ComplyPH 0.18.0 - Review workspace and Windows reliability
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -74,6 +74,8 @@ does not add checking rules. Changed files under the same URL retain earlier
 snapshots; identical files retain their original metadata. Scans need external OCR.
 
 Windows workspace: C:\ProgramData\ComplyPH (uses the system ProgramData location).
+Keep the workspace, library and import source on a local drive. Network shares
+and mapped network drives are unsupported for these databases.
 A single detected earlier LocalAppData workspace is copied and
 validated automatically. The old folder remains as backup. References, cached text
 and preferences are retained; original documents stay where they are. For custom

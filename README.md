@@ -55,7 +55,9 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 
 ## Install
 
-Download the [latest Windows release](https://github.com/tatselkrik/complyph/releases/latest).
+**[0.18.0 release candidate](docs/releases/v0.18.0.md)** brings a redesigned review workspace, clearer PDF reports, improved handling of exceptions and conflicting figures, and fixes for Windows reader startup and workspace imports. The candidate keeps existing workspace formats.
+
+Download the [latest published Windows release](https://github.com/tatselkrik/complyph/releases/latest). The links below are for 0.17.5 until the new packages are published.
 
 | Package | Instructions |
 | --- | --- |
@@ -147,13 +149,13 @@ Offline review keeps documents, findings and reviewer history in the private wor
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
-**In development since 0.17.5** — Workspace import now accepts the current library format and checks SQLite companion files before and after opening each database. On Windows, keep the workspace, library and import source on a local drive. The [file access guide](docs/FILE_ACCESS.md) covers the limits of these checks and the new packaging check for Windows DLL imports.
+**In the 0.18.0 candidate** — Workspace import now accepts the current library format and checks SQLite companion files before and after opening each database. On Windows, keep the workspace, library and import source on a local drive. The [file access guide](docs/FILE_ACCESS.md) covers the limits of these checks and the new packaging check for Windows DLL imports.
 
 New extraction/OCR uses a dedicated helper with OS confinement. Windows requires capability-free LPAC; Linux uses a mandatory default-deny seccomp policy with additional Landlock protection when available. Missing protection stops reading. Historical text remains available; new Word reads revalidate older cache profiles. See [document sandboxing](docs/DOCUMENT_SANDBOX.md).
 
 Reader limits are 32 MiB input, 300 PDF pages, 4 MiB extracted text and a 20-second worker timeout. PDF OCR is available for up to 20 pages per run, with a 120-second elapsed limit and explicit human confirmation. Recognition estimates do not establish text accuracy. Images, text boxes, layout and revisions can affect coverage. The initial checks are technically tested, not qualified legal certification.
 
-Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule/layout coverage, qualified legal review, independent AI evaluation, assistive-technology and physical Windows-device checks remain future work. AI review is an initial integration tested with synthetic fixtures; live account eligibility and sign-in remain to be verified on an eligible installation. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
+Source checks require Windows AppContainer or supported Linux Landlock/seccomp confinement and explicitly approved URLs. They run daily while the app is open and handle missed checks at the next launch; no background service runs with the app closed. Other unsupported platforms/kernels remain offline. Publication discovery is bounded to approved UTF-8 HTML pages and qualifying links; it does not establish that every relevant issuance was found. Broader rule/layout coverage, qualified legal review, independent AI evaluation, screen-reader testing and mixed-DPI monitor checks remain future work. See the [Windows desktop check](docs/VERIFICATION.md#windows-desktop-check) for keyboard, resizing and file-drop results. AI review is an initial integration tested with synthetic fixtures; live account eligibility and sign-in remain to be verified on an eligible installation. See [PRIVACY.md](PRIVACY.md) and the [roadmap](docs/ROADMAP.md).
 
 ## Build from source
 
@@ -179,7 +181,7 @@ cargo build --workspace --release --locked
 
 The Windows interface is `target/release/complyph.exe`. Keep `complyph-reader.exe`, `complyph-updater.exe`, `complyph-ai-network.exe` and the OCR folder alongside it; build the complete workspace. The full `ci.yml` workflow in a fork reproduces the installer and its installed Windows checks.
 
-For local packaging, install the free NSIS 3 tools and Python 3.11+, and prepare OCR as above. Copy `native-audit.json` and `native-components.spdx.json` from the successful `complyph-security` artifact for the exact checkout into `target/security`. The native report must be less than 24 hours old. It can also be generated on Linux with the explicit public-metadata scanner setup below; the database needs several GB of disk space:
+For local packaging, install the free NSIS 3 tools, Python 3.11+ and the MSVC x64 tools with DUMPBIN, and prepare OCR as above. Copy `native-audit.json` and `native-components.spdx.json` from the successful `complyph-security` artifact for the exact checkout into `target/security`. The native report must be less than 24 hours old. It can also be generated on Linux with the explicit public-metadata scanner setup below; the database needs several GB of disk space:
 
 ```sh
 export GRYPE_DB_CACHE_DIR="$PWD/target/native-advisory-db"

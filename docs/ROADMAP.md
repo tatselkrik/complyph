@@ -1,6 +1,6 @@
 # Roadmap
 
-Status reflects ComplyPH 0.17.5. Checked items are available; unchecked items are planned. Future items do not have assigned release dates.
+This roadmap covers the [0.18.0 candidate](releases/v0.18.0.md). Checked items describe the source tree. See [GitHub Releases](https://github.com/tatselkrik/complyph/releases/latest) for the published build.
 
 ## Available desktop features
 
@@ -119,4 +119,5 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [x] Prepare the [independent review kit](INDEPENDENT_VALIDATION.md) with twenty rule cards, thirty blind synthetic cases and offline scoring for two trials per case.
 - [ ] Obtain qualified Philippine legal review of checking rules and their supporting interpretations; technical tests and legal review remain distinct.
 - [ ] Evaluate the optional AI review against independently reviewed cases and verify citation accuracy before making reliability claims.
-- [ ] Continue target-device checks for Windows scaling, accessibility and document drag/drop.
+- [x] Check the installed Windows desktop with synthetic Word and PDF drops, compact and wide navigation, accessible control names and keyboard focus. See the [device check and scope](VERIFICATION.md#windows-desktop-check).
+- [ ] Check mixed-DPI monitor changes, high-contrast preferences and screen-reader output on representative Windows devices.

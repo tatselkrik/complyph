@@ -1,4 +1,4 @@
-ComplyPH 0.17.5 - third-party notices
+ComplyPH 0.18.0 - third-party notices
 
 Application source: MIT license.
 This file includes notices for dependencies in the locked cross-platform source graph. Some are platform-specific or build-only.
@@ -11,43 +11,43 @@ Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_atspi_common 0.21.1
+accesskit_atspi_common 0.21.2
 License: MIT OR Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_consumer 0.39.2
+accesskit_consumer 0.39.3
 License: MIT OR Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_ios 0.2.2
+accesskit_ios 0.3.0
 License: MIT OR Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_macos 0.27.2
+accesskit_macos 0.27.3
 License: MIT OR Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_unix 0.24.1
+accesskit_unix 0.24.2
 License: MIT OR Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_windows 0.35.2
+accesskit_windows 0.35.3
 License: MIT OR Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
 
 ========================================================================
-accesskit_winit 0.34.2
+accesskit_winit 0.34.3
 License: Apache-2.0
 Source: https://github.com/AccessKit/accesskit
 
@@ -39176,7 +39176,7 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-serde_json 1.0.154
+serde_json 1.0.157
 License: MIT OR Apache-2.0
 Source: https://github.com/serde-rs/json
 

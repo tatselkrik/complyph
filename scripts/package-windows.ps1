@@ -16,7 +16,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.17.5'
+$version = '0.18.0'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v2' -or $security.vulnerabilities.Count -ne 0 -or $security.direct_maintenance_warnings.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains a blocking advisory.' }
@@ -95,7 +95,7 @@ try {
 $manifest = [ordered]@{
     file_access_profile = 'file-access-loading-v1'; installed_file_access_profile = 'file-access-installed-v1'
     installed_file_access_negative_cases = 6; windows_default_dll_search = 'System32'; windows_held_runtime_copies = $true
-    project = 'ComplyPH'; version = $version; milestone = 'Adversarial document rejection and recovery'
+    project = 'ComplyPH'; version = $version; milestone = 'Review workspace and Windows reliability'
     adversarial_input_profile = 'document-input-regressions-v1'; duplicate_docx_parts_rejected = $true
     word_reading_profile = 'word-xml-3'; legacy_word_cache_revalidation = $true
     hostile_input_cases = 22; hostile_mutation_cases = 24; native_ocr_hostile_cases = 3
