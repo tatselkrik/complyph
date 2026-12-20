@@ -1,4 +1,18 @@
-# Verification — ComplyPH 0.18.0 candidate
+# Verification — ComplyPH 0.18.0
+
+## Published Windows release
+
+On 20 December 2026, all four checks passed on signed commit
+[1ab1b4e](https://github.com/tatselkrik/complyph/commit/1ab1b4eca958edf7200685fb131edee79108f9b2)
+in both the [pull request](https://github.com/tatselkrik/complyph/actions/runs/50593601747)
+and [main](https://github.com/tatselkrik/complyph/actions/runs/50597395484).
+The [publication workflow](https://github.com/tatselkrik/complyph/actions/runs/50614854370)
+published [v0.18.0](https://github.com/tatselkrik/complyph/releases/tag/v0.18.0).
+All six public downloads matched the SHA-256 hashes of the prepared files.
+All 127 files from the portable package matched their installed copies.
+The Windows executables and installer are unsigned.
+
+The sections below record earlier checks and their limitations at the time.
 
 ## Windows desktop check
 
@@ -13,8 +27,7 @@ matched the unchanged originals.
 The separate [desktop diagnostic](DESKTOP_QUALITY.md) passed 12 simulated
 window and scale combinations, five keyboard cases and three recovery cases.
 Physical monitor transitions, high-contrast mode and screen-reader speech
-remain unverified. This check predates the version change. The installer and
-portable package still require their own exact-commit CI evidence.
+remain unverified. This check predates the version change.
 
 The dated results below describe earlier builds. Later verification of the
 Windows reader supersedes the original error 183 failure.

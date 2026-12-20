@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.17.5"><img src="https://img.shields.io/badge/version-0.17.5-142B49?style=flat-square" alt="Version 0.17.5"></a>
+  <a href="https://github.com/tatselkrik/complyph/releases/tag/v0.18.0"><img src="https://img.shields.io/badge/version-0.18.0-142B49?style=flat-square" alt="Version 0.18.0"></a>
   <img src="https://img.shields.io/badge/desktop-Windows%20x64-2474ab?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/built%20with-Rust-a75b40?style=flat-square" alt="Built with Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-32624A?style=flat-square" alt="MIT license"></a>
@@ -15,7 +15,7 @@ Inspect document text beside findings, follow evidence to its original location,
 
 ![ComplyPH connected review with highlighted synthetic evidence](docs/screenshots/complyph-review.png)
 
-<p align="center"><sub>Development preview of the Review workspace, rendered from the desktop UI with fictional test data.</sub></p>
+<p align="center"><sub>The Review workspace with fictional test data.</sub></p>
 
 [Overview](docs/screenshots/complyph-overview.png) · [Dark mode](docs/screenshots/complyph-review-dark.png) · [Offline provision viewer](docs/screenshots/complyph-provision.png)
 
@@ -55,15 +55,15 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 
 ## Install
 
-**[0.18.0 release candidate](docs/releases/v0.18.0.md)** brings a redesigned review workspace, clearer PDF reports, improved handling of exceptions and conflicting figures, and fixes for Windows reader startup and workspace imports. The candidate keeps existing workspace formats.
+**[ComplyPH 0.18.0](docs/releases/v0.18.0.md)** brings a redesigned review workspace, clearer PDF reports, improved handling of exceptions and conflicting figures, and fixes for Windows reader startup and workspace imports. Existing workspaces keep their current formats.
 
-Download the [latest published Windows release](https://github.com/tatselkrik/complyph/releases/latest). The links below are for 0.17.5 until the new packages are published.
+Download the [latest published Windows release](https://github.com/tatselkrik/complyph/releases/latest).
 
 | Package | Instructions |
 | --- | --- |
-| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.17.5/ComplyPH-Setup-0.17.5.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
-| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.17.5/ComplyPH-Windows-x64-0.17.5.zip) | Extract the complete folder and open `ComplyPH.exe`. |
-| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.17.5/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
+| [Installer](https://github.com/tatselkrik/complyph/releases/download/v0.18.0/ComplyPH-Setup-0.18.0.exe) | Close ComplyPH, run the installer, then open the desktop or Start menu shortcut. |
+| [Portable ZIP](https://github.com/tatselkrik/complyph/releases/download/v0.18.0/ComplyPH-Windows-x64-0.18.0.zip) | Extract the complete folder and open `ComplyPH.exe`. |
+| [Checksums](https://github.com/tatselkrik/complyph/releases/download/v0.18.0/SHA256SUMS.txt) | Compare the package's SHA-256 hash with the published checksum. |
 
 Normal use requires no command prompt or development tools. The current Windows binaries are unsigned and may trigger Microsoft SmartScreen. Updating or uninstalling preserves workspace data and original documents.
 
@@ -149,7 +149,7 @@ Offline review keeps documents, findings and reviewer history in the private wor
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
-**In the 0.18.0 candidate** — Workspace import now accepts the current library format and checks SQLite companion files before and after opening each database. On Windows, keep the workspace, library and import source on a local drive. The [file access guide](docs/FILE_ACCESS.md) covers the limits of these checks and the new packaging check for Windows DLL imports.
+Workspace import now accepts the current library format and checks SQLite companion files before and after opening each database. On Windows, keep the workspace, library and import source on a local drive. The [file access guide](docs/FILE_ACCESS.md) covers the limits of these checks and the new packaging check for Windows DLL imports.
 
 New extraction/OCR uses a dedicated helper with OS confinement. Windows requires capability-free LPAC; Linux uses a mandatory default-deny seccomp policy with additional Landlock protection when available. Missing protection stops reading. Historical text remains available; new Word reads revalidate older cache profiles. See [document sandboxing](docs/DOCUMENT_SANDBOX.md).
 
