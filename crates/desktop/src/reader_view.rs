@@ -142,11 +142,11 @@ fn reader_header(
     chunk: &mut usize,
 ) -> Option<(usize, usize)> {
     let title = |ui: &mut Ui| {
-        ui.label(RichText::new("Document text").font(heading(21.0)));
+        widgets::section(ui, widgets::Icon::Document, "Document text");
     };
-    let inline = ui.available_width() >= 455.;
+    let inline = ui.available_width() >= 470.;
     if !inline || units.is_empty() {
-        title(ui);
+        ui.horizontal(title);
     }
     if units.is_empty() {
         return None;

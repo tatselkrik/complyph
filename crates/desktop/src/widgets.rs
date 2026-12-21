@@ -6,6 +6,7 @@ use eframe::egui::{
 
 #[derive(Clone, Copy)]
 pub enum Icon {
+    Upload,
     Review,
     Document,
     Library,
@@ -14,6 +15,7 @@ pub enum Icon {
     Guide,
     Lock,
     Arrow,
+    Collapse,
     Search,
     Spark,
     Check,
@@ -31,6 +33,18 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         painter.line_segment([at(a.0, a.1), at(b.0, b.1)], stroke);
     };
     match icon {
+        Icon::Collapse => {
+            line((5., 15.), (12., 8.));
+            line((12., 8.), (19., 15.));
+        }
+        Icon::Upload => {
+            line((12., 16.), (12., 3.));
+            line((6., 9.), (12., 3.));
+            line((18., 9.), (12., 3.));
+            line((3., 15.), (3., 21.));
+            line((3., 21.), (21., 21.));
+            line((21., 15.), (21., 21.));
+        }
         Icon::Guide => {
             painter.circle_stroke(rect.center(), rect.width() * 0.415, stroke);
             painter.text(
@@ -179,30 +193,91 @@ pub fn icon(ui: &mut Ui, kind: Icon, size: f32, color: Color32) {
     paint_icon(ui.painter(), rect, kind, color);
 }
 
-pub fn logo(painter: &Painter, rect: Rect, color: Color32) {
-    let center = rect.center() - vec2(rect.width() * 0.07, rect.height() * 0.07);
-    let radius = rect.width() * 0.30;
-    painter.circle_stroke(center, radius, Stroke::new(2.4, color));
-    painter.line_segment(
-        [
-            center + vec2(radius * 0.72, radius * 0.72),
-            rect.right_bottom() - vec2(3.0, 3.0),
-        ],
-        Stroke::new(3.0, color),
+pub fn brand(p: &Painter, rect: Rect, compact: bool) {
+    let center = pos2(rect.left() + 34., rect.top() + 35.);
+    p.circle_stroke(center, 11., Stroke::new(2.3, NAV_TEXT));
+    p.line_segment(
+        [center + vec2(8., 8.), center + vec2(17., 17.)],
+        Stroke::new(2.8, NAV_ACTIVE),
     );
-    for offset in [-3.5, 2.5] {
-        painter.line_segment(
-            [center + vec2(-5.0, offset), center + vec2(5.0, offset)],
-            Stroke::new(1.7, color),
+    for (y, x) in [(-3., 5.), (3., 2.)] {
+        p.line_segment(
+            [center + vec2(-5., y), center + vec2(x, y)],
+            Stroke::new(2., NAV_ACTIVE),
         );
     }
+    if !compact {
+        let left = p.text(
+            center + vec2(28., 3.),
+            Align2::LEFT_CENTER,
+            "Comply",
+            display(25.),
+            NAV_TEXT,
+        );
+        p.text(
+            left.right_center(),
+            Align2::LEFT_CENTER,
+            "PH",
+            display(25.),
+            NAV_ACTIVE,
+        );
+    }
+}
+
+// A decorative civic building, entirely inside the unused sidebar footer.
+pub fn civic_footer(p: &Painter, rect: Rect) {
+    let p = p.with_clip_rect(rect);
+    let scale = rect.width() / 216.;
+    let pt = |x: f32, y: f32| rect.min + vec2(x, y) * scale;
+    let block = |x, y, w, h, c| {
+        p.rect_filled(Rect::from_min_size(pt(x, y), vec2(w, h) * scale), 0, c);
+    };
+    let triangle = |a, b, c, fill| {
+        p.add(Shape::convex_polygon(vec![a, b, c], fill, Stroke::NONE));
+    };
+    let blue = Color32::from_rgb(41, 71, 107);
+    let stone = Color32::from_rgb(145, 175, 207);
+    let roof = Color32::from_rgb(70, 105, 143);
+    p.circle_filled(pt(171., 31.), 17. * scale, NAV_ACTIVE);
+    for (x, y) in [(57., 24.), (73., 17.), (89., 22.)] {
+        p.add(Shape::line(
+            vec![pt(x - 4., y - 2.), pt(x, y), pt(x + 4., y - 2.)],
+            Stroke::new(1.3, NAV_ACTIVE),
+        ));
+    }
+    triangle(pt(-22., 69.), pt(51., 40.), pt(115., 69.), blue);
+    triangle(pt(88., 72.), pt(226., 42.), pt(226., 72.), blue);
+    block(0., 65., 216., 24., blue);
+    block(34., 53., 157., 29., roof);
+    block(34., 50., 157., 3., stone);
+    for x in [39., 46., 53., 168., 175., 182.] {
+        for y in [59., 67.] {
+            block(x, y, 3.5, 2., NAV_ACTIVE);
+        }
+    }
+    block(65., 47., 95., 33., blue);
+    triangle(pt(60., 48.), pt(112., 27.), pt(165., 48.), stone);
+    triangle(pt(72., 46.), pt(112., 30.), pt(153., 46.), roof);
+    p.circle_filled(pt(112., 40.), 3., NAV_ACTIVE);
+    for x in [70., 83., 96., 110., 124., 137., 150.] {
+        block(x, 50., 5., 23., stone);
+    }
+    for (x, y, w) in [(65., 49., 95.), (65., 73., 95.), (61., 76., 103.)] {
+        block(x, y, w, 1.5, stone);
+    }
+    block(0., 79., 216., 10., Color32::from_rgb(26, 54, 87));
+}
+
+pub fn section(ui: &mut Ui, kind: Icon, label: &str) {
+    icon(ui, kind, 20., palette(ui).accent);
+    ui.label(RichText::new(label).font(heading(18.)));
 }
 
 pub fn card(ui: &Ui) -> Frame {
     Frame::new()
         .fill(palette(ui).surface)
         .stroke(Stroke::new(1.0, palette(ui).border))
-        .corner_radius(12)
+        .corner_radius(14)
         .inner_margin(Margin::same(22))
 }
 
@@ -217,7 +292,7 @@ pub fn eyebrow(ui: &mut Ui, text: &str) {
 pub fn title(ui: &mut Ui, text: &str) {
     ui.label(
         RichText::new(text)
-            .font(heading(32.0))
+            .font(display(28.0))
             .color(palette(ui).ink),
     );
 }
@@ -257,8 +332,8 @@ pub fn review_button(ui: &mut Ui, label: &str, icon: Icon, enabled: bool) -> Res
         },
     );
     let mut button = egui::Button::new(job)
-        .min_size(vec2(0., 43.))
-        .corner_radius(8);
+        .min_size(vec2(0., 42.))
+        .corner_radius(10);
     if primary {
         button = button
             .fill(if enabled {
@@ -293,8 +368,8 @@ pub fn primary(ui: &mut Ui, label: &str, enabled: bool) -> Response {
             palette(ui).muted
         })
         .stroke(Stroke::NONE)
-        .corner_radius(8)
-        .min_size(vec2(166.0, 43.0)),
+        .corner_radius(10)
+        .min_size(vec2(166.0, 42.0)),
     );
     button_feedback(ui, response)
 }
@@ -302,7 +377,7 @@ pub fn primary(ui: &mut Ui, label: &str, enabled: bool) -> Response {
 pub fn secondary(ui: &mut Ui, label: &str) -> Response {
     let response = ui.add(
         egui::Button::new(RichText::new(label).font(heading(14.0)))
-            .corner_radius(8)
+            .corner_radius(10)
             .min_size(vec2(100.0, 38.0)),
     );
     button_feedback(ui, response)
@@ -348,7 +423,7 @@ pub fn navigation(
     count: Option<usize>,
     compact: bool,
 ) -> Response {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
     let response = ui.interact(
         rect,
         egui::Id::unique(("workspace-page", text)),
@@ -357,20 +432,9 @@ pub fn navigation(
     let hovered = response.hovered();
     if selected || hovered {
         ui.painter()
-            .rect_filled(rect, 8, if selected { NAV_ACTIVE } else { NAV_HOVER });
+            .rect_filled(rect, 10, if selected { NAV_ACTIVE } else { NAV_HOVER });
     }
-    if selected {
-        ui.painter().rect_filled(
-            Rect::from_min_size(pos2(rect.left(), rect.top() + 3.0), vec2(4.0, 42.0)),
-            2,
-            MINT,
-        );
-    }
-    let color = if selected || hovered {
-        NAV_TEXT
-    } else {
-        NAV_MUTED
-    };
+    let color = if selected { NAVY_DEEP } else { NAV_TEXT };
     paint_icon(
         ui.painter(),
         Rect::from_center_size(
@@ -382,20 +446,20 @@ pub fn navigation(
                 },
                 rect.center().y,
             ),
-            vec2(23.0, 23.0),
+            vec2(20., 20.),
         ),
         kind,
-        if selected { MINT } else { color },
+        color,
     );
     if !compact {
         ui.painter().text(
-            pos2(rect.left() + 48.0, rect.center().y),
+            pos2(rect.left() + 44.0, rect.center().y),
             Align2::LEFT_CENTER,
             text,
             if selected {
-                heading(15.5)
+                heading(15.)
             } else {
-                FontId::proportional(15.5)
+                FontId::proportional(15.)
             },
             color,
         );
@@ -403,18 +467,27 @@ pub fn navigation(
     if let Some(count) = count.filter(|c| *c > 0 && !compact) {
         let badge =
             Rect::from_center_size(pos2(rect.right() - 23.0, rect.center().y), vec2(27.0, 24.0));
-        ui.painter().rect_filled(badge, 6, NAV_ACTIVE);
+        ui.painter()
+            .rect_filled(badge, 8, if selected { NAVY_DEEP } else { NAV_HOVER });
         ui.painter().text(
             badge.center(),
             Align2::CENTER_CENTER,
-            count.to_string(),
+            if count > 99 {
+                "99+".into()
+            } else {
+                count.to_string()
+            },
             heading(12.0),
             NAV_TEXT,
         );
     }
     if response.has_focus() {
-        ui.painter()
-            .rect_stroke(rect, 8, Stroke::new(1.5, NAV_TEXT), StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            rect.shrink(2.),
+            8,
+            Stroke::new(2., color),
+            StrokeKind::Inside,
+        );
     }
     if response.gained_focus() {
         response.scroll_to_me(Some(egui::Align::Center));

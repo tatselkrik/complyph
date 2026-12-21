@@ -331,11 +331,34 @@ impl LibraryView {
             let pending = self.updates.pending_for(source.id);
             widgets::card(ui).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(RichText::new(&metadata.title).font(heading(17.0)));
-                widgets::muted(
-                    ui,
-                    &format!("{}  ·  {}", metadata.instrument, metadata.issuer),
-                );
+                let description = |ui: &mut Ui| {
+                    ui.label(RichText::new(&metadata.title).font(heading(17.0)));
+                    widgets::muted(
+                        ui,
+                        &format!("{}  ·  {}", metadata.instrument, metadata.issuer),
+                    );
+                };
+                let inline = !updates && ui.available_width() >= 560.;
+                if inline {
+                    ui.horizontal_top(|ui| {
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width() - 150., 0.),
+                            egui::Layout::top_down(egui::Align::Min),
+                            description,
+                        );
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width(), 40.),
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                if widgets::secondary(ui, "Read source").clicked() {
+                                    selected = Some(source.id);
+                                }
+                            },
+                        );
+                    });
+                } else {
+                    description(ui);
+                }
                 let labels = metadata
                     .domains
                     .iter()
@@ -348,9 +371,10 @@ impl LibraryView {
                     })
                     .collect::<Vec<_>>()
                     .join("  /  ");
-                ui.label(RichText::new(labels).size(12.0).color(palette(ui).muted));
+
                 let verified = metadata.provenance == complyph_library::Provenance::AgencyDownload;
                 ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(labels).size(13.).color(palette(ui).muted));
                     widgets::pill(
                         ui,
                         metadata.provenance.label(),
@@ -385,10 +409,9 @@ impl LibraryView {
                         );
                     }
                 });
-                ui.add_space(5.0);
                 if updates {
                     self.updates.source(ui, catalog, source.id, metadata);
-                } else if widgets::secondary(ui, "Read source").clicked() {
+                } else if !inline && widgets::secondary(ui, "Read source").clicked() {
                     selected = Some(source.id);
                 }
             });

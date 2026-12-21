@@ -5,7 +5,7 @@ use complyph_core::{Document, Preferences, Workspace, WorkspaceError, WorkspaceP
 use complyph_library::{LibraryCatalog, LibrarySummary};
 use eframe::egui::{
     self, Align, Align2, FontId, Frame, Layout, Margin, Rect, RichText, ScrollArea, Sense, Stroke,
-    StrokeKind, Ui, UiBuilder, pos2, vec2,
+    Ui, UiBuilder, pos2, vec2,
 };
 use egui_file_dialog::{FileDialog, Filter};
 use jiff::{Timestamp, tz::TimeZone};
@@ -366,7 +366,7 @@ impl ComplyApp {
                 self.reader_view.open_retained(reading.saved);
                 self.check_view.set_review(review);
                 self.review_pane = ReviewPane::Findings;
-                self.notice=Some(Notice{text:"Showing the exact retained reading used by this saved review. Choose Review current file to prepare a new assessment.".into(),error:false});
+                self.notice=Some(Notice{text:"Showing the saved reading. Choose Review current file to start a new assessment.".into(),error:false});
             }
             Some(Ok(None)) => {
                 self.select_document(review.document_id, ctx);
@@ -413,54 +413,34 @@ impl ComplyApp {
     fn sidebar(&mut self, ui: &mut Ui, rect: Rect) {
         let compact = crate::layout::DesktopLayout::new(ui.ctx().content_rect()).compact_navigation;
         ui.painter().rect_filled(rect, 0, NAVY_DEEP);
-        let brand = Rect::from_min_size(
-            rect.min + vec2(if compact { 17.0 } else { 22.0 }, 28.0),
-            vec2(38.0, 38.0),
-        );
-        widgets::logo(ui.painter(), brand, MINT);
-        if !compact {
-            ui.painter().text(
-                pos2(rect.left() + 73.0, rect.top() + 36.0),
-                Align2::LEFT_CENTER,
-                "ComplyPH",
-                heading(24.0),
-                NAV_TEXT,
-            );
-            ui.painter().text(
-                pos2(rect.left() + 74.0, rect.top() + 59.0),
-                Align2::LEFT_CENTER,
-                "P H I L I P P I N E S",
-                FontId::proportional(10.5),
-                NAV_MUTED,
-            );
-        }
-
+        widgets::brand(ui.painter(), rect, compact);
+        let inset = if compact { 10. } else { 12. };
         let nav = Rect::from_min_max(
-            rect.min
-                + vec2(
-                    if compact { 8.0 } else { 14.0 },
-                    if compact { 90.0 } else { 128.0 },
-                ),
-            pos2(
-                rect.right() - if compact { 8.0 } else { 14.0 },
-                rect.bottom() - if compact { 18.0 } else { 92.0 },
-            ),
+            rect.min + vec2(inset, if compact { 74. } else { 88. }),
+            rect.right_bottom() - vec2(inset, if compact { 12. } else { 165. }),
         );
         ui.scope_builder(UiBuilder::new().max_rect(nav), |ui| {
             ScrollArea::vertical()
                 .id_salt("workspace-navigation")
                 .max_height(nav.height())
                 .show(ui, |ui| {
-                    ui.add_space(2.0);
-                    if !compact {
-                        ui.label(
-                            RichText::new("    WORKSPACE")
+                    ui.spacing_mut().item_spacing.y = 6.;
+                    for page in Page::ALL {
+                        if !compact && matches!(page, Page::Review | Page::Settings) {
+                            if page == Page::Settings {
+                                ui.add_space(17.);
+                            }
+                            ui.label(
+                                RichText::new(if page == Page::Review {
+                                    "    WORKSPACE"
+                                } else {
+                                    "    TOOLS"
+                                })
                                 .font(heading(12.))
                                 .color(NAV_MUTED),
-                        );
-                    }
-                    ui.add_space(8.0);
-                    for page in Page::ALL {
+                            );
+                            ui.add_space(1.);
+                        }
                         let count = if page == Page::Documents {
                             Some(self.documents.len())
                         } else {
@@ -496,21 +476,30 @@ impl ComplyApp {
                 });
         });
         if !compact {
+            let base = pos2(rect.left(), rect.bottom() - 70.);
+            widgets::civic_footer(
+                ui.painter(),
+                Rect::from_min_size(base - vec2(0., 86.), vec2(rect.width(), 86.)),
+            );
             widgets::paint_icon(
                 ui.painter(),
-                Rect::from_min_size(
-                    pos2(rect.left() + 26.0, rect.bottom() - 59.0),
-                    vec2(18.0, 18.0),
-                ),
+                Rect::from_min_size(base + vec2(22., 24.), vec2(20., 20.)),
                 Icon::Lock,
+                NAV_ACTIVE,
+            );
+            ui.painter().text(
+                base + vec2(55., 24.),
+                Align2::LEFT_CENTER,
+                "Local workspace",
+                heading(14.),
                 NAV_TEXT,
             );
             ui.painter().text(
-                pos2(rect.left() + 57.0, rect.bottom() - 50.0),
+                base + vec2(55., 45.),
                 Align2::LEFT_CENTER,
-                "Local workspace",
-                heading(14.0),
-                NAV_TEXT,
+                "On this computer",
+                FontId::proportional(13.),
+                NAV_MUTED,
             );
         }
     }
@@ -521,66 +510,95 @@ impl ComplyApp {
             [rect.left_bottom(), rect.right_bottom()],
             Stroke::new(1.0, palette(ui).border),
         );
-        ui.painter().text(
-            pos2(rect.left() + 32.0, rect.center().y),
+        let p = palette(ui);
+        let start = rect.left_center() + vec2(if rect.width() < 920. { 16. } else { 30. }, 0.);
+        widgets::paint_icon(
+            ui.painter(),
+            Rect::from_center_size(start + vec2(10., 0.), vec2(20., 20.)),
+            self.page.icon(),
+            p.accent,
+        );
+        let crumb = ui.painter().text(
+            start + vec2(34., 0.),
             Align2::LEFT_CENTER,
-            format!("Workspace   /   {}", self.page.label()),
-            FontId::proportional(13.0),
-            palette(ui).muted,
+            "Workspace",
+            FontId::proportional(14.),
+            p.muted,
         );
-        let pill_rect = Rect::from_min_size(
-            pos2(rect.right() - 156.0, rect.center().y - 15.0),
-            vec2(150.0, 30.0),
+        widgets::paint_icon(
+            ui.painter(),
+            Rect::from_center_size(crumb.right_center() + vec2(18., 0.), vec2(15., 15.)),
+            Icon::Arrow,
+            p.muted,
         );
+        ui.painter().text(
+            crumb.right_center() + vec2(36., 0.),
+            Align2::LEFT_CENTER,
+            self.page.label(),
+            heading(14.),
+            p.ink,
+        );
+        let pill_rect = Rect::from_min_size(rect.right_center() - vec2(162., 15.), vec2(144., 30.));
         ui.scope_builder(UiBuilder::new().max_rect(pill_rect), |ui| {
-            widgets::pill(
-                ui,
-                "Local workspace",
-                palette(ui).green,
-                palette(ui).green_tint,
-                true,
-            );
+            widgets::pill(ui, "Local workspace", p.green, p.green_tint, true);
         });
     }
 
-    fn page_header(&self, ui: &mut Ui, eyebrow: &str, title: &str, subtitle: &str) {
-        widgets::eyebrow(ui, eyebrow);
-        ui.add_space(2.0);
+    fn page_header(&self, ui: &mut Ui, title: &str, subtitle: &str) {
         widgets::title(ui, title);
-        ui.add_space(1.0);
         widgets::muted(ui, subtitle);
-        ui.add_space(20.0);
+        ui.add_space(10.);
     }
 
     fn stats(&self, ui: &mut Ui, total: Option<u64>) {
-        let colors = palette(ui);
+        let p = palette(ui);
+        let compact = ui.available_width() < 650.;
         ui.columns(3, |columns| {
-            for (ui, (icon, label, value)) in columns.iter_mut().zip([
+            for (ui, (icon, label, value, fg, bg)) in columns.iter_mut().zip([
                 (
                     Icon::Document,
                     "Documents",
-                    self.documents.len().to_string(),
+                    Some(self.documents.len() as u64),
+                    p.accent,
+                    p.info_tint,
                 ),
-                (
-                    Icon::Reports,
-                    "Saved reviews",
-                    total.map_or_else(|| "Unavailable".into(), |n| n.to_string()),
-                ),
+                (Icon::Reports, "Saved reviews", total, p.green, p.green_tint),
                 (
                     Icon::Library,
                     "Legal sources",
-                    self.library.source_count.to_string(),
+                    Some(self.library.source_count),
+                    p.amber,
+                    p.amber_tint,
                 ),
             ]) {
-                widgets::card(ui).inner_margin(16).show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
-                    ui.spacing_mut().item_spacing.y = 3.;
-                    ui.horizontal(|ui| {
-                        widgets::icon(ui, icon, 20., colors.accent);
-                        ui.label(RichText::new(label).font(heading(14.)).color(colors.muted));
+                widgets::card(ui)
+                    .inner_margin(if compact { 12 } else { 18 })
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = 5.;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = if compact { 6. } else { 10. };
+                            if ui.available_width() >= 145. {
+                                let (r, _) = ui.allocate_exact_size(vec2(34., 34.), Sense::hover());
+                                ui.painter().rect_filled(r, 10, bg);
+                                widgets::paint_icon(ui.painter(), r.shrink(7.), icon, fg);
+                            } else {
+                                widgets::icon(ui, icon, 18., fg);
+                            }
+                            ui.label(
+                                RichText::new(label)
+                                    .font(heading(if compact { 13. } else { 15. }))
+                                    .color(p.body),
+                            );
+                        });
+                        let text =
+                            value.map_or_else(|| "Unavailable".to_owned(), |n| n.to_string());
+                        ui.label(RichText::new(&text).font(display(if text.len() > 8 {
+                            16.
+                        } else {
+                            30.
+                        })));
                     });
-                    ui.label(RichText::new(value).font(heading(28.)));
-                });
             }
         });
     }
@@ -593,7 +611,7 @@ impl ComplyApp {
         widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Recent documents").font(heading(20.)));
+                widgets::section(ui, Icon::Document, "Recent documents");
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.link("View all").clicked() {
                         self.navigate(Page::Documents);
@@ -627,7 +645,7 @@ impl ComplyApp {
         widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Latest review").font(heading(20.)));
+                widgets::section(ui, Icon::Reports, "Latest review");
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.link("Reports").clicked() {
                         self.navigate(Page::Reports);
@@ -716,7 +734,7 @@ impl ComplyApp {
                 } else {
                     "Choose document"
                 };
-                if widgets::primary(ui, label, !self.choosing).clicked() {
+                if widgets::review_button(ui, label, Icon::Upload, !self.choosing).clicked() {
                     self.choose_documents(ui.ctx());
                 }
             });
@@ -726,15 +744,16 @@ impl ComplyApp {
         } else {
             widgets::muted(
                 ui,
-                "One-time review · Open or drop a PDF or DOCX. Save only the readings you want to keep.",
+                "Drop a PDF or DOCX here for a one-time review. You choose what to save.",
             );
         }
         ui.add_space(8.);
         let counts = self.workspace.as_ref().and_then(|w| w.review_counts().ok());
+        ui.spacing_mut().item_spacing.x = 16.;
         self.stats(ui, counts.as_ref().map(|c| c.values().sum()));
         ui.add_space(6.);
         if ui.available_width() >= 810. {
-            let width = (ui.available_width() - ui.spacing().item_spacing.x) * 0.56;
+            let width = (ui.available_width() - ui.spacing().item_spacing.x) * 0.59;
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(vec2(width, 0.), Layout::top_down(Align::Min), |ui| {
                     self.recent_documents(ui, counts.as_ref());
@@ -788,26 +807,30 @@ impl ComplyApp {
             .reader_view
             .current()
             .is_some_and(|s| s.report.status == complyph_extract::Status::Ready);
+        let compact = ui.available_width() < 710.;
+        let file_title = |ui: &mut Ui| {
+            widgets::icon(ui, Icon::Document, 20., palette(ui).accent);
+            ui.add(
+                egui::Label::new(RichText::new(&document.name).font(display(if compact {
+                    20.
+                } else {
+                    25.
+                })))
+                .truncate(),
+            )
+            .on_hover_text(&document.name);
+        };
+        if compact {
+            ui.horizontal(file_title);
+        }
         ui.horizontal(|ui| {
-            widgets::icon(ui, Icon::Document, 22.0, palette(ui).ink);
-            let name_width = (ui.available_width() - 400.0).max(80.0);
-            ui.allocate_ui_with_layout(
-                vec2(name_width, 42.0),
-                Layout::left_to_right(Align::Center),
-                |ui| {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&document.name).font(heading(if name_width < 300.0 {
-                                16.0
-                            } else {
-                                21.0
-                            })),
-                        )
-                        .truncate(),
-                    )
-                    .on_hover_text(&document.name);
-                },
-            );
+            if !compact {
+                ui.allocate_ui_with_layout(
+                    vec2(ui.available_width() - 404., 42.),
+                    Layout::left_to_right(Align::Center),
+                    file_title,
+                );
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let menu = ui.menu_button("•••", |ui| {
                     if ui.button("Back to overview").clicked() {
@@ -887,7 +910,7 @@ impl ComplyApp {
                 if self.reading_kept {
                     widgets::muted(ui,"Reading saved · See Documents for version history.");
                 } else {
-                    widgets::pill(ui,"One-time review",palette(ui).green,palette(ui).green_tint,true);
+                    widgets::pill(ui,"One-time review",palette(ui).accent,palette(ui).info_tint,true);
                     widgets::muted(ui, "Saving keeps the file path and text on this PC.");
                     if ui.add_enabled(ready, egui::Button::new("Save reading"))
                         .on_hover_text("Keep this version for comparison without saving an HR assessment.")
@@ -929,6 +952,7 @@ impl ComplyApp {
         let mut reread = false;
         let mut action = None;
         if crate::layout::review_split(ui) {
+            ui.spacing_mut().item_spacing.x = 16.;
             ui.columns(2, |columns| {
                 ScrollArea::vertical()
                     .id_salt(("document-pane", document.id))
@@ -1041,15 +1065,24 @@ impl ComplyApp {
     }
 
     fn documents_page(&mut self, ui: &mut Ui) {
-        self.page_header(
+        ui.horizontal(|ui| {
+            widgets::title(ui, "Your documents");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::review_button(ui, "Choose document", Icon::Upload, !self.choosing)
+                    .clicked()
+                {
+                    self.choose_documents(ui.ctx());
+                }
+            });
+        });
+        widgets::muted(
             ui,
-            "LOCAL FILES",
-            "Your documents",
-            "Saved documents and folder intake. Opening a file starts a one-time review.",
+            "Search saved files or open a document for a one-time review.",
         );
+        ui.add_space(8.);
         ui.horizontal_wrapped(|ui| {
             widgets::icon(ui, Icon::Search, 18.0, palette(ui).muted);
-            let width = (ui.available_width() - 205.0).max(130.0);
+            let width = (ui.available_width() - 24.).clamp(130., 560.);
             let response = ui
                 .add(
                     egui::TextEdit::singleline(&mut self.search)
@@ -1063,13 +1096,7 @@ impl ComplyApp {
                 response.request_focus();
                 response.scroll_to_me(Some(egui::Align::Center));
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::primary(ui, "Choose document", !self.choosing).clicked() {
-                    self.choose_documents(ui.ctx());
-                }
-            });
         });
-        ui.add_space(14.0);
         let query = self.search.to_lowercase();
         let filtered = self
             .documents
@@ -1113,6 +1140,9 @@ impl ComplyApp {
                     ui.add_space(20.0);
                 }
                 let counts = self.workspace.as_ref().and_then(|w| w.review_counts().ok());
+                if !filtered.is_empty() {
+                    row_heading(ui, "Document", "Added", "Reviews");
+                }
                 for document in filtered {
                     if document_row(
                         ui,
@@ -1135,7 +1165,7 @@ impl ComplyApp {
     fn library_page(&mut self, ui: &mut Ui) {
         self.page_header(
             ui,
-            "PUBLIC REFERENCES",
+
             "Legal library",
             "Check the wording, source and date. This collection has gaps and may omit later changes.",
         );
@@ -1151,7 +1181,11 @@ impl ComplyApp {
     }
 
     fn reports_page(&mut self, ui: &mut Ui) {
-        self.page_header(ui,"REVIEW HISTORY","Saved reports","Open a version's saved review, retain its notes and statuses, compare revisions, or export a local PDF report.");
+        self.page_header(
+            ui,
+            "Saved reports",
+            "Expand a review to inspect findings, compare versions or export a PDF.",
+        );
         let mut open = None;
         let mut action = None;
         let mut history = None;
@@ -1164,45 +1198,40 @@ impl ComplyApp {
                     "Open a document, inspect automatic flags and choose Save review to keep your decisions.",
                 ),
                 Ok(reviews) => {
-                    for saved in reviews {
-                        let name = self
-                            .documents
-                            .iter()
-                            .find(|d| d.id == saved.document_id)
-                            .map(|d| d.name.as_str())
-                            .unwrap_or("Document");
-                        egui::CollapsingHeader::new(format!(
-                            "{} · {} · Review #{} · File {}",
-                            name,
-                            format_date(saved.created_at),
-                            saved.id,
-                            saved
-                                .review
-                                .document_sha256
-                                .get(..12)
-                                .unwrap_or(&saved.review.document_sha256)
-                        ))
-                        .id_salt(("report", saved.id))
-                        .show(ui, |ui| {
-                            if ui.button("Open connected review").clicked() {
-                                open = Some(saved.clone());
-                            }
-                            if ui.button("Version history / compare…").clicked() {
-                                history = Some(saved.document_id);
-                            }
-                            if let Some(event) = crate::check_view::show_review(
-                                ui,
-                                &saved,
-                                None,
-                                None,
-                                workspace,
-                                &mut self.review_tools,
-                                None,
-                            ) {
-                                action = Some(event);
-                            }
-                        });
-                    }
+                    widgets::card(ui).inner_margin(10).show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        row_heading(ui, "Document", "Saved", "Review");
+                        for saved in reviews {
+                            let name = self
+                                .documents
+                                .iter()
+                                .find(|d| d.id == saved.document_id)
+                                .map(|d| d.name.as_str())
+                                .unwrap_or("Document");
+                            let mut state = report_header(ui, name, &saved);
+                            state.show_body_unindented(ui, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button("Open connected review").clicked() {
+                                        open = Some(saved.clone());
+                                    }
+                                    if ui.button("Version history / compare…").clicked() {
+                                        history = Some(saved.document_id);
+                                    }
+                                });
+                                if let Some(event) = crate::check_view::show_review(
+                                    ui,
+                                    &saved,
+                                    None,
+                                    None,
+                                    workspace,
+                                    &mut self.review_tools,
+                                    None,
+                                ) {
+                                    action = Some(event);
+                                }
+                            });
+                        }
+                    });
                 }
                 Err(error) => {
                     ui.colored_label(palette(ui).red, error.to_string());
@@ -1247,7 +1276,6 @@ impl ComplyApp {
         }
         self.page_header(
             ui,
-            "PREFERENCES",
             "Settings",
             "Appearance, document privacy and local storage.",
         );
@@ -1255,7 +1283,7 @@ impl ComplyApp {
         widgets::card(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Workspace preferences").font(heading(19.0)));
+                widgets::section(ui, Icon::Settings, "Workspace preferences");
                 if widgets::secondary(ui, "AI review · Future preview…").clicked() {
                     self.ai_view.open_connection();
                 }
@@ -1317,7 +1345,7 @@ impl ComplyApp {
         ui.add_space(18.0);
         widgets::card(ui).show(ui,|ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| { widgets::icon(ui,Icon::Lock,22.0,palette(ui).ink); ui.label(RichText::new("Stored on this computer").font(heading(19.0))); });
+            ui.horizontal(|ui| { widgets::section(ui,Icon::Lock,"Stored on this computer"); });
             ui.add_space(8.0);
             widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place. AI review is a future preview. Document sharing is disabled.");
             #[cfg(windows)]
@@ -1362,29 +1390,32 @@ impl ComplyApp {
             .fill(if notice.error {
                 palette(ui).red_tint
             } else {
-                palette(ui).green_tint
+                palette(ui).info_tint
             })
-            .corner_radius(8)
+            .corner_radius(10)
             .inner_margin(Margin::same(12))
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.add(
-                        egui::Label::new(RichText::new(&notice.text).size(13.0).color(
-                            if notice.error {
-                                palette(ui).red
-                            } else {
-                                palette(ui).green
-                            },
-                        ))
-                        .wrap(),
+                    let color = if notice.error {
+                        palette(ui).red
+                    } else {
+                        palette(ui).accent
+                    };
+                    let message = RichText::new(&notice.text).size(13.).color(color);
+                    // Reserve space before wrapping, including for long paths and errors.
+                    ui.allocate_ui_with_layout(
+                        vec2(ui.available_width() - 108., 0.),
+                        Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.add(egui::Label::new(message).wrap());
+                        },
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         close = ui.small_button("Dismiss").clicked();
                     });
                 });
             });
-        ui.add_space(12.0);
         if close {
             self.notice = None;
         }
@@ -1500,12 +1531,8 @@ impl ComplyApp {
         let sidebar_rect = layout.sidebar;
         let header_rect = layout.header;
         self.sidebar(ui, sidebar_rect);
-        let mut content_rect = layout.content;
-        if self.page == Page::Review && self.active() && self.startup_error.is_none() {
-            content_rect.min.y = header_rect.top() + 16.0;
-        } else {
-            self.topbar(ui, header_rect);
-        }
+        let content_rect = layout.content;
+        self.topbar(ui, header_rect);
         ui.scope_builder(UiBuilder::new().max_rect(content_rect).layout(Layout::top_down(Align::Min)),|ui| {
             if layout.split_review && self.page==Page::Review && self.active() && self.startup_error.is_none() {
                 self.show_notice(ui);self.review(ui);return;
@@ -1695,6 +1722,31 @@ fn inspect_files(files: Vec<PathBuf>) -> Message {
     }
 }
 
+fn report_header(
+    ui: &mut Ui,
+    name: &str,
+    saved: &complyph_core::SavedReview,
+) -> egui::collapsing_header::CollapsingState {
+    let id = ui.make_persistent_id(("report", saved.id));
+    let mut state =
+        egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
+    let hash = &saved.review.document_sha256;
+    let row = HistoryRow {
+        name,
+        subtitle: format!("File {}", hash.get(..12).unwrap_or(hash)),
+        date: format_date(saved.created_at),
+        status: format!("Review #{}", saved.id),
+        icon: Icon::Reports,
+        positive: false,
+        selected: state.is_open(),
+        path: None,
+    };
+    if row.show(ui, id.with("toggle")).clicked() {
+        state.toggle(ui);
+    }
+    state
+}
+
 fn document_row(
     ui: &mut Ui,
     document: &Document,
@@ -1702,135 +1754,175 @@ fn document_row(
     show_path: bool,
     reviews: Option<u64>,
 ) -> egui::Response {
-    let width = ui.available_width();
-    let narrow = width < 475.0;
-    let height = if show_path {
-        if narrow { 113.0 } else { 91.0 }
-    } else if narrow {
-        94.0
-    } else {
-        72.0
-    };
-    let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-    let response = ui.interact(
-        rect,
-        egui::Id::unique(("document-row", document.id)),
-        Sense::click(),
-    );
-    if selected || response.hovered() {
-        ui.painter().rect_filled(rect, 8, palette(ui).canvas);
-    }
-    if response.has_focus() {
-        ui.painter().rect_stroke(
-            rect,
-            8,
-            Stroke::new(1.5, palette(ui).ink),
-            StrokeKind::Inside,
-        );
-    }
-    let icon_rect = Rect::from_min_size(rect.min + vec2(12.0, 16.0), vec2(38.0, 40.0));
-    ui.painter().rect_filled(icon_rect, 7, palette(ui).canvas);
-    widgets::paint_icon(
-        ui.painter(),
-        icon_rect.shrink(8.0),
-        Icon::Document,
-        palette(ui).ink,
-    );
-    let name_rect = Rect::from_min_max(
-        rect.min + vec2(65.0, 11.0),
-        pos2(
-            rect.right() - if narrow { 40.0 } else { 203.0 },
-            rect.top() + 36.0,
-        ),
-    );
-    {
-        let mut name_ui = ui.new_child(
-            UiBuilder::new()
-                .id_salt(("document-name", document.id))
-                .max_rect(name_rect),
-        );
-        name_ui.add(
-            egui::Label::new(RichText::new(&document.name).font(heading(15.0)))
-                .truncate()
-                .selectable(false),
-        );
-    }
-    ui.painter().text(
-        rect.min + vec2(65.0, 45.0),
-        Align2::LEFT_CENTER,
-        format!(
-            "{}   ·   {}   ·   {}",
+    HistoryRow {
+        name: &document.name,
+        subtitle: format!(
+            "{}   ·   {}",
             document.kind.label(),
-            format_size(document.bytes),
-            format_date(document.added_at)
+            format_size(document.bytes)
         ),
-        FontId::proportional(13.0),
-        palette(ui).muted,
-    );
-    if show_path {
-        let path_rect = Rect::from_min_max(
-            rect.min + vec2(65.0, if narrow { 85.0 } else { 61.0 }),
-            pos2(rect.right() - 20.0, rect.bottom()),
-        );
-        {
-            let mut path_ui = ui.new_child(
-                UiBuilder::new()
-                    .id_salt(("document-path", document.id))
-                    .max_rect(path_rect),
-            );
-            path_ui.add(
-                egui::Label::new(
-                    RichText::new(document.path.display().to_string())
-                        .size(11.0)
-                        .color(palette(ui).muted),
-                )
-                .truncate()
-                .selectable(false),
-            );
-        }
-    }
-    ui.painter().text(
-        if narrow {
-            rect.min + vec2(65.0, 65.0)
-        } else {
-            pos2(rect.right() - 55.0, rect.top() + 35.0)
-        },
-        if narrow {
-            Align2::LEFT_CENTER
-        } else {
-            Align2::RIGHT_CENTER
-        },
-        match reviews {
+        date: format_date(document.added_at),
+        status: match reviews {
             Some(0) => "No saved reviews".to_owned(),
             Some(1) => "1 saved review".to_owned(),
             Some(count) => format!("{count} saved reviews"),
-            None => "Review status unavailable".to_owned(),
+            None => "Status unavailable".to_owned(),
         },
-        FontId::proportional(12.5),
-        if reviews.is_some_and(|n| n > 0) {
-            palette(ui).green
-        } else {
-            palette(ui).muted
-        },
-    );
-    widgets::paint_icon(
-        ui.painter(),
-        Rect::from_center_size(
-            pos2(rect.right() - 22.0, rect.top() + 35.0),
-            vec2(18.0, 18.0),
-        ),
-        Icon::Arrow,
-        palette(ui).muted,
-    );
-    if response.gained_focus() {
-        response.scroll_to_me(Some(egui::Align::Center));
+        positive: reviews.is_some_and(|n| n > 0),
+        icon: Icon::Document,
+        selected,
+        path: show_path.then(|| document.path.display().to_string()),
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &document.name)
-    });
-    response
-        .on_hover_text(&document.name)
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
+    .show(ui, egui::Id::unique(("document-row", document.id)))
+}
+
+const TABLE_WIDTH: f32 = 650.;
+const DATE_FROM_RIGHT: f32 = 222.;
+const STATUS_FROM_RIGHT: f32 = 45.;
+
+fn row_heading(ui: &mut Ui, name: &str, date: &str, status: &str) {
+    if ui.available_width() < TABLE_WIDTH {
+        return;
+    }
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::hover());
+    ui.painter().rect_filled(r, 7, palette(ui).canvas);
+    for (text, align, x) in [
+        (name, Align2::LEFT_CENTER, r.left() + 60.),
+        (date, Align2::RIGHT_CENTER, r.right() - DATE_FROM_RIGHT),
+        (status, Align2::RIGHT_CENTER, r.right() - STATUS_FROM_RIGHT),
+    ] {
+        ui.painter().text(
+            pos2(x, r.center().y),
+            align,
+            text,
+            heading(13.),
+            palette(ui).muted,
+        );
+    }
+}
+
+struct HistoryRow<'a> {
+    name: &'a str,
+    subtitle: String,
+    date: String,
+    status: String,
+    icon: Icon,
+    positive: bool,
+    selected: bool,
+    path: Option<String>,
+}
+
+impl HistoryRow<'_> {
+    fn show(self, ui: &mut Ui, id: egui::Id) -> egui::Response {
+        let width = ui.available_width();
+        let table = width >= TABLE_WIDTH;
+        let stacked = width < 454.;
+        let lines = if stacked { 92. } else { 64. };
+        let height = lines + if self.path.is_some() { 22. } else { 0. };
+        let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
+        let response = ui.interact(rect, id, Sense::click());
+        let p = palette(ui);
+        if self.selected || response.hovered() {
+            ui.painter()
+                .rect_filled(rect, 9, if self.selected { p.info_tint } else { p.canvas });
+        }
+        widgets::focus_ring(ui, &response, p.ink);
+        let y = rect.top() + 32.;
+        let right = rect.right();
+        let icon = Rect::from_center_size(pos2(rect.left() + 27., y), vec2(36., 36.));
+        ui.painter().rect_filled(icon, 9, p.info_tint);
+        widgets::paint_icon(ui.painter(), icon.shrink(8.), self.icon, p.accent);
+        let start = rect.left() + 60.;
+        let end = right
+            - if stacked {
+                40.
+            } else if table {
+                DATE_FROM_RIGHT + 112.
+            } else {
+                190.
+            };
+        let label = |ui: &mut Ui, text: RichText, top: f32, x: f32| {
+            let mut cell = ui.new_child(
+                UiBuilder::new().max_rect(Rect::from_min_max(pos2(start, top), pos2(x, top + 22.))),
+            );
+            cell.add(egui::Label::new(text).truncate().selectable(false));
+        };
+        label(
+            ui,
+            RichText::new(self.name).font(heading(15.)),
+            y - 23.,
+            end,
+        );
+        let sub = if table {
+            ui.painter().text(
+                pos2(right - DATE_FROM_RIGHT, y),
+                Align2::RIGHT_CENTER,
+                &self.date,
+                FontId::proportional(14.),
+                p.muted,
+            );
+            self.subtitle.clone()
+        } else {
+            format!("{}   ·   {}", self.subtitle, self.date)
+        };
+        label(ui, RichText::new(sub).size(13.).color(p.muted), y + 2., end);
+        if let Some(path) = self.path {
+            label(
+                ui,
+                RichText::new(path).size(12.).color(p.muted),
+                rect.top() + lines - 2.,
+                right - 20.,
+            );
+        }
+        let (fg, bg) = if self.positive {
+            (p.green, p.green_tint)
+        } else if matches!(self.icon, Icon::Reports) {
+            (p.accent, p.info_tint)
+        } else {
+            (p.muted, p.canvas)
+        };
+        let galley = ui
+            .painter()
+            .layout_no_wrap(self.status.clone(), heading(13.), fg);
+        let size = galley.size() + vec2(20., 8.);
+        let origin = if stacked {
+            pos2(start, y + 26.)
+        } else {
+            pos2(right - STATUS_FROM_RIGHT - size.x, y - size.y / 2.)
+        };
+        ui.painter()
+            .rect_filled(Rect::from_min_size(origin, size), 14, bg);
+        ui.painter().galley(origin + vec2(10., 4.), galley, fg);
+        let arrow = Rect::from_center_size(pos2(right - 20., y), vec2(18., 18.));
+        widgets::paint_icon(
+            ui.painter(),
+            arrow,
+            if self.selected && matches!(self.icon, Icon::Reports) {
+                Icon::Collapse
+            } else {
+                Icon::Arrow
+            },
+            p.accent,
+        );
+        ui.painter().line_segment(
+            [rect.left_bottom(), rect.right_bottom()],
+            Stroke::new(1., p.border),
+        );
+        let name = if matches!(self.icon, Icon::Reports) {
+            format!(
+                "{} · {} · {} · {}",
+                self.name, self.date, self.status, self.subtitle
+            )
+        } else {
+            self.name.to_owned()
+        };
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), self.selected, &name)
+        });
+        response
+            .on_hover_text(name)
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    }
 }
 
 fn format_size(bytes: u64) -> String {

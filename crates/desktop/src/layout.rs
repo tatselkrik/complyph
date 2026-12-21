@@ -15,7 +15,7 @@ pub struct DesktopLayout {
 impl DesktopLayout {
     pub fn new(rect: Rect) -> Self {
         let compact_navigation = rect.width() < 1000.0 || rect.height() < 650.0;
-        let sidebar_width = if compact_navigation { 72.0 } else { 232.0 };
+        let sidebar_width = if compact_navigation { 72.0 } else { 216.0 };
         let margin = if compact_navigation { 16.0 } else { 30.0 };
         let sidebar =
             Rect::from_min_max(rect.min, pos2(rect.left() + sidebar_width, rect.bottom()));
@@ -23,7 +23,7 @@ impl DesktopLayout {
             pos2(sidebar.right(), rect.top()),
             pos2(
                 rect.right(),
-                rect.top() + if compact_navigation { 56.0 } else { 66.0 },
+                rect.top() + if compact_navigation { 56.0 } else { 60.0 },
             ),
         );
         let content = Rect::from_min_max(

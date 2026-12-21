@@ -1155,6 +1155,21 @@ fn library_guide_preserves_search_and_separates_source_actions() -> Result<(), S
         app.preferences.dark_mode = scale > 1.;
         let mut h = Harness::new(w, hgt, scale);
         let browse = h.settle(&mut app);
+        if w == 1440 {
+            let tree = nodes(&browse)?;
+            let visible = tree
+                .values()
+                .filter(|n| {
+                    n.role() == Role::Button
+                        && label(n, &tree) == "Read source"
+                        && bounds(n).is_some_and(|r| h.screen.contains_rect(r))
+                })
+                .count();
+            require(
+                visible >= 2,
+                "Source rows used too much vertical space on desktop.",
+            )?;
+        }
         for hidden in [
             "Maintain library",
             "Check approved sources now",
@@ -1342,6 +1357,43 @@ fn settings_creates_a_verified_private_backup() -> Result<(), String> {
         copies += 1;
     }
     require(copies == 2, "Expected an automatic and a manual backup.")
+}
+
+#[test]
+fn review_history_opens_the_right_reading_and_keeps_notice_clear() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut app, doc, _, review) = review_fixture(&temp.path().join("history"))?;
+    for (width, height, scale) in [(1280, 960, 2.), (1440, 960, 1.)] {
+        let mut h = Harness::new(width, height, scale);
+        app.end_session();
+        app.page = Page::Reports;
+        let output = h.settle(&mut app);
+        let tree = nodes(&output)?;
+        let row = tree
+            .values()
+            .find(|node| {
+                node.role() == Role::Button
+                    && label(node, &tree).contains(&format!("Review #{} · File", review.id))
+            })
+            .ok_or("Review history row missing")?;
+        h.click(&mut app, &label(row, &tree))?;
+        let output = h.click(&mut app, "Open connected review")?;
+        h.inspect(&output, "Reopened report", true)?;
+        assert_eq!(app.selected, Some(doc.id));
+        assert!(app.reader_view.is_retained());
+        let tree = nodes(&output)?;
+        let message = &app.notice.as_ref().ok_or("Missing reading notice")?.text;
+        let rect = |name: &str| {
+            tree.values()
+                .find(|node| label(node, &tree) == name || node.value() == Some(name))
+                .and_then(bounds)
+                .ok_or_else(|| format!("Missing bounds for {name}"))
+        };
+        assert!(rect(message)?.right() < rect("Dismiss")?.left());
+        h.click(&mut app, "Dismiss")?;
+        assert!(app.notice.is_none());
+    }
+    Ok(())
 }
 
 #[test]

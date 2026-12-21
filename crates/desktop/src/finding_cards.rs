@@ -18,11 +18,9 @@ fn status(ui: &Ui, outcome: Outcome) -> (&'static str, Color32, Color32) {
         Outcome::NeedsReview => ("Needs review", palette(ui).amber, palette(ui).amber_tint),
         Outcome::NeedsContext => ("Needs context", palette(ui).amber, palette(ui).amber_tint),
         Outcome::NeedsEvidence => ("Missing evidence", palette(ui).muted, palette(ui).canvas),
-        Outcome::StatedTermMeetsMinimum => (
-            "Meets threshold",
-            palette(ui).accent,
-            palette(ui).green_tint,
-        ),
+        Outcome::StatedTermMeetsMinimum => {
+            ("Meets threshold", palette(ui).green, palette(ui).green_tint)
+        }
         Outcome::OutsideScope => ("Outside scope", palette(ui).muted, palette(ui).canvas),
     }
 }
@@ -104,10 +102,27 @@ fn count_label(state: Outcome, n: usize, short: &str) -> &str {
 }
 
 pub fn outcome_rows(ui: &mut Ui, review: &Review) {
+    // Use the same counts as the text legend. Never infer a pass percentage.
+    if !review.findings.is_empty() {
+        let (bar, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 8.), egui::Sense::hover());
+        let mut offset = 0;
+        for (state, n) in counts(review) {
+            let (_, fg, _) = status(ui, state);
+            let x = |i: usize| bar.left() + bar.width() * i as f32 / review.findings.len() as f32;
+            let segment = egui::Rect::from_min_max(
+                egui::pos2(x(offset), bar.top()),
+                egui::pos2(x(offset + n), bar.bottom()),
+            );
+            ui.painter()
+                .rect_filled(segment.shrink2(egui::vec2(1., 0.)), 2, fg);
+            offset += n;
+        }
+    }
     for (state, n) in counts(review) {
         let (name, color, _) = status(ui, state);
         ui.horizontal(|ui| {
-            ui.spacing_mut().interact_size.y = 22.;
+            ui.set_height(24.);
             let (rect, _) = ui.allocate_exact_size(egui::vec2(20., 20.), egui::Sense::hover());
             paint_status(ui.painter(), rect.center(), state, color);
             ui.label(count_label(state, n, name));
@@ -130,21 +145,29 @@ pub fn summary(ui: &mut Ui, review: &Review) {
                 );
                 ui.separator();
                 for (state, n) in counts(review) {
-                    let (short, color, _) = status(ui, state);
+                    let (short, color, tint) = status(ui, state);
                     let label = count_label(state, n, short);
-                    let mut job = egui::text::LayoutJob::default();
-                    job.append(
-                        &format!("{n}  {label}"),
-                        24.0,
-                        egui::TextFormat {
-                            font_id: heading(14.0),
-                            color: palette(ui).ink,
-                            ..Default::default()
-                        },
+                    // Reserve the entire pill in the wrapping layout. A nested frame
+                    // starts at the cursor even when the remaining space is too small.
+                    let text = format!("{n}  {label}");
+                    let galley = ui
+                        .painter()
+                        .layout_no_wrap(text, heading(14.), palette(ui).ink);
+                    let (rect, response) = ui.allocate_exact_size(
+                        galley.size() + egui::vec2(44., 10.),
+                        egui::Sense::hover(),
                     );
-                    let response = ui.add(egui::Label::new(job).extend());
-                    let center = response.rect.left_center() + egui::vec2(9.0, 0.0);
-                    paint_status(ui.painter(), center, state, color);
+                    ui.painter().rect_filled(rect, 14, tint);
+                    paint_status(
+                        ui.painter(),
+                        rect.left_center() + egui::vec2(19., 0.),
+                        state,
+                        color,
+                    );
+                    let mut cell = ui.new_child(egui::UiBuilder::new().max_rect(
+                        egui::Rect::from_min_size(rect.min + egui::vec2(34., 5.), galley.size()),
+                    ));
+                    cell.add(egui::Label::new(galley).extend());
                     response.on_hover_text(state.label());
                 }
             });
@@ -184,7 +207,7 @@ impl Selection {
     pub fn header(&mut self, ui: &mut Ui, review: &Review) -> Vec<usize> {
         let previous = self.filter;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Findings").font(heading(21.0)));
+            widgets::section(ui, widgets::Icon::Review, "Findings");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 egui::ComboBox::from_id_salt("finding-outcomes")
                     .width(160.0)

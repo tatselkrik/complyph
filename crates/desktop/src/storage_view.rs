@@ -278,7 +278,6 @@ impl ComplyApp {
         });
         self.page_header(
             ui,
-            "SETTINGS",
             "Storage and privacy",
             "Manage saved history on this computer.",
         );

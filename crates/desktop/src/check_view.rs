@@ -119,7 +119,13 @@ impl CheckView {
             if self.result.is_none() {
                 if let Some(screen) = &mut self.screen {
                     screen.refresh(catalog);
-                    return screen.show(ui, &mut self.context, &mut self.editing);
+                    return widgets::card(ui)
+                        .inner_margin(16)
+                        .show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
+                            screen.show(ui, &mut self.context, &mut self.editing)
+                        })
+                        .inner;
                 }
                 widgets::muted(
                     ui,

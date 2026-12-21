@@ -103,12 +103,12 @@ impl Screen {
         let other = ordered.len() - flags - uncertain;
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Automatic flags").font(heading(20.)));
+            widgets::section(ui, widgets::Icon::Review, "Automatic flags");
             widgets::pill(
                 ui,
                 "Review not saved",
-                palette(ui).muted,
-                palette(ui).canvas,
+                palette(ui).accent,
+                palette(ui).info_tint,
                 false,
             );
         });
@@ -160,7 +160,7 @@ impl Screen {
                     };
                     ui.horizontal_wrapped(|ui|{
                         widgets::pill(ui,label,fg,bg,true);
-                        ui.label(RichText::new(&f.title).strong());
+                        ui.label(RichText::new(&f.title).font(heading(17.)));
                     });
                     if f.outcome==Outcome::NeedsReview {
                         ui.label(&f.explanation);
@@ -172,7 +172,10 @@ impl Screen {
                         widgets::muted(ui,"Check the full wording for conditions, missing context or conflicting figures.");
                     }
                     let first=&f.evidence[0];
-                    ui.label(format!("“{}”",first.text));
+                    egui::Frame::new().inner_margin(12).corner_radius(8).fill(palette(ui).info_tint).show(ui,|ui|{
+                        ui.set_min_width(ui.available_width());
+                        ui.label(RichText::new(format!("“{}”",first.text)).color(palette(ui).ink));
+                    });
                     widgets::muted(ui,&format!("{}  ·  {}",first.location.label(),f.article));
                     ui.horizontal_wrapped(|ui|{
                         if widgets::secondary(ui,"View passage").clicked(){

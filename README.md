@@ -13,11 +13,13 @@
 <p align="center"><strong>Philippine compliance review, on your computer.</strong><br>
 Inspect document text beside findings, follow evidence to its original location, and read the supporting legal provision offline.</p>
 
-![ComplyPH connected review with highlighted synthetic evidence](docs/screenshots/complyph-review.png)
+![Review overview with four fictional documents and a summary of the latest saved review](docs/screenshots/workspace-overview.png)
 
-<p align="center"><sub>The Review workspace with fictional test data.</sub></p>
+<p align="center"><sub>Development build after 0.18.0 · Fictional documents</sub></p>
 
-[Overview](docs/screenshots/complyph-overview.png) · [Dark mode](docs/screenshots/complyph-review-dark.png) · [Offline provision viewer](docs/screenshots/complyph-provision.png)
+**In development** — The navy and gold sidebar keeps the current section visible. Open a document to see [automatic flags beside the highlighted passage](docs/screenshots/workspace-flags.png). In a narrow window, switch between **Document text** and **Findings** without leaving the review. **Documents** and **Reports** group saved files and reviews by row, with dates and status labels.
+
+[0.18.0 review](docs/screenshots/complyph-review.png) · [0.18.0 overview](docs/screenshots/complyph-overview.png) · [0.18.0 dark mode](docs/screenshots/complyph-review-dark.png) · [Offline provision viewer](docs/screenshots/complyph-provision.png)
 
 ## About
 
