@@ -82,6 +82,10 @@ impl Topic {
                     "One-time review keeps the current reading in memory until you end it, switch files or exit. Switching pages leaves it open. Next file discards unsaved work and opens the next selection. An enabled watched folder still records file entries automatically.",
                 ),
                 (
+                    "Back up saved work on Windows",
+                    "In Settings, choose Create encrypted backup. Keep the whole folder under backups, including workspace.key. Use the same Windows profile on this PC. In an empty workspace, choose Import an existing workspace and select the backup folder. Back up original files and exports separately.",
+                ),
+                (
                     "Compare versions",
                     "Open a saved entry and choose Version history / compare… from Document actions. Add revised document saves that revision. At the same path, save the changed reading to keep a new version. Select two readings to compare.",
                 ),

@@ -37,6 +37,14 @@ fn open_read_only(database: &FileGuard) -> Result<Connection> {
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
     )?;
     database.check_database_files()?;
+    #[cfg(windows)]
+    if database
+        .path()
+        .file_name()
+        .is_some_and(|name| name == "workspace.sqlite3")
+    {
+        crate::protection::unlock(&connection, database)?;
+    }
     Ok(connection)
 }
 
@@ -45,7 +53,7 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
     require_local_storage(source)?;
     require_local_storage(target)?;
     if !has_workspace(target) {
-        return import(source, target);
+        return import_inner(source, target, cfg!(windows));
     }
     if source.canonicalize()? == target.canonicalize()? {
         return Err(WorkspaceError::InvalidDocument(
@@ -97,6 +105,25 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
         }
         database.check_database_files()?;
     }
+    // A private-only snapshot can live inside this workspace. Stage it before
+    // moving anything and leave the public library and other backups in place.
+    #[cfg(windows)]
+    if !source.join("library/catalog.sqlite3").try_exists()? {
+        let backups = target.join("backups");
+        secure_directory(&backups)?;
+        let id = format!("{}-{}", std::process::id(), crate::now());
+        let incoming = import_inner(source, &backups.join(format!("restore-{id}")), true)?;
+        let previous = backups.join(format!("empty-{id}"));
+        secure_directory(&previous)?;
+        let saved = previous.join("private");
+        let active = target.join("private");
+        fs::rename(&active, &saved)?;
+        if let Err(error) = fs::rename(&incoming.private_dir, &active) {
+            fs::rename(&saved, &active)?;
+            return Err(error.into());
+        }
+        return Ok(WorkspacePaths::under(target));
+    }
     let backup = target.with_file_name(format!(
         "ComplyPH-empty-before-import-{}-{}",
         std::process::id(),
@@ -108,7 +135,7 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
         ));
     }
     fs::rename(target, &backup)?;
-    match import(source, target) {
+    match import_inner(source, target, cfg!(windows)) {
         Ok(paths) => Ok(paths),
         Err(error) => {
             if let Err(restore) = fs::rename(&backup, target) {
@@ -124,6 +151,10 @@ pub fn import_into_empty(source: &Path, target: &Path) -> Result<WorkspacePaths>
 
 /// Never merges/replaces an active workspace. Originals, references and legacy databases stay put.
 pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
+    import_inner(source, target, false)
+}
+
+fn import_inner(source: &Path, target: &Path, _protect: bool) -> Result<WorkspacePaths> {
     require_local_storage(source)?;
     require_local_storage(target)?;
     if !source.join("private/workspace.sqlite3").is_file() {
@@ -194,26 +225,43 @@ pub fn import(source: &Path, target: &Path) -> Result<WorkspacePaths> {
             }
             let before: i64 = input.query_row("PRAGMA data_version", [], |r| r.get(0))?;
             let destination = complyph_paths::protected_file(&destination)?;
-            let mut output = destination.open_database(|path| -> Result<_> {
-                Ok(Connection::open_with_flags(
-                    path,
-                    OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-                )?)
-            })?;
-            original.check_database_files()?;
-            {
-                let backup = rusqlite::backup::Backup::new(&input, &mut output)?;
-                let deadline = Instant::now() + Duration::from_secs(30);
-                loop {
-                    if matches!(backup.step(256)?, rusqlite::backup::StepResult::Done) {
-                        break;
+            let plain_copy = || -> Result<Connection> {
+                let mut output = destination.open_database(|path| -> Result<_> {
+                    Ok(Connection::open_with_flags(
+                        path,
+                        OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+                    )?)
+                })?;
+                original.check_database_files()?;
+                {
+                    let backup = rusqlite::backup::Backup::new(&input, &mut output)?;
+                    let deadline = Instant::now() + Duration::from_secs(30);
+                    loop {
+                        if matches!(backup.step(256)?, rusqlite::backup::StepResult::Done) {
+                            break;
+                        }
+                        if Instant::now() > deadline {
+                            return Err(WorkspaceError::InvalidDocument("Migration timed out. Close the old app and try again; its data remains intact.".into()));
+                        }
+                        std::thread::sleep(Duration::from_millis(10));
                     }
-                    if Instant::now() > deadline {
-                        return Err(WorkspaceError::InvalidDocument("Migration timed out. Close the old app and try again; its data remains intact.".into()));
-                    }
-                    std::thread::sleep(Duration::from_millis(10));
                 }
-            }
+                Ok(output)
+            };
+            #[cfg(windows)]
+            let output = if relative == "private/workspace.sqlite3"
+                && (_protect
+                    || original
+                        .path()
+                        .with_file_name("workspace.key")
+                        .try_exists()?)
+            {
+                crate::protection::export(&original, &destination)?
+            } else {
+                plain_copy()?
+            };
+            #[cfg(not(windows))]
+            let output = plain_copy()?;
             original.check_database_files()?;
             destination.check_database_files()?;
             let after: i64 = input.query_row("PRAGMA data_version", [], |r| r.get(0))?;

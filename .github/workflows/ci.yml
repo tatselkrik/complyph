@@ -185,7 +185,7 @@ jobs:
     runs-on: windows-latest
     env:
       COMPLYPH_REQUIRE_READER_OCR: "1"
-    timeout-minutes: 60
+    timeout-minutes: 95
     steps:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -196,6 +196,12 @@ jobs:
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt --component clippy
       - name: Check formatting
         run: cargo fmt --all --check
+      - name: Select native Windows Perl for bundled OpenSSL
+        shell: pwsh
+        run: |
+          $perl = 'C:\Strawberry\perl\bin'
+          if (Test-Path -LiteralPath "$perl\perl.exe") { $perl >> $env:GITHUB_PATH }
+          else { perl -e 'die unless $^O eq "MSWin32"' }
       - name: Verify synthetic reader fuzz seeds and replay
         if: ${{ !inputs.reader_only }}
         shell: pwsh

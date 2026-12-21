@@ -112,6 +112,8 @@ fn database_drive_policy_checks_mapped_drives_and_rejects_network_prefixes() {
 pub fn has_workspace(root: &Path) -> bool {
     root.join("private/workspace.sqlite3").is_file()
         || root.join("library/catalog.sqlite3").is_file()
+        || root.join("private/workspace.key").exists()
+        || root.join("private/workspace.key.pending").exists()
 }
 
 pub fn storage_plan() -> Result<StoragePlan, LocationError> {

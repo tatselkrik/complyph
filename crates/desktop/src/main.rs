@@ -39,6 +39,11 @@ fn main() -> eframe::Result {
         .map(WorkspacePaths::under)
         .map(Ok)
         .unwrap_or_else(WorkspacePaths::default_location);
+    #[cfg(windows)]
+    let paths = paths.and_then(|paths| {
+        complyph_core::protection::protect(&paths)?;
+        Ok(paths)
+    });
     let options = eframe::NativeOptions {
         viewport: layout::native_viewport().with_icon(
             eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png"))
@@ -62,6 +67,38 @@ fn main() -> eframe::Result {
 fn parse_arguments() -> Option<PathBuf> {
     let mut arguments = std::env::args_os().skip(1);
     match arguments.next() {
+        #[cfg(windows)]
+        Some(command) if command == "--protect-workspace" || command == "--verify-workspace" => {
+            let args = arguments.collect::<Vec<_>>();
+            let result = (|| -> complyph_core::Result<()> {
+                let root = match args.as_slice() {
+                    [] => complyph_core::default_workspace_target()?,
+                    [flag, path] if flag == "--data-dir" && !path.is_empty() => PathBuf::from(path),
+                    _ => {
+                        return Err(complyph_core::WorkspaceError::InvalidDocument(
+                            "Expected an optional --data-dir PATH.".into(),
+                        ));
+                    }
+                };
+                let paths = WorkspacePaths::under(root);
+                if command == "--protect-workspace" {
+                    if !paths.database.is_file() {
+                        return Err(complyph_core::WorkspaceError::InvalidDocument(
+                            "Choose an existing private workspace.".into(),
+                        ));
+                    }
+                    complyph_core::protection::protect(&paths)?;
+                    drop(complyph_core::Workspace::open(&paths)?);
+                }
+                complyph_core::protection::verify(&paths)
+            })();
+            if let Err(error) = result {
+                eprintln!("{error}");
+                std::process::exit(2);
+            }
+            println!("Encrypted workspace verified.");
+            std::process::exit(0);
+        }
         Some(argument) if argument == "--ai-safety-check" => {
             if let Err(error) = ai_safety::run_cli(arguments.collect()) {
                 eprintln!("{error}");

@@ -696,6 +696,19 @@ with sqlite3.connect(pathlib.Path(os.environ['COMPLYPH_RELEASED_DATA'])/'private
  assert db.execute('SELECT COUNT(*) FROM review_version_links WHERE reading_id IS NOT NULL').fetchone()[0]==0
 '@ | python -
 if ($LASTEXITCODE -ne 0) { throw 'Released schema-5 upgrade lost original readings, reports or reviewer history.' }
+# Encrypt the populated legacy fixture, reopen the active copy and its independent backup,
+# and compare the actual reviewer history returned by all three reads.
+Invoke-UpgradeDiagnostic @('--protect-workspace','--data-dir',$releasedData)
+Invoke-UpgradeDiagnostic @('--verify-workspace','--data-dir',$releasedData)
+$protectedCopies = @(Get-ChildItem -LiteralPath (Join-Path $releasedData 'backups') -Directory -Filter 'private-*')
+if ($protectedCopies.Count -ne 1) { throw 'Missing verified pre-conversion backup.' }
+foreach ($copy in @($releasedData,$protectedCopies[0].FullName)) {
+    Invoke-UpgradeDiagnostic @('--verify-workspace','--data-dir',$copy)
+    $stateCopy = Join-Path $fixtureRoot ("protected-" + [guid]::NewGuid().ToString('N') + '.json')
+    Invoke-UpgradeDiagnostic @('--review-state',"$($released.id)",'--output',$stateCopy,'--data-dir',$copy)
+    python -c 'import json,pathlib,sys; a,b=[json.loads(pathlib.Path(p).read_bytes()) for p in sys.argv[1:]]; a.pop("captured_at"); b.pop("captured_at"); assert a==b' (Join-Path $fixtureRoot 'released-migrated-state.json') $stateCopy
+    if ($LASTEXITCODE -ne 0) { throw 'Encrypted review history differs from original.' }
+}
 if ((Get-FileHash -LiteralPath (Join-Path $releasedData 'library/catalog.sqlite3') -Algorithm SHA256).Hash -ne $releasedPublicHash) { throw 'Private revision migration changed the released legal catalog.' }
 if ((Get-FileHash -LiteralPath $releasedOriginal -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root 'examples/Synthetic revision original.docx') -Algorithm SHA256).Hash) { throw 'Released workspace migration changed an original.' }
 $cleanup = Start-Process -FilePath (Join-Path $freshDirectory 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru

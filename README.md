@@ -41,6 +41,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Private document reader:** local extraction, text search, location navigation and content-hash-validated caching. Original files remain in place.
 - **Document versions:** explicitly link revisions, retain complete extracted readings, compare text changes and reopen each version’s own reviews and follow-up history.
 - **Finding comparison:** compare selected reviews with visible scope/source/method differences; corrected numeric results never inherit earlier resolved statuses. Export comparison PDF or full JSON locally.
+- **Windows workspace protection (development)** — Saved work and private backups use SQLCipher. Windows unlocks them for your existing profile without another password. [Backup and recovery](#windows-backup-and-recovery).
 - **One-time review (development)** — Open a document, inspect flags and end the session without adding it to Documents. Save a reading for comparison or save the full review when you need a record.
 - **Legal library and offline guide (development)** — Start in **Browse** to search saved sources and check their dates. Use **Updates** for approved online checks and **Advanced** to import or maintain references. Open **User guide** from the sidebar or press **F1** for help with the current page.
 - **Automatic flags (development)** — Opening a readable file brings possible issues and uncertain terms to the front. Inspect evidence first, then decide which checks apply. Save a report only when needed.
@@ -158,7 +159,17 @@ Saving keeps the local file reference, extracted text and reading metadata. A sa
 
 Development builds keep AI previews local. Redaction can miss identifiers. The independent source-updater helper receives public URLs only. Opening supporting provisions stays offline. There is no telemetry or hosted ComplyPH backend.
 
-Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
+Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. This is a single-user workspace. The published 0.18.0 installer stores plain SQLite files. The development Windows desktop encrypts the private database on first use. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
+
+### Windows backup and recovery
+
+The development desktop verifies an encrypted backup under %ProgramData%\ComplyPH\backups before switching an existing private database to SQLCipher. The active file and each backup need their matching private/workspace.key. Windows DPAPI protects that key for your Windows profile. Older builds cannot open the converted database.
+
+1. In **Settings**, choose **Create encrypted backup**. Keep the entire new folder together. Each backup is a snapshot, so it retains records even if you later remove them from Documents.
+2. To restore, use the same Windows profile on this PC. In an empty workspace choose **Settings → Import an existing workspace** and select the folder containing private. ComplyPH checks the copy and keeps the public library in place for a private-only backup.
+3. If the key is missing or the profile cannot unlock it, keep the original files intact. Recover the matching pair or use a complete backup. Losing the Windows profile can make all its copies unreadable. A backup on the same drive cannot recover a failed drive.
+
+Original documents, exports, the public catalog and earlier copies elsewhere are outside this protection. Conversion does not securely erase old disk sectors. Another program running as you can still access unlocked data. Keep Windows and your account secure. Developer diagnostics can create plaintext fixtures and must use synthetic inputs. The Windows options **--protect-workspace** and **--verify-workspace** accept **--data-dir PATH** for an existing workspace.
 
 Workspace import now accepts the current library format and checks SQLite companion files before and after opening each database. On Windows, keep the workspace, library and import source on a local drive. The [file access guide](docs/FILE_ACCESS.md) covers the limits of these checks and the new packaging check for Windows DLL imports.
 
@@ -170,7 +181,7 @@ Source checks require Windows AppContainer or supported Linux Landlock/seccomp c
 
 ## Build from source
 
-Use the toolchain pinned in `rust-toolchain.toml`. Install [Git](https://git-scm.com/downloads) and [Rust](https://rustup.rs). On Windows, install the Microsoft Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK, and use the MSVC Rust toolchain. Linux development requires a C compiler, `pkg-config`, X11/Wayland development libraries and OpenGL support. SQLite and application fonts are bundled. The Windows OCR package also includes native PDFium/Tesseract libraries and English recognition data; their licences accompany the runtime.
+Use the toolchain pinned in `rust-toolchain.toml`. Install [Git](https://git-scm.com/downloads) and [Rust](https://rustup.rs). On Windows, install the Microsoft Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK, and use the MSVC Rust toolchain. Add native Windows Perl (such as Strawberry Perl) to PATH for the OpenSSL build bundled with SQLCipher. Linux development requires a C compiler, `pkg-config`, X11/Wayland development libraries and OpenGL support. SQLite and application fonts are bundled. The Windows OCR package also includes native PDFium/Tesseract libraries and English recognition data; their licences accompany the runtime.
 
 ```sh
 git clone https://github.com/tatselkrik/complyph.git

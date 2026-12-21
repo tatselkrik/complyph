@@ -22,4 +22,7 @@ similar = "=2.7.0"
 tempfile.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+rusqlite = { workspace = true, features = ["bundled-sqlcipher-vendored-openssl"] }
+url.workspace = true
+zeroize = "=1.9.1"
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security_Cryptography"] }

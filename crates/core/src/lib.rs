@@ -5,6 +5,8 @@ pub mod document_comparison;
 pub mod document_history;
 pub mod folder_watch;
 pub mod migration;
+#[cfg(windows)]
+pub mod protection;
 pub mod review_workflow;
 #[cfg(test)]
 mod snapshot_tests;
@@ -334,6 +336,8 @@ impl Workspace {
         complyph_paths::require_local_storage(&paths.root)?;
         complyph_paths::require_local_storage(&paths.database)?;
         complyph_paths::secure_directory(&paths.root)?;
+        #[cfg(windows)]
+        protection::check_pair(&paths.database)?;
         let database = complyph_paths::protected_file(&paths.database)?;
         let mut connection = database.open_database(|path| -> Result<_> {
             Ok(Connection::open_with_flags(
@@ -341,6 +345,8 @@ impl Workspace {
                 OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
             )?)
         })?;
+        #[cfg(windows)]
+        protection::unlock(&connection, &database)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         // Serialize schema inspection with migrations, including concurrent first opens.
         let transaction =

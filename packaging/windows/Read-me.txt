@@ -110,8 +110,20 @@ or ambiguous locations use the workspace folder picker. Settings can import an
 old workspace only into an empty destination; existing data is preserved.
 
 This fixed path is restricted to its owning account, SYSTEM and Administrators;
-it is not a shared multi-user store. SQLite is not encrypted by the app. Removing
-a document entry deletes its cache, reports and tracking history, preserving the original file.
+use one Windows account. The updated Windows desktop encrypts saved work with
+SQLCipher and protects its key with Windows DPAPI. On first conversion it checks
+an encrypted copy under backups before switching. Older builds cannot read it.
+
+Settings > Create encrypted backup saves a private snapshot under backups.
+Keep each entire folder, including private\workspace.key. To restore, use the
+same Windows profile on this PC, open an empty workspace and choose Settings >
+Import an existing workspace. Select the folder that contains private.
+Keep the originals if unlocking fails. Losing the profile may prevent recovery.
+Snapshots retain earlier records. They do not include the public legal library,
+original files or exports. Protect those and any older plaintext copies separately.
+Applications running as you can still access saved data.
+
+Removing a document entry deletes its cache, reports and tracking history, preserving the original file.
 Uninstall preserves active data, backups and original documents.
 
 Offline checking and AI previews stay local. Live AI review is unavailable.

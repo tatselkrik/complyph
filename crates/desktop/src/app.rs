@@ -1303,8 +1303,18 @@ impl ComplyApp {
             ui.horizontal(|ui| { widgets::icon(ui,Icon::Lock,22.0,palette(ui).ink); ui.label(RichText::new("Stored on this computer").font(heading(19.0))); });
             ui.add_space(8.0);
             widgets::muted(ui,"The workspace stores document references, extracted text, preferences and saved findings locally. Original files stay in place. AI review is a future preview. Document sharing is disabled.");
+            #[cfg(windows)]
+            if let Some(paths)=&self.paths {
+                widgets::muted(ui,"Windows protects saved reviews and private backups. You need this Windows profile on this PC to open them. Originals, exports and the legal library are separate.");
+                if widgets::secondary(ui,"Create encrypted backup").clicked() {
+                    self.notice=Some(match complyph_core::protection::backup(paths) {
+                        Ok(folder)=>Notice{text:format!("Private backup verified. Keep the whole folder together. {}",folder.display()),error:false},
+                        Err(error)=>Notice{text:error.to_string(),error:true},
+                    });
+                }
+            }
             if widgets::secondary(ui,"Import an existing workspace…").clicked() {self.workspace_picker.pick_directory();}
-            widgets::muted(ui,"For a workspace stored elsewhere: choose the folder containing private and library. Import only into an empty workspace; originals and old databases are preserved.");
+            widgets::muted(ui,"Choose the backup or workspace folder containing private. Import requires an empty workspace. Original files stay in place.");
             if let Some(paths) = &self.paths {
                 ui.add_space(10.0);
                 widgets::eyebrow(ui,"WORKSPACE LOCATION");

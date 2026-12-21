@@ -1309,6 +1309,40 @@ fn reader_navigation_returns_to_the_saved_passage() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+#[test]
+fn settings_creates_a_verified_private_backup() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let (app, doc, _, _) = review_fixture(&temp.path().join("protected"))?;
+    let paths = app.paths.clone().unwrap();
+    drop(app);
+    complyph_core::protection::protect(&paths).map_err(|e| e.to_string())?;
+    let mut app = ComplyApp::new(Ok(paths.clone()));
+    app.page = Page::Settings;
+    let mut h = Harness::new(1280, 820, 1.);
+    let output = h.click(&mut app, "Create encrypted backup")?;
+    h.inspect(&output, "Private backup", true)?;
+    require(
+        app.notice
+            .as_ref()
+            .is_some_and(|n| !n.error && n.text.contains("backup verified")),
+        "The backup was not confirmed.",
+    )?;
+    let backups = std::fs::read_dir(paths.root.join("backups")).unwrap();
+    let mut copies = 0;
+    for entry in backups {
+        let copy = WorkspacePaths::under(entry.unwrap().path());
+        complyph_core::protection::verify(&copy).map_err(|e| e.to_string())?;
+        let w = Workspace::open(&copy).map_err(|e| e.to_string())?;
+        require(
+            w.documents().unwrap()[0].id == doc.id,
+            "Saved document missing.",
+        )?;
+        copies += 1;
+    }
+    require(copies == 2, "Expected an automatic and a manual backup.")
+}
+
 #[test]
 fn dark_workspace_reopens_the_latest_review_and_switches_back() -> Result<(), String> {
     let temp = tempfile::tempdir().unwrap();
