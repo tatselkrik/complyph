@@ -57,7 +57,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |creation| {
             theme::install(&creation.egui_ctx);
-            let app = app::ComplyApp::new(paths);
+            let app = app::ComplyApp::start(paths);
             creation.egui_ctx.set_theme(app.preferred_theme());
             Ok(Box::new(app))
         }),

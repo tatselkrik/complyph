@@ -1103,6 +1103,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         return Err("The original fixture changed.".into());
     }
     session_checks(root)?;
+    storage_checks(root)?;
     let keyboard = keyboard_checks(&mut app, &doc, &saved, &review)?;
     let recovery = recovery_checks(&mut app, &doc, &review, bytes)?;
     require(
@@ -1110,7 +1111,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         "The original synthetic bytes were not restored.",
     )?;
     Ok(
-        serde_json::json!({"profile":PROFILE,"one_time_review_passed":true,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
+        serde_json::json!({"profile":PROFILE,"one_time_review_passed":true,"storage_cleanup_passed":true,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
     )
 }
 
@@ -1454,5 +1455,106 @@ fn new_reading_flags_first_and_only_saves_explicit_hr_decisions() -> Result<(), 
             19
         );
     }
+    Ok(())
+}
+
+#[test]
+fn storage_preview_confirm_and_cancel_preserve_the_right_history() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    storage_checks(temp.path())
+}
+
+fn storage_checks(root: &Path) -> Result<(), String> {
+    use complyph_core::storage::Retention;
+    let (app, doc, _, review) = review_fixture(&root.join("storage"))?;
+    let original = fs::read(&doc.path).map_err(|e| e.to_string())?;
+    let paths = app.paths.clone().ok_or("Storage fixture missing")?;
+    drop(app);
+    #[cfg(windows)]
+    complyph_core::protection::protect(&paths).map_err(|e| e.to_string())?;
+    let mut app = ComplyApp::start(Ok(paths.clone()));
+    let other = root.join("storage/Second synthetic.pdf");
+    fs::write(&other, b"Second synthetic original").map_err(|e| e.to_string())?;
+    let workspace = app
+        .workspace
+        .as_ref()
+        .ok_or("Storage fixture did not open")?;
+    let second = workspace
+        .register_document(&other)
+        .map_err(|e| e.to_string())?;
+    app.documents = workspace.documents().map_err(|e| e.to_string())?;
+    app.page = Page::Settings;
+    let mut h = Harness::new(1280, 880, 1.);
+    h.click(&mut app, "Manage storage")?;
+    for (width, height, scale, dark) in [(1440, 960, 1., false), (1280, 960, 2., true)] {
+        app.preferences.dark_mode = dark;
+        let mut view = Harness::new(width, height, scale);
+        let output = view.settle(&mut app);
+        view.inspect(&output, "Storage and privacy", true)?;
+    }
+    app.preferences.dark_mode = false;
+    let retention = |app: &ComplyApp| {
+        app.workspace
+            .as_ref()
+            .ok_or("Storage unavailable")?
+            .storage()
+            .map(|s| s.retention)
+            .map_err(|e| e.to_string())
+    };
+    h.click(&mut app, "7 days")?;
+    h.click(&mut app, "Review schedule…")?;
+    h.click(&mut app, "Cancel")?;
+    require(
+        retention(&app)? == Retention::Keep,
+        "Cancel enabled retention",
+    )?;
+    h.click(&mut app, "Review schedule…")?;
+    h.click(&mut app, "Enable cleanup")?;
+    require(
+        retention(&app)? == Retention::Week && app.documents.len() == 2,
+        "Cleanup must wait until startup",
+    )?;
+    h.click(&mut app, "Keep until removed")?;
+    h.click(&mut app, "Turn off cleanup")?;
+    require(
+        retention(&app)? == Retention::Keep,
+        "Retention was not disabled",
+    )?;
+    h.click(&mut app, &format!("#{}  {}", second.id, second.name))?;
+    h.click(&mut app, "Remove selected…")?;
+    h.click(&mut app, "Remove history")?;
+    require(
+        app.documents.len() == 1 && app.documents[0].id == doc.id,
+        "Selection removed the wrong history",
+    )?;
+    h.click(&mut app, "Clear all history…")?;
+    h.click(&mut app, "Cancel")?;
+    require(
+        app.workspace
+            .as_ref()
+            .unwrap()
+            .review_workflow(review.id)
+            .is_ok(),
+        "Cancelling cleanup removed a review",
+    )?;
+    app.selected = Some(doc.id);
+    h.click(&mut app, "Clear all history…")?;
+    h.click(&mut app, "Remove history")?;
+    require(
+        app.documents.is_empty() && !app.active(),
+        "Cleanup left an active entry",
+    )?;
+    drop(app);
+    let reopened = Workspace::open(&paths).map_err(|e| e.to_string())?;
+    require(
+        reopened.documents().map_err(|e| e.to_string())?.is_empty()
+            && reopened.review_workflow(review.id).is_err(),
+        "Cleanup did not persist",
+    )?;
+    require(
+        fs::read(doc.path).map_err(|e| e.to_string())? == original
+            && fs::read(other).map_err(|e| e.to_string())? == b"Second synthetic original",
+        "Cleanup changed an original",
+    )?;
     Ok(())
 }

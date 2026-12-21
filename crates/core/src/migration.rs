@@ -270,6 +270,10 @@ fn import_inner(source: &Path, target: &Path, _protect: bool) -> Result<Workspac
                     "The old workspace changed during migration. Close its app and retry.".into(),
                 ));
             }
+            // An imported workspace must never inherit automatic deletion consent.
+            if relative == "private/workspace.sqlite3" && version >= 1 {
+                crate::storage::disarm_import(&output)?;
+            }
             let integrity: String = output.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
             if integrity != "ok" {
                 return Err(WorkspaceError::InvalidDocument(

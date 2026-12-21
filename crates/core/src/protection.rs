@@ -267,7 +267,7 @@ pub(crate) fn export(source: &FileGuard, destination: &FileGuard) -> Result<Conn
     drop(db);
     destination.file().sync_all()?;
     verify_pair(destination.path(), &key)?;
-    let db = open(destination, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let db = open(destination, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     apply_key(&db, &key)?;
     Ok(db)
 }

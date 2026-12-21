@@ -15,6 +15,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 #[path = "desktop_quality.rs"]
 pub(crate) mod quality;
+#[path = "storage_view.rs"]
+mod storage_view;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum ReviewPane {
@@ -116,6 +118,7 @@ pub struct ComplyApp {
     receiver: Receiver<Message>,
     choosing: bool,
     notice: Option<Notice>,
+    storage: Option<storage_view::StorageView>,
     pending_remove: Option<i64>,
     remove_focus: Option<i64>,
     file_dialog: FileDialog,
@@ -159,6 +162,7 @@ impl ComplyApp {
             receiver,
             choosing: false,
             notice: None,
+            storage: None,
             pending_remove: None,
             remove_focus: None,
             file_dialog: FileDialog::new()
@@ -218,6 +222,7 @@ impl ComplyApp {
     }
 
     fn navigate(&mut self, page: Page) {
+        self.storage = None;
         self.focus_search = false;
         self.page = page;
         self.preferences.last_page = page.key().to_owned();
@@ -1236,6 +1241,10 @@ impl ComplyApp {
     }
 
     fn settings_page(&mut self, ui: &mut Ui) {
+        if self.storage.is_some() {
+            self.storage_page(ui);
+            return;
+        }
         self.page_header(
             ui,
             "PREFERENCES",
@@ -1285,6 +1294,14 @@ impl ComplyApp {
             self.save_preferences();
         }
         ui.add_space(18.0);
+        widgets::card(ui).show(ui,|ui|{
+            ui.set_min_width(ui.available_width());
+            ui.label(RichText::new("Storage and privacy").font(heading(19.)));
+            widgets::muted(ui,"See what is saved, remove history or set an automatic cleanup period. One-time reviews stay out of saved history.");
+            ui.add_space(8.);
+            if widgets::secondary(ui,"Manage storage").clicked(){ self.reload_storage(); }
+        });
+        ui.add_space(18.);
         self.ai_safety.show(ui);
         ui.add_space(18.0);
         widgets::card(ui).show(ui, |ui| {
@@ -1494,7 +1511,7 @@ impl ComplyApp {
                 self.show_notice(ui);self.review(ui);return;
             }
             let library_key = (self.page == Page::Library).then(|| self.library_view.scroll_key());
-            ScrollArea::vertical().id_salt(("main",self.page.key(),library_key)).auto_shrink([false,false]).show(ui,|ui| {
+            ScrollArea::vertical().id_salt(("main",self.page.key(),library_key,self.storage.is_some())).auto_shrink([false,false]).show(ui,|ui| {
                 if let Some(error) = &self.startup_error {
                     widgets::title(ui,"Your workspace needs attention.");
                     ui.add_space(15.0);

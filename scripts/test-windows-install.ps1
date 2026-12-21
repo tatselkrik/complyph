@@ -535,6 +535,7 @@ if (!$desktopProcess.WaitForExit(300000)) { $desktopProcess.Kill($true); throw '
 if ($desktopProcess.ExitCode -ne 0) { throw ('Installed desktop-quality workflows failed: ' + $desktopErrors.GetAwaiter().GetResult()) }
 $desktopQuality = Get-Content -LiteralPath $desktopOutput -Raw | ConvertFrom-Json
 if ($desktopQuality.profile -ne 'initial-desktop-quality-v1' -or $desktopQuality.version -ne '0.18.0' -or $desktopQuality.layout_cases.Count -ne 12 -or $desktopQuality.keyboard_cases.Count -ne 5 -or $desktopQuality.recovery_cases.Count -ne 3) { throw 'Incomplete desktop-quality evidence.' }
+if ($desktopQuality.storage_cleanup_passed -ne $true) { throw 'Installed retention and cleanup checks did not pass.' }
 foreach ($case in $desktopQuality.layout_cases) { if ($case.passed -ne $true -or $case.scenarios -ne 14) { throw 'A desktop layout scenario failed.' } }
 foreach ($case in @($desktopQuality.keyboard_cases) + @($desktopQuality.recovery_cases)) { if ($case.passed -ne $true) { throw "Failed desktop workflow: $($case.name)" } }
 if ($desktopQuality.interactive_windows_display_tested -ne $false -or $desktopQuality.qualified_legal_review -ne $false) { throw 'Desktop evidence misrepresents its verification scope.' }

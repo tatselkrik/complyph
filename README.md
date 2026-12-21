@@ -161,6 +161,14 @@ Development builds keep AI previews local. Redaction can miss identifiers. The i
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. This is a single-user workspace. The published 0.18.0 installer stores plain SQLite files. The development Windows desktop encrypts the private database on first use. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
+### Storage and privacy (development)
+
+Open **Settings → Manage storage** to see the private database size, space available for reuse and estimated content size for each saved document. Select entries and choose **Remove selected** or use **Clear all history**. Review the names and counts before confirming. Removing history clears the selected readings, versions, reviews and notes. The database can reuse space without shrinking immediately.
+
+**Automatic cleanup is off by default.** Choose 7, 30 or 90 days, then **Review schedule → Enable cleanup**. At startup ComplyPH checks the time since each document’s last saved activity. Saving a reading, review or follow-up note extends that period. Viewing a report does not. To stop, select **Keep until removed → Turn off cleanup**. Imported workspaces start with cleanup off.
+
+Original files, exports, existing backups and the legal library stay in place. Watched folders keep their intake log so unchanged files stay removed. Cleanup cannot guarantee secure erasure.
+
 ### Windows backup and recovery
 
 The development desktop verifies an encrypted backup under %ProgramData%\ComplyPH\backups before switching an existing private database to SQLCipher. The active file and each backup need their matching private/workspace.key. Windows DPAPI protects that key for your Windows profile. Older builds cannot open the converted database.

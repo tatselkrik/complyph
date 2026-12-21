@@ -123,7 +123,18 @@ Snapshots retain earlier records. They do not include the public legal library,
 original files or exports. Protect those and any older plaintext copies separately.
 Applications running as you can still access saved data.
 
-Removing a document entry deletes its cache, reports and tracking history, preserving the original file.
+Settings > Manage storage shows the private database size and estimated saved
+content per document. Select entries or choose Clear all history. Confirm the
+list before removing saved readings, versions, reviews and notes. Space can
+be reused without shrinking the database. This is not secure erasure.
+
+Automatic cleanup is off by default. Choose 7, 30 or 90 days, then Review
+schedule > Enable cleanup. At startup ComplyPH checks time since last saved
+activity. Viewing a report does not extend the period. Select Keep until
+removed > Turn off cleanup to stop. Importing a workspace turns cleanup off.
+
+Originals, exports, existing backups and the legal library stay in place.
+Watched folders keep intake records to avoid adding unchanged files again.
 Uninstall preserves active data, backups and original documents.
 
 Offline checking and AI previews stay local. Live AI review is unavailable.

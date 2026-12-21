@@ -10,6 +10,7 @@ pub mod protection;
 pub mod review_workflow;
 #[cfg(test)]
 mod snapshot_tests;
+pub mod storage;
 pub use review_workflow::{ReviewActionRequest, ReviewEvent, ReviewStatus, ReviewWorkflow};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
@@ -599,6 +600,7 @@ impl Workspace {
         tx.execute("DELETE FROM documents WHERE id = ?1", [id])?;
         document_history::remove_empty_groups(&tx)?;
         tx.commit()?;
+        self.reading_context_cache.clear();
         Ok(())
     }
 
@@ -706,7 +708,8 @@ impl Workspace {
         let value = serde_json::to_string(preferences)?;
         self.connection.execute(
             "INSERT INTO preferences (id, value) VALUES (1, ?1)
-             ON CONFLICT(id) DO UPDATE SET value = excluded.value",
+             ON CONFLICT(id) DO UPDATE SET value = CASE WHEN json_valid(preferences.value)
+             THEN json_patch(preferences.value,excluded.value) ELSE excluded.value END",
             [value],
         )?;
         Ok(())

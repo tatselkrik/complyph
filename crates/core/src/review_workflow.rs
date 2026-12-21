@@ -102,6 +102,11 @@ pub(super) struct ReadingContextCache {
     data_version: std::cell::Cell<i64>,
     entries: std::cell::RefCell<Vec<(i64, String, ReviewReadingContext)>>,
 }
+impl ReadingContextCache {
+    pub(super) fn clear(&self) {
+        self.entries.borrow_mut().clear();
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ReviewWorkflow {

@@ -82,6 +82,14 @@ impl Topic {
                     "One-time review keeps the current reading in memory until you end it, switch files or exit. Switching pages leaves it open. Next file discards unsaved work and opens the next selection. An enabled watched folder still records file entries automatically.",
                 ),
                 (
+                    "Manage saved history",
+                    "In Settings → Manage storage, select records to remove or choose Clear all history. Check the names before confirming. This removes saved readings, reviews and notes. Originals, exports, existing backups and watched-folder records remain separate.",
+                ),
+                (
+                    "Choose how long to keep work",
+                    "Automatic cleanup starts off. Choose 7, 30 or 90 days, then Review schedule and Enable cleanup. At startup, ComplyPH checks the time since the last saved activity. Viewing a report does not extend it. Choose Keep until removed and Turn off cleanup to stop. Importing a workspace resets cleanup to off.",
+                ),
+                (
                     "Back up saved work on Windows",
                     "In Settings, choose Create encrypted backup. Keep the whole folder under backups, including workspace.key. Use the same Windows profile on this PC. In an empty workspace, choose Import an existing workspace and select the backup folder. Back up original files and exports separately.",
                 ),
