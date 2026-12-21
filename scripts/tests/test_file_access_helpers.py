@@ -30,6 +30,18 @@ class WindowsImports(unittest.TestCase):
             with self.subTest(report=report), self.assertRaises(ValueError):
                 imports.check_report(reader, report)
 
+    def test_windows_workspace_updater_imports_are_scoped(self):
+        report = ("Image has the following dependencies:\n"
+                  "KERNEL32.dll\nCRYPT32.dll\nUSER32.dll\nSummary\n")
+        updater = 'complyph-updater.exe'
+        self.assertEqual(imports.check_report(updater, report),
+                         ['crypt32.dll', 'kernel32.dll', 'user32.dll'])
+        for name in ['complyph-reader.exe', 'complyph-ai-network.exe']:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                imports.check_report(name, report)
+        with self.assertRaises(ValueError):
+            imports.check_report(updater, report.replace('Summary', 'libcrypto.dll\nSummary'))
+
     def test_stage_requires_four_executables_and_keeps_runtime_separate(self):
         with tempfile.TemporaryDirectory() as directory:
             stage = Path(directory)

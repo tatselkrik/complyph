@@ -17,7 +17,11 @@ REVIEWED = {
     },
     "complyph-ai-network.exe": COMMON | {"userenv.dll"},
     "complyph-reader.exe": COMMON | {"user32.dll"},
-    "complyph-updater.exe": COMMON | {"combase.dll", "shell32.dll", "userenv.dll"},
+    # The Windows workspace build shares SQLite features with the public catalog.
+    # Bundled OpenSSL uses the Windows root store and fatal-error window handling.
+    "complyph-updater.exe": COMMON | {
+        "combase.dll", "crypt32.dll", "shell32.dll", "user32.dll", "userenv.dll",
+    },
 }
 
 

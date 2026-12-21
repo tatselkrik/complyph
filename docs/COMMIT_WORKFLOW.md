@@ -18,6 +18,10 @@ Git-data `create_commit` operation is not a signing substitute.
    `python scripts/preflight-native-osv.py --output dist/security/native-osv-preflight.json`.
    Assess unresolved matches and service/validation failures before publishing.
    The diagnostic preflight does not qualify packaging or replace full CI.
+   After Windows dependency, feature or linker changes, run
+   `python scripts/windows_imports.py target/release` on the four optimized
+   executables before signing. Review new imports with MSVC DUMPBIN /IMPORTS.
+   Repeat against the packaged directory in CI.
    Record the reviewed tree and parent.
 2. Check `gh auth status --hostname github.com`. If authentication has expired,
    the account owner renews it locally with
@@ -70,3 +74,11 @@ python -m unittest discover -s scripts/tests -p test_commit_signature.py
 
 See GitHub's [signature verification fields](https://docs.github.com/en/rest/commits/commits#get-a-commit)
 and [CLI authentication procedure](https://cli.github.com/manual/gh_auth_login).
+
+## Windows recovery checks
+
+Use synthetic data only. Run the optimized desktop with
+`--protect-workspace --data-dir PATH` on an existing test workspace, then
+`--verify-workspace --data-dir PATH` on both the active folder and the backup.
+Compare saved review state, omitting only the diagnostic capture time.
+Close other desktop and diagnostic processes before running import tests.

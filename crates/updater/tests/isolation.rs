@@ -56,6 +56,7 @@ fn appcontainer_cannot_open_the_catalog_private_store_or_original_document() {
     complyph_paths::secure_directory(&protected).unwrap();
     let files = [
         protected.join("workspace.sqlite3"),
+        protected.join("workspace.key"),
         protected.join("catalog.sqlite3"),
         temp.path().join("Synthetic original.txt"),
     ];
@@ -90,7 +91,7 @@ fn appcontainer_cannot_open_the_catalog_private_store_or_original_document() {
     let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(value["app_container"], true);
     assert_eq!(value["all_files_denied"], true);
-    assert_eq!(value["files_tested"], 3);
+    assert_eq!(value["files_tested"], files.len());
     for file in &files {
         assert_eq!(
             std::fs::read(file).unwrap(),
