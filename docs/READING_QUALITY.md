@@ -29,7 +29,7 @@ Open a PDF in **Review**, expand **OCR options**, then choose **Run local OCR**:
 
 Inspect every original page and number, including words that have high recognition confidence. Amber highlights show low confidence, not every error. Compare the extracted text with the original and separately confirm OCR accuracy before checking. Table-like lines, poor recognition, empty pages, unsupported skew and other unresolved reading warnings keep numeric findings at **Needs review**. Use a corrected local copy or manual review rather than confirming incomplete text.
 
-The selected settings, pixel-processing profile and per-page dimensions/contrast/straightening results are saved with the reading. **Read again** retains a cached OCR method's settings; **Run local OCR** applies the selected options as a deliberate rerun. An ordinary text-reader failure can still offer OCR when the PDF container is readable; encryption and resource limits remain enforced.
+One-time review keeps OCR in memory. Saving the reading or review also keeps the selected settings, pixel-processing profile and per-page dimensions, contrast and straightening results. **Read again** uses the current reading method and OCR options. **Run local OCR** applies the selected options as a deliberate rerun. An ordinary text-reader failure can still offer OCR when the PDF container is readable; encryption and resource limits remain enforced.
 
 The unchanged limits are 20 OCR pages, 32 MiB input, 4 MiB recognized text, a 2,800-pixel maximum processed side, 90 seconds of worker CPU and 120 seconds elapsed. Ordinary PDF reading supports up to 300 pages and 100,000 decoded characters per page, within the total text limit. XML/ZIP/nesting and bounded display limits also apply. These are resource limits, not a promise that every file within them can be read.
 
@@ -43,6 +43,6 @@ New readings use `complyph-text-2` / `complyph-ocr-2`. New review exports includ
 
 A rerun with different settings is a reading-method change. Version comparison labels it, keeps the original review/notes/statuses and does not call identical file bytes a document edit. Both accuracy confirmations must be established again for a fresh review.
 
-Private schema 6 and public schema 5 remain unchanged. Earlier cached/report/note bytes and retained reading fingerprints are preserved. Older OCR settings that were never recorded remain unknown; unchanged earlier OCR caches can still reopen, and an explicit rerun uses current processing. Updating the ordinary reader can retain a new reading of unchanged bytes while preserving the earlier one.
+Private schema 6 and public schema 5 remain unchanged. Earlier cached/report/note bytes and retained reading fingerprints are preserved. Older OCR settings that were never recorded remain unknown; unchanged earlier OCR caches can still reopen, and a fresh desktop session starts with the ordinary text reader. Updating the ordinary reader can retain a new reading of unchanged bytes while preserving the earlier one.
 
 Windows storage remains **C:\ProgramData\ComplyPH** with its existing account protections. Folder intake remains local and deliberate: it registers stable files, and never starts OCR, reviews or an AI upload. See [OCR and folder controls](OCR_AND_FOLDERS.md), [reports and version history](REPORTS.md) and [verification](VERIFICATION.md).

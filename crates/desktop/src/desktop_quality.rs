@@ -415,8 +415,8 @@ fn keyboard_checks(
     Ok(results)
 }
 fn finish_reading(h: &mut Harness, app: &mut ComplyApp) -> Result<(), String> {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while app.reader_view.is_reading() {
+    let deadline = Instant::now() + Duration::from_secs(135);
+    while app.choosing || app.reader_view.is_reading() {
         if Instant::now() > deadline {
             return Err("The bounded reader did not finish its synthetic case.".into());
         }
@@ -454,7 +454,6 @@ fn recovery_checks(
     app.page = Page::Review;
     app.selected = Some(doc.id);
     app.review_pane = ReviewPane::Document;
-    let paths = app.paths.clone().ok_or("Missing synthetic paths.")?;
     let state = app
         .workspace
         .as_ref()
@@ -492,8 +491,7 @@ fn recovery_checks(
     let moved = doc.path.with_file_name("Synthetic moved original.docx");
     fs::rename(&doc.path, &moved).map_err(|e| e.to_string())?;
     app.check_view.clear();
-    app.reader_view
-        .start(paths.clone(), doc.clone(), true, &h.ctx);
+    app.reader_view.start(doc.clone(), &h.ctx);
     finish_reading(&mut h, app)?;
     require(
         app.reader_view.current().is_none(),
@@ -776,6 +774,185 @@ fn review_fixture(
     Ok((app, doc, saved, review))
 }
 
+// Exercise the same file intake, worker and save buttons used by the desktop.
+// Reopen the database as well as checking the visible list.
+fn session_checks(root: &Path) -> Result<(), String> {
+    let first = root.join("One-time sample.docx");
+    let second = root.join("Kept sample.docx");
+    for path in [&first, &second] {
+        fs::write(path, REVIEW_SAMPLE).map_err(|e| e.to_string())?;
+    }
+    let paths = WorkspacePaths::under(root.join("one-time"));
+    let mut app = ComplyApp::new(Ok(paths.clone()));
+    let mut h = Harness::new(1280, 960, 2.);
+    h.settle(&mut app);
+    app.accept_files(vec![first.clone(), first.clone(), second.clone()], &h.ctx);
+    finish_reading(&mut h, &mut app)?;
+    require_reading(&app, complyph_extract::Status::Ready, "One-time open")?;
+    let output = h.settle(&mut app);
+    h.inspect(&output, "One-time review", true)?;
+    require(
+        app.documents.is_empty()
+            && app
+                .temporary
+                .as_ref()
+                .is_some_and(|d| d.name == "One-time sample.docx"),
+        "One-time file entered Documents or opened out of order.",
+    )?;
+    h.click(&mut app, "Next file (1)")?;
+    finish_reading(&mut h, &mut app)?;
+    require_reading(
+        &app,
+        complyph_extract::Status::Ready,
+        "Next one-time reading",
+    )?;
+    let workspace = Workspace::open(&paths).map_err(|e| e.to_string())?;
+    require(
+        workspace.documents().map_err(|e| e.to_string())?.is_empty()
+            && workspace.reviews().map_err(|e| e.to_string())?.is_empty(),
+        "A one-time file was retained.",
+    )?;
+    h.click(&mut app, "Save reading")?;
+    let id = app
+        .selected
+        .ok_or("Saving did not open the retained entry.")?;
+    require(
+        app.documents.len() == 1 && app.documents[0].name == "Kept sample.docx" && app.reading_kept,
+        "The wrong file was retained.",
+    )?;
+    h.click(&mut app, "End session")?;
+    require(
+        !app.active() && app.queued.is_empty() && app.reader_view.current().is_none(),
+        "End session kept an active reading.",
+    )?;
+    fs::write(
+        &second,
+        include_bytes!("../../../examples/Synthetic revision corrected.docx"),
+    )
+    .map_err(|e| e.to_string())?;
+    app.select_document(id, &h.ctx);
+    finish_reading(&mut h, &mut app)?;
+    require_reading(&app, complyph_extract::Status::Ready, "Revised original")?;
+    let before = workspace
+        .extraction(id)
+        .map_err(|e| e.to_string())?
+        .ok_or("Saved reading missing.")?;
+    require(
+        app.reader_view
+            .current()
+            .is_some_and(|r| r.sha256 != before.sha256)
+            && workspace
+                .document_history(id)
+                .map_err(|e| e.to_string())?
+                .versions
+                .len()
+                == 1,
+        "Reopening a changed file overwrote history or displayed stale content.",
+    )?;
+    h.click(&mut app, "Save reading")?;
+    h.click(&mut app, "End session")?;
+    drop(app);
+    drop(workspace);
+    let reopened = Workspace::open(&paths).map_err(|e| e.to_string())?;
+    require(
+        reopened.documents().map_err(|e| e.to_string())?.len() == 1
+            && reopened.reviews().map_err(|e| e.to_string())?.is_empty()
+            && reopened
+                .document_history(id)
+                .map_err(|e| e.to_string())?
+                .versions
+                .len()
+                == 2,
+        "Only the two explicitly saved versions should be available after restart.",
+    )
+}
+
+#[test]
+fn one_time_intake_and_explicit_version_history() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    session_checks(temp.path())
+}
+
+#[test]
+fn one_time_ocr_failure_and_cancellation_leave_no_history() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let paths = WorkspacePaths::under(temp.path().join("data"));
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut app = ComplyApp::new(Ok(paths.clone()));
+    let mut h = Harness::new(1440, 1050, 1.);
+    app.accept_files(vec![examples.join("Synthetic damaged.docx")], &h.ctx);
+    finish_reading(&mut h, &mut app)?;
+    assert!(
+        !app.reader_view
+            .current()
+            .is_some_and(|r| r.report.status == complyph_extract::Status::Ready)
+    );
+    assert!(app.documents.is_empty());
+    h.click(&mut app, "End session")?;
+    let scan = examples.join("Synthetic OCR policy.pdf");
+    app.accept_files(vec![scan.clone()], &h.ctx);
+    finish_reading(&mut h, &mut app)?;
+    h.click(&mut app, "Run local OCR")?;
+    finish_reading(&mut h, &mut app)?;
+    require_reading(&app, complyph_extract::Status::Ready, "Private OCR")?;
+    assert!(app.reader_view.current().unwrap().report.ocr.is_some());
+    h.click(&mut app, "End session")?;
+    assert!(!app.active() && app.reader_view.current().is_none());
+    app.accept_files(vec![scan], &h.ctx);
+    app.end_session();
+    h.settle(&mut app);
+    assert!(!app.active() && !app.choosing);
+    drop(app);
+    let w = Workspace::open(&paths).unwrap();
+    assert!(w.documents().unwrap().is_empty());
+    assert!(w.reviews().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn one_time_review_is_retained_only_on_confirmation() -> Result<(), String> {
+    let temp = tempfile::tempdir().unwrap();
+    let paths = WorkspacePaths::under(temp.path().join("data"));
+    let file = temp.path().join("Private sample.docx");
+    fs::write(&file, REVIEW_SAMPLE).unwrap();
+    let mut app = ComplyApp::new(Ok(paths.clone()));
+    let mut h = Harness::new(1440, 1050, 1.);
+    app.accept_files(vec![file.clone()], &h.ctx);
+    finish_reading(&mut h, &mut app)?;
+    require_reading(&app, complyph_extract::Status::Ready, "Private Word input")?;
+    let read = app.reader_view.current().unwrap().clone();
+    h.click(&mut app, "Save review…")?;
+    h.click(&mut app,"I verified the extracted text against the original and checked that the terms apply to this document, not examples or quotations.")?;
+    fs::write(&file, b"changed").unwrap();
+    h.click(&mut app, "Confirm and save")?;
+    assert!(
+        app.workspace
+            .as_ref()
+            .unwrap()
+            .documents()
+            .unwrap()
+            .is_empty()
+    );
+    fs::write(&file, REVIEW_SAMPLE).unwrap();
+    h.click(&mut app, "Confirm and save")?;
+    assert!(app.reading_kept && app.temporary.is_none());
+    assert_eq!(app.documents.len(), 1);
+    h.click(&mut app, "End session")?;
+    drop(app);
+    let w = Workspace::open(&paths).unwrap();
+    let reviews = w.reviews().unwrap();
+    assert_eq!(reviews.len(), 1);
+    assert_eq!(
+        w.reading_for_review(reviews[0].id)
+            .unwrap()
+            .unwrap()
+            .saved
+            .report,
+        read.report
+    );
+    Ok(())
+}
+
 fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
     let (mut app, doc, saved, review) = review_fixture(root)?;
     let bytes = REVIEW_SAMPLE;
@@ -925,6 +1102,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
     if fs::read(&original).map_err(|e| e.to_string())? != bytes {
         return Err("The original fixture changed.".into());
     }
+    session_checks(root)?;
     let keyboard = keyboard_checks(&mut app, &doc, &saved, &review)?;
     let recovery = recovery_checks(&mut app, &doc, &review, bytes)?;
     require(
@@ -932,7 +1110,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         "The original synthetic bytes were not restored.",
     )?;
     Ok(
-        serde_json::json!({"profile":PROFILE,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
+        serde_json::json!({"profile":PROFILE,"one_time_review_passed":true,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
     )
 }
 

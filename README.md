@@ -41,6 +41,7 @@ The library spans Labor, DOLE OSHS, Privacy/NPC, BIR, SSS, PhilHealth and Pag-IB
 - **Private document reader:** local extraction, text search, location navigation and content-hash-validated caching. Original files remain in place.
 - **Document versions:** explicitly link revisions, retain complete extracted readings, compare text changes and reopen each version’s own reviews and follow-up history.
 - **Finding comparison:** compare selected reviews with visible scope/source/method differences; corrected numeric results never inherit earlier resolved statuses. Export comparison PDF or full JSON locally.
+- **One-time review (development)** — Open a document, inspect flags and end the session without adding it to Documents. Save a reading for comparison or save the full review when you need a record.
 - **Legal library and offline guide (development)** — Start in **Browse** to search saved sources and check their dates. Use **Updates** for approved online checks and **Advanced** to import or maintain references. Open **User guide** from the sidebar or press **F1** for help with the current page.
 - **Automatic flags (development)** — Opening a readable file brings possible issues and uncertain terms to the front. Inspect evidence first, then decide which checks apply. Save a report only when needed.
 - **Saved reports:** retain the confirmed scope, matched passages, outcomes, rule versions and document/source hashes; reopen a report beside its document.
@@ -73,10 +74,10 @@ Normal use requires no command prompt or development tools. The current Windows 
 
 **Development workflow after 0.18.0.** The [published build](docs/releases/v0.18.0.md) still uses **Check document** and the scope form first.
 
-1. Choose **Review → Choose document**, or drop a local PDF or DOCX into the app. Try **Synthetic labour issues.docx** from **Samples**. Opening a current document starts a fresh scan. Reading history still stays in the local workspace.
+1. Choose **Review → Choose document**, or drop a local PDF or DOCX into the app. Try **Synthetic labour issues.docx** from **Samples**. The desktop reads the current file in memory, including any local OCR. With several files, **Next file** discards unsaved work and opens the next selection.
 2. Start with **Automatic flags**. Use **View passage** to compare the wording with the original and **Legal basis** to open the cited provision offline. Check conflicting figures, conditions, incomplete text and OCR manually.
 3. Expand **HR review** on the relevant card. Confirm applicability, mark an exclusion or leave the question open. Some checks also require the period, factual basis or specific exceptions. **Advanced checks** opens all twenty checks.
-4. Choose **Save review…**, verify the original and any OCR, then **Confirm and save**. Only confirmed checks can produce numeric conclusions. Unconfirmed checks stay unresolved. Opening a document alone never adds a report.
+4. Choose how to finish. **End session** discards unsaved work. **Save reading** keeps the path and extracted text for comparison without a report. To save the reading and your decisions together, choose **Save review…**, verify the original and any OCR, then **Confirm and save**. Only confirmed checks can produce numeric conclusions.
 5. Expand **Document review notes** or a finding’s **Reviewer notes and status**. Enter a reviewer name, note/reason and optional follow-up status, then **Save reviewer update**. Earlier entries remain visible.
 6. Select **Export PDF…** and choose a new local filename, or **Copy full report JSON**. Save pending notes first.
 7. Use **Reports → Open connected review** to return to a saved assessment. Exact retained readings remain available after originals move or change; older reviews without one show that limitation.
@@ -97,7 +98,7 @@ Use **Settings → AI review safeguards → Run local AI checks** for a local di
 
 ## Compare revised documents
 
-Open a document or saved report, then choose **Version history / compare…**. Select **Add revised document…**, or explicitly link an existing standalone entry. Reading a changed file at the same path also retains a new version.
+Open a saved entry or report, then choose **Version history / compare…**. **Add revised document…** saves the revision and links it for comparison. You can also link an existing entry. To keep changes at the same path, explicitly save the new reading or review.
 
 Choose earlier and revised readings, select their saved reviews, and **Compare selected versions**. Inspect highlighted text changes, both outcomes and their separate follow-up statuses. **Use earlier scope for a fresh review…** copies scope as a starting point and requires new accuracy confirmations; it copies no notes or statuses. Export the captured comparison as PDF or full JSON.
 
@@ -151,7 +152,11 @@ Source documents and checking rules are maintained separately. See the [inventor
 
 ## Privacy and limitations
 
-Offline review keeps documents, findings and reviewer history in the private workspace. Development builds keep AI previews local. Redaction can miss identifiers. The independent source-updater helper receives public URLs only. Opening supporting provisions stays offline. There is no telemetry or hosted ComplyPH backend.
+In the development desktop, opening a PDF or DOCX normally leaves its name, path, text and findings out of the workspace database. Switching pages leaves the session open. End it, open another file or quit to discard unsaved work. Previously saved versions remain available. The published 0.18.0 desktop still registers files and retains readings automatically.
+
+Saving keeps the local file reference, extracted text and reading metadata. A saved review also records decisions and findings. Separately enabled watched folders still register entries, even during one-time review. Keep one-time files outside watched folders. Revision imports and developer commands that save to a workspace remain persistent. One-time review does not erase originals, clipboard contents, exports or operating-system traces.
+
+Development builds keep AI previews local. Redaction can miss identifiers. The independent source-updater helper receives public URLs only. Opening supporting provisions stays offline. There is no telemetry or hosted ComplyPH backend.
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. It is not a shared multi-user store, and SQLite is not encrypted by the app. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 

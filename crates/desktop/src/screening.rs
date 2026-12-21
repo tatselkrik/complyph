@@ -318,17 +318,12 @@ impl CheckView {
             return Err("Verify the current reading against the original first.".into());
         }
         approved_source(catalog)?;
-        let current =
-            complyph_core::document_snapshot(&document.path).map_err(|e| e.to_string())?;
-        if current.sha256 != saved.sha256 {
-            return Err("The original changed. Read it again before saving.".into());
-        }
         let review = crate::library_rules::apply(
             catalog,
             complyph_checks::review(&saved.report, &saved.sha256, self.context.clone()),
         )?;
         workspace
-            .save_review_for_reading(document.id, saved, review)
+            .keep_review(document, saved, review)
             .map_err(|e| e.to_string())
     }
 
@@ -363,6 +358,7 @@ impl CheckView {
                     ui.colored_label(palette(ui).amber,"No decisions yet. Use HR review on a card or open Advanced checks before saving if you want numeric results.");
                 }
             }
+            ui.label("This saves the file name and path, extracted text and results on this PC for history and comparison.");
             widgets::muted(ui,"Only confirmed checks can produce numeric results. Undecided checks stay unresolved.");
             ui.checkbox(&mut self.context.operative_terms_confirmed,"I verified the extracted text against the original and checked that the terms apply to this document, not examples or quotations.");
             if saved.is_some_and(|s|s.report.ocr.is_some()) {

@@ -78,6 +78,9 @@ impl CheckView {
         self.result = Some(review);
         self.error = None;
     }
+    pub fn saved_document_id(&self) -> Option<i64> {
+        self.result.as_ref().map(|review| review.document_id)
+    }
     pub fn summary(&self, ui: &mut Ui) {
         if let Some(saved) = &self.result {
             finding_cards::summary(ui, &saved.review);

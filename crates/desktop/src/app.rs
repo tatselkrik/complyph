@@ -9,6 +9,7 @@ use eframe::egui::{
 };
 use egui_file_dialog::{FileDialog, Filter};
 use jiff::{Timestamp, tz::TimeZone};
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -74,9 +75,9 @@ impl Page {
     }
 }
 
-enum Message {
-    Imported { ids: Vec<i64>, errors: Vec<String> },
-    Failed(String),
+struct Message {
+    files: VecDeque<Document>,
+    errors: Vec<String>,
 }
 
 struct Notice {
@@ -107,6 +108,9 @@ pub struct ComplyApp {
     page: Page,
     documents: Vec<Document>,
     selected: Option<i64>,
+    temporary: Option<Document>,
+    queued: VecDeque<Document>,
+    reading_kept: bool,
     search: String,
     sender: Sender<Message>,
     receiver: Receiver<Message>,
@@ -147,6 +151,9 @@ impl ComplyApp {
             page: Page::Review,
             documents: Vec::new(),
             selected: None,
+            temporary: None,
+            queued: VecDeque::new(),
+            reading_kept: false,
             search: String::new(),
             sender,
             receiver,
@@ -243,14 +250,11 @@ impl ComplyApp {
         if files.is_empty() || self.choosing || self.startup_error.is_some() {
             return;
         }
-        let Some(paths) = self.paths.clone() else {
-            return;
-        };
         self.choosing = true;
         let sender = self.sender.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            import_files(paths, files, &sender);
+            let _ = sender.send(inspect_files(files));
             ctx.request_repaint();
         });
     }
@@ -274,18 +278,64 @@ impl ComplyApp {
         }
     }
 
-    fn select_document(&mut self, id: i64, ctx: &egui::Context) {
-        self.review_pane = ReviewPane::Document;
-        self.selected = Some(id);
+    fn active(&self) -> bool {
+        self.temporary.is_some() || self.selected.is_some()
+    }
+
+    fn end_session(&mut self) {
+        self.temporary = None;
+        self.selected = None;
+        self.queued.clear();
+        self.reading_kept = false;
+        self.reader_view.clear();
         self.check_view.clear();
-        if let Some(paths) = self.paths.clone()
-            && let Some(document) = self
-                .documents
-                .iter()
-                .find(|document| document.id == id)
-                .cloned()
+        self.ai_view = Default::default();
+        self.provision_view = Default::default();
+        self.notice = None;
+        if self.choosing {
+            // Disconnect an earlier file selection so it cannot reopen after closing.
+            (self.sender, self.receiver) = mpsc::channel();
+            self.choosing = false;
+        }
+    }
+
+    fn next_file(&mut self, ctx: &egui::Context) {
+        let mut queue = std::mem::take(&mut self.queued);
+        if let Some(document) = queue.pop_front() {
+            self.end_session();
+            self.queued = queue;
+            self.review_pane = ReviewPane::Document;
+            self.reader_view.start(document.clone(), ctx);
+            self.temporary = Some(document);
+        }
+    }
+
+    fn select_document(&mut self, id: i64, ctx: &egui::Context) {
+        if let Some(document) = self.documents.iter().find(|d| d.id == id).cloned() {
+            self.end_session();
+            self.review_pane = ReviewPane::Document;
+            self.selected = Some(id);
+            self.reader_view.start(document, ctx);
+        }
+    }
+
+    fn mark_kept(&mut self, id: i64) {
+        self.reading_kept = true;
+        self.temporary = None;
+        self.selected = Some(id);
+        match self
+            .workspace
+            .as_ref()
+            .expect("saving requires a workspace")
+            .documents()
         {
-            self.reader_view.start(paths, document, false, ctx);
+            Ok(documents) => self.documents = documents,
+            Err(error) => {
+                self.notice = Some(Notice {
+                    text: format!("Saved. Reopen Documents to refresh the list. {error}"),
+                    error: true,
+                })
+            }
         }
     }
 
@@ -306,6 +356,7 @@ impl ComplyApp {
                     });
                     return;
                 }
+                self.end_session();
                 self.selected = Some(review.document_id);
                 self.reader_view.open_retained(reading.saved);
                 self.check_view.set_review(review);
@@ -331,44 +382,16 @@ impl ComplyApp {
     fn messages(&mut self, ctx: &egui::Context) {
         while let Ok(message) = self.receiver.try_recv() {
             self.choosing = false;
-            match message {
-                Message::Imported { ids, errors } => {
-                    if let Some(workspace) = &self.workspace {
-                        match workspace.documents() {
-                            Ok(documents) => self.documents = documents,
-                            Err(error) => {
-                                self.notice = Some(Notice {
-                                    text: error.to_string(),
-                                    error: true,
-                                })
-                            }
-                        }
-                    }
-                    if let Some(id) = ids.last() {
-                        self.select_document(*id, ctx);
-                        self.navigate(Page::Review);
-                    }
-                    let count = ids.len();
-                    let text = if errors.is_empty() {
-                        format!(
-                            "{} document{} saved to your local list. Original files are unchanged.",
-                            count,
-                            if count == 1 { "" } else { "s" }
-                        )
-                    } else {
-                        format!(
-                            "{} document{} added. {}",
-                            count,
-                            if count == 1 { "" } else { "s" },
-                            errors.join(" ")
-                        )
-                    };
-                    self.notice = Some(Notice {
-                        text,
-                        error: !errors.is_empty(),
-                    });
-                }
-                Message::Failed(text) => self.notice = Some(Notice { text, error: true }),
+            if !message.files.is_empty() {
+                self.queued = message.files;
+                self.next_file(ctx);
+                self.navigate(Page::Review);
+            }
+            if !message.errors.is_empty() {
+                self.notice = Some(Notice {
+                    text: message.errors.join(" "),
+                    error: true,
+                });
             }
         }
     }
@@ -669,8 +692,12 @@ impl ComplyApp {
 
     fn review(&mut self, ui: &mut Ui) {
         if let Some(document) = self
-            .selected
-            .and_then(|id| self.documents.iter().find(|d| d.id == id))
+            .temporary
+            .as_ref()
+            .or_else(|| {
+                self.selected
+                    .and_then(|id| self.documents.iter().find(|d| d.id == id))
+            })
             .cloned()
         {
             self.document_details(ui, &document);
@@ -680,7 +707,7 @@ impl ComplyApp {
             widgets::title(ui, "Review overview");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let label = if self.choosing {
-                    "Adding documents…"
+                    "Opening…"
                 } else {
                     "Choose document"
                 };
@@ -690,11 +717,11 @@ impl ComplyApp {
             });
         });
         if ui.ctx().input(|i| !i.raw.hovered_files.is_empty()) {
-            ui.colored_label(palette(ui).accent, "Release to add your documents.");
+            ui.colored_label(palette(ui).accent, "Release to review without saving.");
         } else {
             widgets::muted(
                 ui,
-                "Drop a PDF or DOCX here to read it locally. Your original stays in place.",
+                "One-time review · Open or drop a PDF or DOCX. Save only the readings you want to keep.",
             );
         }
         ui.add_space(8.);
@@ -779,14 +806,15 @@ impl ComplyApp {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let menu = ui.menu_button("•••", |ui| {
                     if ui.button("Back to overview").clicked() {
-                        self.selected = None;
-                        self.reader_view.clear();
-                        self.check_view.clear();
+                        self.end_session();
                         ui.close();
                     }
                     if ui.button("Choose another").clicked() {
                         self.choose_documents(ui.ctx());
                         ui.close();
+                    }
+                    if document.is_unregistered() {
+                        return;
                     }
                     if ui.button("Version history / compare…").clicked()
                         && let Some(workspace) = &self.workspace
@@ -844,8 +872,41 @@ impl ComplyApp {
                 }
             });
         });
-        if self.selected.is_none() {
+        if !self.active() {
             return;
+        }
+        if !self.reader_view.is_retained() {
+            let mut close = false;
+            let mut next = false;
+            ui.horizontal_wrapped(|ui| {
+                if self.reading_kept {
+                    widgets::muted(ui,"Reading saved · See Documents for version history.");
+                } else {
+                    widgets::pill(ui,"One-time review",palette(ui).green,palette(ui).green_tint,true);
+                    widgets::muted(ui, "Saving keeps the file path and text on this PC.");
+                    if ui.add_enabled(ready, egui::Button::new("Save reading"))
+                        .on_hover_text("Keep this version for comparison without saving an HR assessment.")
+                        .clicked() && let (Some(workspace),Some(reading))=(&self.workspace,self.reader_view.current()) {
+                        match workspace.keep_reading(document,reading) {
+                            Ok(saved) => self.mark_kept(saved.id),
+                            Err(error) => self.notice=Some(Notice{text:error.to_string(),error:true}),
+                        }
+                    }
+                }
+                if !self.queued.is_empty() {
+                    next = ui.button(format!("Next file ({})",self.queued.len())).on_hover_text("Leave this reading and open the next selected file. Unsaved changes are discarded.").clicked();
+                }
+                close = ui.button("End session").on_hover_text("Discard unsaved readings and decisions and clear the remaining selection. Saved history is preserved.").clicked();
+            });
+            if close || next {
+                if next {
+                    self.next_file(ui.ctx());
+                } else {
+                    self.end_session();
+                }
+                ui.ctx().request_repaint();
+                return;
+            }
         }
         if self.preferences.show_full_paths {
             let path = document.path.display().to_string();
@@ -859,6 +920,7 @@ impl ComplyApp {
         self.check_view.summary(ui);
         ui.add_space(4.0);
         let pane_height = crate::layout::remaining_height(ui);
+        let had_review = self.check_view.has_saved_review();
         let mut reread = false;
         let mut action = None;
         if crate::layout::review_split(ui) {
@@ -927,20 +989,23 @@ impl ComplyApp {
         if let Some(action) = action {
             self.review_action(action, ui.ctx());
         }
-        if self.reader_view.take_ocr_request()
-            && let Some(paths) = self.paths.clone()
-        {
+        if !had_review && let Some(id) = self.check_view.saved_document_id() {
+            self.mark_kept(id);
+        }
+        let ocr = self.reader_view.take_ocr_request();
+        if ocr || reread {
+            self.reading_kept = false;
             self.review_pane = ReviewPane::Document;
             self.check_view.clear();
-            self.reader_view
-                .start_ocr(paths, document.clone(), ui.ctx());
-        } else if reread && let Some(paths) = self.paths.clone() {
-            self.review_pane = ReviewPane::Document;
-            self.check_view.clear();
-            self.reader_view
-                .start(paths, document.clone(), true, ui.ctx());
+            self.ai_view = Default::default();
+            if ocr {
+                self.reader_view.start_ocr(document.clone(), ui.ctx());
+            } else {
+                self.reader_view.reread(document.clone(), ui.ctx());
+            }
         }
     }
+
     fn review_action(&mut self, action: crate::check_view::ReviewAction, ctx: &egui::Context) {
         match action {
             crate::check_view::ReviewAction::SavedReading { review } => {
@@ -975,7 +1040,7 @@ impl ComplyApp {
             ui,
             "LOCAL FILES",
             "Your documents",
-            "An organized workspace, with your original files kept in place.",
+            "Saved documents and folder intake. Opening a file starts a one-time review.",
         );
         ui.horizontal_wrapped(|ui| {
             widgets::icon(ui, Icon::Search, 18.0, palette(ui).muted);
@@ -994,7 +1059,7 @@ impl ComplyApp {
                 response.scroll_to_me(Some(egui::Align::Center));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::primary(ui, "Add documents", !self.choosing).clicked() {
+                if widgets::primary(ui, "Choose document", !self.choosing).clicked() {
                     self.choose_documents(ui.ctx());
                 }
             });
@@ -1022,7 +1087,7 @@ impl ComplyApp {
                 ui,
                 Icon::Document,
                 "No documents yet",
-                "Drop a PDF or DOCX here, or choose Add documents. Your originals stay in place.",
+                "Choose a document, then save a reading or review to see it here.",
             );
             self.samples(ui);
             return;
@@ -1333,9 +1398,7 @@ impl ComplyApp {
                     self.document_versions.clear();
                     self.documents = documents;
                     if self.selected == Some(id) {
-                        self.reader_view.clear();
-                        self.check_view.clear();
-                        self.selected = None;
+                        self.end_session();
                     }
                     self.notice = Some(Notice {
                         text: "Workspace entry and cached text removed. The original file is unchanged.".into(),
@@ -1411,13 +1474,13 @@ impl ComplyApp {
         let header_rect = layout.header;
         self.sidebar(ui, sidebar_rect);
         let mut content_rect = layout.content;
-        if self.page == Page::Review && self.selected.is_some() && self.startup_error.is_none() {
+        if self.page == Page::Review && self.active() && self.startup_error.is_none() {
             content_rect.min.y = header_rect.top() + 16.0;
         } else {
             self.topbar(ui, header_rect);
         }
         ui.scope_builder(UiBuilder::new().max_rect(content_rect).layout(Layout::top_down(Align::Min)),|ui| {
-            if layout.split_review && self.page==Page::Review && self.selected.is_some() && self.startup_error.is_none() {
+            if layout.split_review && self.page==Page::Review && self.active() && self.startup_error.is_none() {
                 self.show_notice(ui);self.review(ui);return;
             }
             let library_key = (self.page == Page::Library).then(|| self.library_view.scroll_key());
@@ -1462,6 +1525,7 @@ impl ComplyApp {
             if let Some(action) = action {
                 match action {
                     crate::document_versions::VersionAction::Reading(reading) => {
+                        self.end_session();
                         self.selected = Some(reading.document_id);
                         self.review_pane = ReviewPane::Document;
                         self.reader_view.open_retained(reading.saved);
@@ -1574,7 +1638,7 @@ impl ComplyApp {
             match self.page {
                 Page::Documents => self.focus_search = true,
                 Page::Library => self.library_view.focus_find(),
-                Page::Review if self.selected.is_some() => {
+                Page::Review if self.active() => {
                     self.review_pane = ReviewPane::Document;
                     self.reader_view.focus_find();
                 }
@@ -1584,27 +1648,24 @@ impl ComplyApp {
     }
 }
 
-fn import_files(paths: WorkspacePaths, files: Vec<PathBuf>, sender: &Sender<Message>) {
-    let workspace = match Workspace::open(&paths) {
-        Ok(workspace) => workspace,
-        Err(error) => {
-            let _ = sender.send(Message::Failed(error.to_string()));
-            return;
-        }
-    };
-    let mut ids = Vec::new();
+fn inspect_files(files: Vec<PathBuf>) -> Message {
+    let mut queue = VecDeque::new();
+    let mut paths = std::collections::HashSet::new();
     let mut errors = Vec::new();
     for file in files {
-        match workspace.register_document(&file) {
+        match Document::for_review(&file) {
             Ok(document) => {
-                if !ids.contains(&document.id) {
-                    ids.push(document.id);
+                if paths.insert(document.path.clone()) {
+                    queue.push_back(document);
                 }
             }
             Err(error) => errors.push(error.to_string()),
         }
     }
-    let _ = sender.send(Message::Imported { ids, errors });
+    Message {
+        files: queue,
+        errors,
+    }
 }
 
 fn document_row(

@@ -25,6 +25,7 @@ fn compact_layout_keyboard_and_failed_reads_preserve_the_saved_history() {
     let bytes = fs::read(&output).unwrap();
     let evidence: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(evidence["profile"], "initial-desktop-quality-v1");
+    assert_eq!(evidence["one_time_review_passed"], true);
     let layouts = evidence["layout_cases"].as_array().unwrap();
     assert_eq!(layouts.len(), 12);
     for (width, height) in [(1280, 960), (1920, 1080), (2560, 1440)] {

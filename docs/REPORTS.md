@@ -6,13 +6,15 @@ Opening the current file screens its extracted text. A tentative flag is an invi
 
 Expand **HR review** on a card or use **Advanced checks** for all rules. Use **Save review…** and **Confirm and save** after comparing the extraction with the original. The app rechecks the original file and source status before saving. Unestablished applicability stays unresolved in the report. For a new assessment using previous scope, start from version comparison and reconfirm the text.
 
-Use **Reports → Open connected review** for earlier decisions. Document entries and readings remain in the workspace even if you choose not to save a report.
+Use **Reports → Open connected review** for earlier decisions. The current desktop opens files in a one-time session. **End session** discards unsaved work and any remaining file selection. Switching pages keeps it open. **Next file** discards unsaved work for the current file. Previously saved readings, reports and notes remain intact.
+
+**Save reading** keeps a file reference, extracted text, locations, warnings and OCR details for comparison without creating a report. **Confirm and save** keeps the reading and report together. Both actions check the original again. A failed save rolls back the associated database changes. An enabled watched folder separately registers entries. Keep one-time files outside it.
 
 ComplyPH 0.14.0 retains document readings and keeps each saved review's automated findings and human follow-up separate. All processing and storage are local. No account, AI service, printer or command prompt is required.
 
 ## Compare revised documents
 
-1. Read the earlier PDF/DOCX in **Review** and save its assessment if you want to compare findings.
+1. Open the earlier PDF/DOCX in **Review**. Choose **Save reading** for text comparison, or save the full review to compare findings.
 2. Select **Version history / compare…** from the document header or a saved report.
 3. Choose **Add revised document…** and select the revised local PDF/DOCX. Alternatively, expand **Link an existing document as a revision** and select a standalone entry.
 4. Select earlier and revised readings under **Compare versions**. Select a saved review for each side, or leave a side as text only.
@@ -26,7 +28,7 @@ Adding a revision reads text but never starts a review or OCR automatically. If 
 
 ### Version retention and link corrections
 
-Reading a changed file at the same path also captures a new file version. The same bytes in the same document entry reuse their version; an OCR rerun or changed reader result can retain a different reading of those bytes. Different named entries can contain identical file bytes; the comparison labels that explicitly.
+Saving a reading or review after the file changes at the same path captures a new file version. The same bytes in the same document entry reuse their version; an OCR rerun or changed reader result can retain a different reading of those bytes. Different named entries can contain identical file bytes; the comparison labels that explicitly.
 
 Retained text includes structured locations, reading state, warnings and OCR metadata. A file SHA-256 identifies the input bytes; a separate reading fingerprint covers the complete extraction report. New reviews are bound to the actual reading used, including when another app window refreshes the current cache.
 

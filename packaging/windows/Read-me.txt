@@ -4,6 +4,16 @@ Close ComplyPH and any earlier review-app windows before installing. Open Comply
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
 API key or subscription.
 
+One-time review is the default. Choose or drop a PDF or DOCX to read it without
+adding it to Documents. Switching pages leaves the session open. End session
+discards unsaved work and clears the selection. Next file discards unsaved work
+and opens the next selected file. Earlier saved history remains available.
+
+Save reading keeps the local file path and extracted text for comparison.
+Save review keeps the reading and HR decisions together after confirmation.
+Add revised document saves a linked revision. An enabled watched folder records
+file entries separately. Keep one-time files outside that folder.
+
 Inspect document text and findings side by side with independent scrolling.
 Smaller windows use Document text / Findings tabs and a compact navigation rail.
 Ctrl+1-5 switches sections, Ctrl+O chooses a document, Ctrl+F focuses search.
@@ -47,8 +57,8 @@ not establish compliance. Other matched terms and missing matches are grouped be
 
 Expand HR review on a card to decide whether that check applies. Leave uncertain
 checks open. Choose Save review, verify the text and any OCR against the original,
-then Confirm and save. Unsaved flags create no report. The document entry and
-reading are still retained locally. Use Reports to revisit earlier decisions.
+then Confirm and save. Unsaved flags create no report. Use Reports to revisit
+earlier decisions.
 
 ADVANCED CHECKS
 Open Advanced checks for the complete scope form.

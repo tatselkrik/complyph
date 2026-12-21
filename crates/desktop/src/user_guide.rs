@@ -37,7 +37,7 @@ impl Topic {
                 ),
                 (
                     "Save only when ready",
-                    "Choose Save review…, verify the text against the original, then Confirm and save. Unconfirmed checks stay unresolved. Opening a document retains a local reading even if you skip saving a report.",
+                    "End session discards unsaved work. Save reading keeps the path and text for comparison. To keep the reading with HR decisions, choose Save review…, verify the original and select Confirm and save. You can skip Save reading.",
                 ),
             ],
             Self::Library => &[
@@ -79,7 +79,11 @@ impl Topic {
             Self::History => &[
                 (
                     "Know what stays on this PC",
-                    "Documents lists local entries. The workspace retains extracted text and reading history, including when you skip Save review. Protect access to your Windows account and any exported copies.",
+                    "One-time review keeps the current reading in memory until you end it, switch files or exit. Switching pages leaves it open. Next file discards unsaved work and opens the next selection. An enabled watched folder still records file entries automatically.",
+                ),
+                (
+                    "Compare versions",
+                    "Open a saved entry and choose Version history / compare… from Document actions. Add revised document saves that revision. At the same path, save the changed reading to keep a new version. Select two readings to compare.",
                 ),
                 (
                     "Reopen a saved review",

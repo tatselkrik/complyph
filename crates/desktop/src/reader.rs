@@ -66,7 +66,6 @@ fn read_document_mode(
             None
         }
     });
-    let ocr = settings.is_some();
     if !force
         && let Some(cached) = cached
         && cached.sha256 == snapshot.sha256
@@ -76,14 +75,42 @@ fn read_document_mode(
         check_cancel(cancel)?;
         return Ok(cached);
     }
+    let report = parse_snapshot(document, &snapshot, settings.as_ref(), cancel)?;
+    workspace
+        .save_extraction(document, &snapshot, report)
+        .map_err(|error| error.to_string())
+}
+
+/// Interactive reads have no workspace handle, including OCR and retries.
+/// Only an explicit action on the active reading can persist it.
+pub fn read_once(
+    document: &Document,
+    settings: Option<OcrSettings>,
+    cancel: &AtomicBool,
+) -> Result<SavedExtraction, String> {
+    check_cancel(cancel)?;
+    if settings.is_some() && document.kind.format() != Format::Pdf {
+        return Err("Local OCR currently accepts PDF documents.".into());
+    }
+    let snapshot = document_snapshot(&document.path).map_err(|e| e.to_string())?;
+    let report = parse_snapshot(document, &snapshot, settings.as_ref(), cancel)?;
+    Ok(SavedExtraction {
+        sha256: snapshot.sha256,
+        read_at: complyph_core::now(),
+        report,
+    })
+}
+
+fn parse_snapshot(
+    document: &Document,
+    snapshot: &complyph_core::DocumentSnapshot,
+    settings: Option<&OcrSettings>,
+    cancel: &AtomicBool,
+) -> Result<Report, String> {
+    let ocr = settings.is_some();
     check_cancel(cancel)?;
     let report = if ocr {
-        run_worker_with_settings(
-            Format::Pdf,
-            snapshot.bytes.clone(),
-            cancel,
-            settings.as_ref(),
-        )?
+        run_worker_with_settings(Format::Pdf, snapshot.bytes.clone(), cancel, settings)?
     } else {
         run_worker(document.kind.format(), snapshot.bytes.clone(), cancel)?
     };
@@ -96,9 +123,7 @@ fn read_document_mode(
         return Err("The document changed during reading. Save it and choose Read again.".into());
     }
     check_cancel(cancel)?;
-    workspace
-        .save_extraction(document, &snapshot, report)
-        .map_err(|error| error.to_string())
+    Ok(report)
 }
 
 fn check_cancel(cancel: &AtomicBool) -> Result<(), String> {

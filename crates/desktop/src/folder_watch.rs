@@ -119,7 +119,7 @@ impl FolderWatch {
     pub fn show(&mut self, ui: &mut Ui, workspace: &Workspace) {
         widgets::card(ui).show(ui,|ui| {
             ui.set_min_width(ui.available_width());ui.label(RichText::new("Watched document folder").font(heading(19.0)));
-            widgets::muted(ui,"Pick up completed PDF/DOCX files while ComplyPH is open. Files stay in place; reviews and OCR are never started automatically.");
+            widgets::muted(ui,"Opt-in folder intake saves file entries automatically while ComplyPH is open, even during one-time review. Use a separate folder for one-time files. Intake does not run OCR or save reviews.");
             if ui.button("Choose intake folder…").clicked(){self.picker.pick_directory();}
             if let Some(config)=&mut self.config {
                 ui.add(egui::Label::new(config.root.display().to_string()).wrap().selectable(true));

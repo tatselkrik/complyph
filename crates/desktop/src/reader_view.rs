@@ -1,5 +1,5 @@
 use crate::{reader, text_navigation, theme::*, widgets};
-use complyph_core::{Document, SavedExtraction, WorkspacePaths};
+use complyph_core::{Document, SavedExtraction};
 use complyph_extract::Status;
 use eframe::egui::{self, RichText, ScrollArea, Ui};
 use std::sync::{
@@ -284,8 +284,8 @@ impl ReaderView {
     pub fn take_ocr_request(&mut self) -> bool {
         std::mem::take(&mut self.request_ocr)
     }
-    pub fn start_ocr(&mut self, paths: WorkspacePaths, document: Document, ctx: &egui::Context) {
-        self.start_mode(paths, document, true, Some(self.ocr_settings.clone()), ctx);
+    pub fn start_ocr(&mut self, document: Document, ctx: &egui::Context) {
+        self.start_mode(document, Some(self.ocr_settings.clone()), ctx);
     }
     pub fn current(&self) -> Option<&SavedExtraction> {
         match &self.state {
@@ -296,6 +296,7 @@ impl ReaderView {
 
     pub fn clear(&mut self) {
         self.focus_search = false;
+        self.search = String::new();
         self.ocr_settings = Default::default();
         self.format = None;
         self.retained = false;
@@ -311,20 +312,19 @@ impl ReaderView {
         self.jump_error = None;
     }
 
-    pub fn start(
-        &mut self,
-        paths: WorkspacePaths,
-        document: Document,
-        force: bool,
-        ctx: &egui::Context,
-    ) {
-        self.start_mode(paths, document, force, None, ctx);
+    pub fn start(&mut self, document: Document, ctx: &egui::Context) {
+        self.start_mode(document, None, ctx);
+    }
+    pub fn reread(&mut self, document: Document, ctx: &egui::Context) {
+        let options = self
+            .current()
+            .and_then(|s| s.report.ocr.as_ref())
+            .map(|_| self.ocr_settings.clone());
+        self.start_mode(document, options, ctx);
     }
     fn start_mode(
         &mut self,
-        paths: WorkspacePaths,
         document: Document,
-        force: bool,
         options: Option<complyph_extract::OcrSettings>,
         ctx: &egui::Context,
     ) {
@@ -345,11 +345,7 @@ impl ReaderView {
         let sender = self.sender.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let result = if let Some(options) = options {
-                reader::read_document_ocr_with_settings(&paths, &document, options, &cancel)
-            } else {
-                reader::read_document(&paths, &document, force, &cancel)
-            };
+            let result = reader::read_once(&document, options, &cancel);
             let screening = result
                 .as_ref()
                 .ok()
@@ -556,7 +552,7 @@ impl ReaderView {
                             ui.set_max_width(390.);
                             ScrollArea::vertical().max_height(240.).show(ui,|ui|{
                             ui.label(&report.summary);
-                            widgets::muted(ui,&format!("{} text bytes · Saved in your private workspace.", report.text_bytes()));
+                            widgets::muted(ui,&format!("{} text bytes", report.text_bytes()));
                             for warning in &report.warnings {widgets::muted(ui,warning);}
                             });
                         });

@@ -118,6 +118,42 @@ pub struct Document {
     pub modified_at: Option<i64>,
 }
 
+impl Document {
+    /// Inspect the original without registering it. SQLite assigns positive IDs on save.
+    pub fn for_review(path: &Path) -> Result<Self> {
+        let kind = DocumentKind::from_path(path).ok_or_else(|| {
+            WorkspaceError::InvalidDocument("Choose a PDF or DOCX document.".to_owned())
+        })?;
+        let canonical = path.canonicalize()?;
+        let metadata = canonical.metadata()?;
+        if !metadata.is_file() {
+            return Err(WorkspaceError::InvalidDocument(
+                "Choose a document file, rather than a folder.".to_owned(),
+            ));
+        }
+        canonical.to_str().ok_or_else(|| {
+            WorkspaceError::InvalidDocument("This file path is not valid Unicode.".to_owned())
+        })?;
+        let name = path.file_name().and_then(|s| s.to_str()).ok_or_else(|| {
+            WorkspaceError::InvalidDocument("The file name is not valid Unicode.".to_owned())
+        })?;
+        let modified_at = metadata.modified().ok().and_then(unix_seconds);
+        Ok(Self {
+            id: 0,
+            name: name.to_owned(),
+            path: canonical,
+            kind,
+            bytes: metadata.len(),
+            added_at: 0,
+            modified_at,
+        })
+    }
+
+    pub fn is_unregistered(&self) -> bool {
+        self.id == 0
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SavedExtraction {
     pub sha256: String,
@@ -377,26 +413,17 @@ impl Workspace {
     /// Register a reference to an existing file. Never copy, alter, or upload it.
     /// Text extraction is a separate, explicit local operation.
     pub fn register_document(&self, path: &Path) -> Result<Document> {
-        let kind = DocumentKind::from_path(path).ok_or_else(|| {
-            WorkspaceError::InvalidDocument("Choose a PDF or DOCX document.".to_owned())
-        })?;
-        let canonical = path.canonicalize()?;
-        let metadata = canonical.metadata()?;
-        if !metadata.is_file() {
-            return Err(WorkspaceError::InvalidDocument(
-                "Choose a document file, rather than a folder.".to_owned(),
-            ));
-        }
-        let path_text = canonical.to_str().ok_or_else(|| {
+        let input = Document::for_review(path)?;
+        self.register_input(&input)
+    }
+
+    fn register_input(&self, input: &Document) -> Result<Document> {
+        let path_text = input.path.to_str().ok_or_else(|| {
             WorkspaceError::InvalidDocument("This file path is not valid Unicode.".to_owned())
         })?;
-        let name = path.file_name().and_then(|s| s.to_str()).ok_or_else(|| {
-            WorkspaceError::InvalidDocument("The file name is not valid Unicode.".to_owned())
-        })?;
-        let bytes = i64::try_from(metadata.len()).map_err(|_| {
+        let bytes = i64::try_from(input.bytes).map_err(|_| {
             WorkspaceError::InvalidDocument("This file is too large to register.".to_owned())
         })?;
-        let modified_at = metadata.modified().ok().and_then(unix_seconds);
         // Folder intake already owns a transaction; keep membership in that same commit.
         let transaction = if self.connection.is_autocommit() {
             Some(self.connection.unchecked_transaction()?)
@@ -410,7 +437,14 @@ impl Workspace {
              ON CONFLICT(path) DO UPDATE SET
                 name = excluded.name, kind = excluded.kind,
                 bytes = excluded.bytes, modified_at = excluded.modified_at",
-            params![path_text, name, kind.label(), bytes, now(), modified_at],
+            params![
+                path_text,
+                input.name,
+                input.kind.label(),
+                bytes,
+                now(),
+                input.modified_at
+            ],
         )?;
         let document = tx
             .query_row(
@@ -469,8 +503,19 @@ impl Workspace {
             read_at: now(),
             report,
         };
-        let value = serde_json::to_string(&saved)?;
         let transaction = self.connection.unchecked_transaction()?;
+        Self::store_reading(&transaction, document, snapshot, &saved)?;
+        transaction.commit()?;
+        Ok(saved)
+    }
+
+    fn store_reading(
+        transaction: &Connection,
+        document: &Document,
+        snapshot: &DocumentSnapshot,
+        saved: &SavedExtraction,
+    ) -> Result<()> {
+        let value = serde_json::to_string(saved)?;
         let updated = transaction.execute(
             "UPDATE documents SET bytes = ?1, modified_at = ?2 WHERE id = ?3 AND path = ?4",
             params![
@@ -485,14 +530,61 @@ impl Workspace {
                 "This document entry is no longer available. Reopen it before reading.".into(),
             ));
         }
-        document_history::retain_reading(&transaction, document, &saved)?;
+        document_history::retain_reading(transaction, document, saved)?;
         transaction.execute(
             "INSERT INTO document_extractions(document_id, value) VALUES (?1, ?2)
             ON CONFLICT(document_id) DO UPDATE SET value = excluded.value",
             params![document.id, value],
         )?;
-        transaction.commit()?;
-        Ok(saved)
+        Ok(())
+    }
+
+    /// One user decision, one transaction. A failed save must not leave even a
+    /// filename, a new group or a replacement cache behind.
+    fn with_kept_reading<T>(
+        &self,
+        input: &Document,
+        reading: &SavedExtraction,
+        finish: impl FnOnce(&Connection, Document) -> Result<T>,
+    ) -> Result<T> {
+        if reading.report.status != complyph_extract::Status::Ready {
+            return Err(WorkspaceError::InvalidDocument(
+                "Read the document successfully before saving.".into(),
+            ));
+        }
+        let current = document_snapshot(&input.path)?;
+        if current.sha256 != reading.sha256 {
+            return Err(WorkspaceError::InvalidDocument(
+                "The original changed. Read it again before saving.".into(),
+            ));
+        }
+        let tx = self.connection.unchecked_transaction()?;
+        let mut document = if input.is_unregistered() {
+            self.register_input(input)?
+        } else {
+            input.clone()
+        };
+        document.bytes = current.bytes.len() as u64;
+        document.modified_at = current.modified_at;
+        Self::store_reading(&tx, &document, &current, reading)?;
+        let result = finish(&tx, document)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
+    pub fn keep_reading(&self, input: &Document, reading: &SavedExtraction) -> Result<Document> {
+        self.with_kept_reading(input, reading, |_, document| Ok(document))
+    }
+
+    pub fn keep_review(
+        &self,
+        input: &Document,
+        reading: &SavedExtraction,
+        review: complyph_checks::Review,
+    ) -> Result<SavedReview> {
+        self.with_kept_reading(input, reading, |tx, document| {
+            Self::insert_review(tx, document.id, review, Some(reading))
+        })
     }
 
     /// Removes the reference and cached text. The original document is untouched.
@@ -526,13 +618,24 @@ impl Workspace {
         review: complyph_checks::Review,
         reading: Option<&SavedExtraction>,
     ) -> Result<SavedReview> {
+        let tx = self.connection.unchecked_transaction()?;
+        let saved = Self::insert_review(&tx, document_id, review, reading)?;
+        tx.commit()?;
+        Ok(saved)
+    }
+
+    fn insert_review(
+        tx: &Connection,
+        document_id: i64,
+        review: complyph_checks::Review,
+        reading: Option<&SavedExtraction>,
+    ) -> Result<SavedReview> {
         let saved = SavedReview {
             id: 0,
             document_id,
             created_at: now(),
             review,
         };
-        let tx = self.connection.unchecked_transaction()?;
         tx.execute(
             "INSERT INTO review_runs(document_id,created_at,value) VALUES (?1,?2,?3)",
             params![
@@ -545,8 +648,7 @@ impl Workspace {
             id: tx.last_insert_rowid(),
             ..saved
         };
-        document_history::bind_review(&tx, &saved, reading)?;
-        tx.commit()?;
+        document_history::bind_review(tx, &saved, reading)?;
         Ok(saved)
     }
     pub fn reviews(&self) -> Result<Vec<SavedReview>> {
@@ -908,6 +1010,73 @@ mod tests {
             .unwrap();
         assert_eq!(stored, "broken");
     }
+    #[test]
+    fn one_time_readings_require_a_matching_original_and_an_atomic_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = WorkspacePaths::under(temp.path().join("workspace"));
+        let original = temp.path().join("synthetic.docx");
+        let bytes = include_bytes!("../../../examples/Synthetic labour issues.docx");
+        fs::write(&original, bytes).unwrap();
+        let workspace = Workspace::open(&paths).unwrap();
+        let input = Document::for_review(&original).unwrap();
+        let snapshot = document_snapshot(&input.path).unwrap();
+        let reading = SavedExtraction {
+            sha256: snapshot.sha256,
+            read_at: now(),
+            report: complyph_extract::extract(input.kind.format(), &snapshot.bytes),
+        };
+        let review = complyph_checks::review(&reading.report, &reading.sha256, Default::default());
+        assert!(input.is_unregistered());
+        assert!(workspace.documents().unwrap().is_empty());
+        fs::write(&original, b"changed").unwrap();
+        assert!(workspace.keep_reading(&input, &reading).is_err());
+        assert!(
+            workspace
+                .keep_review(&input, &reading, review.clone())
+                .is_err()
+        );
+        fs::write(&original, bytes).unwrap();
+        let mut invalid = review.clone();
+        invalid.document_sha256 = "mismatched".into();
+        assert!(matches!(
+            workspace.keep_review(&input, &reading, invalid.clone()),
+            Err(WorkspaceError::InvalidReview(_))
+        ));
+        assert!(workspace.documents().unwrap().is_empty());
+        assert!(workspace.reviews().unwrap().is_empty());
+
+        let saved = workspace.keep_reading(&input, &reading).unwrap();
+        assert!(!saved.is_unregistered());
+        assert!(workspace.reviews().unwrap().is_empty());
+        let mut different = reading.clone();
+        different.report.summary.push_str(" alternate method");
+        assert!(workspace.keep_review(&saved, &different, invalid).is_err());
+        assert_eq!(
+            workspace.extraction(saved.id).unwrap().unwrap().report,
+            reading.report
+        );
+        let result = workspace.keep_review(&input, &reading, review).unwrap();
+        drop(workspace);
+        let workspace = Workspace::open(&paths).unwrap();
+        assert_eq!(workspace.documents().unwrap().len(), 1);
+        assert_eq!(workspace.reviews().unwrap().len(), 1);
+        let history = workspace.document_history(saved.id).unwrap();
+        assert_eq!(history.versions.len(), 1);
+        assert_eq!(history.versions[0].readings.len(), 1);
+        assert_eq!(
+            workspace
+                .reading_for_review(result.id)
+                .unwrap()
+                .unwrap()
+                .saved
+                .report,
+            reading.report
+        );
+        workspace.remove_document(saved.id).unwrap();
+        assert!(workspace.keep_reading(&saved, &reading).is_err());
+        assert!(workspace.documents().unwrap().is_empty());
+    }
+
     #[test]
     fn reports_persist_evidence_and_cascade_only_after_removing_reference() {
         let temp = tempfile::tempdir().unwrap();

@@ -409,7 +409,7 @@ impl DocumentVersions {
         });
         widgets::muted(
             ui,
-            "A changed file at the same path is captured when read again. Identical bytes in the same file entry reuse its version; different OCR/reader results retain separate readings. Importing never starts a review.",
+            "Save a reading or review to keep a changed version. Add revised document saves the linked path and reading immediately. Different OCR results can share a file version.",
         );
         egui::CollapsingHeader::new("Link an existing document as a revision").show(ui,|ui|{
             egui::ComboBox::from_id_salt("revision-candidate").selected_text(self.candidates.iter().find(|c|Some(c.id)==self.link_to).map(|c|c.name.as_str()).unwrap_or("Choose a standalone document")).show_ui(ui,|ui|{
