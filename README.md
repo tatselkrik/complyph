@@ -163,6 +163,8 @@ Development builds keep AI previews local. Redaction can miss identifiers. The i
 
 Windows uses `%ProgramData%\ComplyPH`, normally `C:\ProgramData\ComplyPH`. The directory is restricted to its owning account, SYSTEM and Administrators. This is a single-user workspace. The published 0.18.0 installer stores plain SQLite files. The development Windows desktop encrypts the private database on first use. Detected earlier workspaces are copied and checked, with the old data retained as backup. **Settings → Import an existing workspace** handles custom locations and refuses to overwrite a populated destination.
 
+After upgrading from 0.18.0 to the development build, open **Reports** to revisit saved findings and notes or compare versions. Each review keeps its own follow-up status. See the [Windows upgrade check with fictional documents](docs/VERIFICATION.md#development-workflow-and-upgrade).
+
 ### Storage and privacy (development)
 
 Open **Settings → Manage storage** to see the private database size, space available for reuse and estimated content size for each saved document. Select entries and choose **Remove selected** or use **Clear all history**. Review the names and counts before confirming. Removing history clears the selected readings, versions, reviews and notes. The database can reuse space without shrinking immediately.

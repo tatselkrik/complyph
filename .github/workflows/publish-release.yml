@@ -244,6 +244,13 @@ jobs:
           assert desktop['qualified_legal_review'] is manifest['qualified_legal_review'] is False
           assert check['installed_reading_quality_passed'] is True
           assert check['released_v013_reading_upgrade_passed'] is True
+          upgrade = check['workspace_upgrade_018']
+          assert upgrade['profile'] == 'workspace-upgrade-0.18.0-v1'
+          assert upgrade['archive_sha256'] == 'd6a6b17626e29af806c6ba819262c064048d1bdd2fef7beae5727fa5df2407c7'
+          assert upgrade['exact_readings'] == 2 and upgrade['checks_per_review'] == 20
+          for name in ('review_history_preserved', 'encrypted_recovery_passed', 'post_upgrade_save_passed',
+                       'originals_preserved', 'catalog_preserved', 'offline_export_passed'):
+              assert upgrade[name] is True, name
           for name in ('reading_quality','spatial_pdf_reading','word_text_boxes','ocr_rotation','ocr_scan_enhancement','ocr_layout_controls','reading_warning_gates','reading_provenance_export'):
               assert manifest[name] is True, name
           assert manifest['quality_profile'] == 'initial-reading-quality-v1'

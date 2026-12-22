@@ -514,6 +514,15 @@ if ($revisions.private_schema -ne 7 -or $revisions.public_schema -ne 5 -or $revi
 foreach ($case in $revisions.workflow_cases) { if ($case.passed -ne $true) { throw "Failed revision workflow: $($case.name)" } }
 foreach ($check in $revisions.checks.PSObject.Properties) { if ($check.Value -ne $true) { throw "Failed revision check: $($check.Name)" } }
 if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $privateHash) { throw 'Revision tests changed the default private workspace.' }
+# Exercise a real 0.18.0 workspace without running a second installer or changing registration.
+$archive018 = Join-Path $fixtureRoot 'ComplyPH-Windows-x64-0.18.0.zip'
+Invoke-WebRequest 'https://github.com/tatselkrik/complyph/releases/download/v0.18.0/ComplyPH-Windows-x64-0.18.0.zip' -OutFile $archive018 -MaximumRetryCount 2 -RetryIntervalSec 5
+$upgrade018Output = Join-Path $fixtureRoot 'upgrade-018.json'
+& python (Join-Path $root 'scripts/test-workspace-upgrade.py') --app $application --archive $archive018 --work (Join-Path $fixtureRoot 'upgrade-018') --output $upgrade018Output
+if ($LASTEXITCODE -ne 0) { throw 'The released 0.18.0 workspace upgrade failed.' }
+$upgrade018 = Get-Content -LiteralPath $upgrade018Output -Raw | ConvertFrom-Json
+if ($upgrade018.profile -ne 'workspace-upgrade-0.18.0-v1' -or $upgrade018.exact_readings -ne 2 -or $upgrade018.checks_per_review -ne 20) { throw 'Incomplete 0.18.0 upgrade evidence.' }
+if ((Get-FileHash -LiteralPath $privateDatabase -Algorithm SHA256).Hash -ne $privateHash) { throw 'The 0.18.0 upgrade test changed the default workspace.' }
 $qualityOutput = Join-Path $fixtureRoot 'reading-quality.json'
 & python (Join-Path $root 'scripts/test-reading-quality.py') '--app' $application '--samples' (Join-Path $installDirectory 'Samples') '--work' (Join-Path $fixtureRoot 'reading-quality') '--output' $qualityOutput
 if ($LASTEXITCODE -ne 0) { throw 'Installed reading-quality workflows failed.' }
@@ -746,6 +755,7 @@ $result = [ordered]@{
     installed_ai_isolation_passed = $true; installed_ai_preview_passed = $true; ai_isolation = $aiIsolation; ai_live_account_tested = $false
     installed_document_revisions_passed = $true; released_v012_history_upgrade_passed = $true; document_revisions = $revisions
     installed_reading_quality_passed = $true; reading_quality = $quality; released_v013_reading_upgrade_passed = $true; reading_upgrade = $readingUpgrade
+    workspace_upgrade_018 = $upgrade018
     installed_desktop_quality_passed = $true; desktop_quality = $desktopQuality
     installed_initial_checks_passed = $true; initial_period_scope_gates_passed = $true; installed_initial_source_citations_passed = $true; initial_pdf_sources_passed = $true; synthetic_initial_fixture_count = $initialResults.Count; initial_results = $initialResults; rule_pack_sha256 = $expectedPackHash
     installed_sil_checks_passed = $true; sil_eligibility_gates_passed = $true; sil_pdf_basis_passed = $true; synthetic_sil_fixture_count = $silResults.Count; sil_results = $silResults

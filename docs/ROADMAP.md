@@ -8,9 +8,9 @@ The latest published baseline is [0.18.0](releases/v0.18.0.md). The development 
 2. **Current development** — open a document to see tentative flags, inspect passages and offline sources, and review relevant exceptions before explicitly saving. Advanced checks retain the full scope form. Automatic screening does not save a review.
 3. **Current development** — Browse saved references by title, instrument, issuer or domain. Updates and Advanced have separate controls. Open the offline User guide from the sidebar or with F1.
 4. **Current development** — Desktop review starts in memory. End the session, save a reading for comparison or explicitly save the review with its exact reading. Existing history and opt-in folder intake remain available.
-5. Encrypt saved workspaces and backups, test migration and recovery, and protect keys with the Windows account. Defer separate passwords and automatic locking.
-6. Give users retention, cleanup and storage controls.
-7. Verify the complete workflow with fictional documents, upgrade tests and Windows desktop checks before release.
+5. **Current development** — Protect the Windows workspace and migration backup with encryption tied to the Windows account. Separate passwords and automatic locking remain deferred.
+6. **Current development** — Show storage use and support selective cleanup, clearing history and optional retention. Automatic cleanup starts off.
+7. **Development verification** — [Exercise the Windows workflow and upgrade from 0.18.0](VERIFICATION.md#development-workflow-and-upgrade). Check the exact release build and its packaged downloads separately before publication.
 
 ## Available desktop features
 

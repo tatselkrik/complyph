@@ -1,4 +1,22 @@
-# Verification — ComplyPH 0.18.0
+# ComplyPH verification
+
+## Development workflow and upgrade
+
+On 22 December 2026 the installed Windows build from [92c1eb9](https://github.com/tatselkrik/complyph/commit/92c1eb9ae5bdbef704db4b9ad20825f1e2a4b331) opened a separate workspace created by the published 0.18.0 portable app. The test used fictional Word agreements. No user database or installation registration was replaced.
+
+- The overview showed two linked documents and two saved reviews. Opening the earlier agreement showed five preliminary flags. The highlighted passage appeared beside the flags. **Legal basis** opened the cited provision offline.
+- Selecting one HR decision left the review unsaved. **Confirm and save** stayed disabled until confirmation. The new review had one potential issue and 19 checks requiring context. The guide opened on the review topic. AI review showed the local preview with sign-in and sending disabled.
+- Restarting restored **Reports** with all three reviews. The earlier review still showed **Resolved**. Its saved comparison, evidence and reviewer history matched the pre-upgrade snapshot in both the live test workspace and the migration backup. **Ctrl+2** opened Documents and **Ctrl+F** focused filename search. Storage showed two documents, three reviews and automatic cleanup off.
+
+The [Windows upgrade test](../scripts/test-workspace-upgrade.py) verifies the published 0.18.0 ZIP by SHA-256 before creating two linked versions with 20 checks each and one reviewer note. It checks conversion and repeated protection, compares exact readings and histories with one original unavailable, exports the historical PDF and saves another review after restoring the original. The recovery copy must remain independent. Private migration must leave the public catalog byte-identical. A fresh assessment can register current rule profiles, so the test separately checks that saved source bytes, metadata and active versions remain intact.
+
+Run the test with Python 3.11 or newer on Windows using a new fixture directory and output file. The archive must be the original unmodified portable ZIP.
+
+~~~powershell
+python scripts/test-workspace-upgrade.py --app "path/to/ComplyPH.exe" --archive "path/to/ComplyPH-Windows-x64-0.18.0.zip" --work dist/upgrade-test --output dist/upgrade-test.json
+~~~
+
+The [desktop diagnostic](DESKTOP_QUALITY.md) separately exercises 12 simulated layout and scaling combinations, keyboard workflows and recovery. The Windows interaction check covers one PC. It does not establish behavior across physical monitors, screen-reader speech, legal accuracy or live AI performance. The installer and ZIP for a future version require their own verification.
 
 ## Published Windows release
 
