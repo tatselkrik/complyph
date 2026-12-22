@@ -172,3 +172,22 @@ other change was daily EPSS telemetry. PDFium still embeds the 1.3.2 base.
 The bound rendering calls load memory and produce bitmaps without using the
 affected gzip file writer. Only the Grype review for this component changed.
 Keep checking fix information and reassess any future output path.
+
+## OpenJPIP server coverage
+
+On 23 December 2026, OSV matched [CVE-2026-157917](https://osv.dev/vulnerability/CVE-2026-157917)
+and [CVE-2026-157918](https://osv.dev/vulnerability/CVE-2026-157918) to both
+OpenJPEG source revisions. Both advisories concern the optional OpenJPIP
+server's auxiliary transport module. The two Windows builds exclude it.
+
+- **OCR** uses [Tesseract core](../scripts/prepare-ocr-windows.ps1#L41).
+  [Leptonica](../packaging/native/ports/leptonica/vcpkg.json#L37) requests
+  the codec without the optional `jpip` feature. The [port](../packaging/native/ports/openjpeg/portfile.cmake#L16)
+  maps that feature to `BUILD_JPIP`. The [upstream build](https://github.com/uclouvain/openjpeg/blob/6c4a29b00211eb0430fa0e5e890f1ce5c80f409f/src/lib/CMakeLists.txt#L5)
+  includes the server directory only when that switch is on.
+- **PDFium** builds [an explicit list of codec sources](https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/BUILD.gn#419).
+  The list omits OpenJPIP and `auxtrans_manager.c`.
+
+The report retains all four matches. Each review covers one component and
+one exact OSV record under the existing inventory, source checks and expiry.
+An installation that enables the server needs a separate assessment.

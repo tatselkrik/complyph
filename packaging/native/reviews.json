@@ -260,6 +260,68 @@
         "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/BUILD.gn#419",
         "https://github.com/tatselkrik/complyph/blob/0b08bbb0534a0189c378ed0add29aa44766c5040/crates/ocr/src/native.rs#L151"
       ]
+    },
+    {
+      "component": "ocr-openjpeg",
+      "advisory": "CVE-2026-157917",
+      "source": "osv-commit",
+      "advisory_sha256": "c4f005a8ae1c720a3805c0fcd00572173d0269d2c3e00869fab10ce67d74b839",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "Reviewed 2026-12-23. CVE-2026-157917 concerns aux_streaming in the optional OpenJPIP server (auxtrans_manager.c). The Windows tesseract[core] dependency selects the OpenJPEG codec through Leptonica without the optional jpip feature. The pinned port therefore sets BUILD_JPIP to OFF. The upstream CMake guard excludes the entire openjpip subdirectory from this build.",
+      "evidence": [
+        "https://osv.dev/vulnerability/CVE-2026-157917",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/scripts/prepare-ocr-windows.ps1#L41",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/ports/leptonica/vcpkg.json#L37",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/ports/openjpeg/vcpkg.json#L17",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/ports/openjpeg/portfile.cmake#L16",
+        "https://github.com/uclouvain/openjpeg/blob/6c4a29b00211eb0430fa0e5e890f1ce5c80f409f/src/lib/CMakeLists.txt#L5"
+      ]
+    },
+    {
+      "component": "ocr-openjpeg",
+      "advisory": "CVE-2026-157918",
+      "source": "osv-commit",
+      "advisory_sha256": "8382e706ea1b49a67c59482dc3fe36b45047cca72cdd4b06e9e26eb1c6271938",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "Reviewed 2026-12-23. CVE-2026-157918 concerns recv_ack in the optional OpenJPIP server (auxtrans_manager.c). The Windows tesseract[core] dependency selects the OpenJPEG codec through Leptonica without the optional jpip feature. The pinned port therefore sets BUILD_JPIP to OFF. The upstream CMake guard excludes the entire openjpip subdirectory from this build.",
+      "evidence": [
+        "https://osv.dev/vulnerability/CVE-2026-157918",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/scripts/prepare-ocr-windows.ps1#L41",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/ports/leptonica/vcpkg.json#L37",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/ports/openjpeg/vcpkg.json#L17",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/ports/openjpeg/portfile.cmake#L16",
+        "https://github.com/uclouvain/openjpeg/blob/6c4a29b00211eb0430fa0e5e890f1ce5c80f409f/src/lib/CMakeLists.txt#L5"
+      ]
+    },
+    {
+      "component": "pdfium-openjpeg",
+      "advisory": "CVE-2026-157917",
+      "source": "osv-commit",
+      "advisory_sha256": "c4f005a8ae1c720a3805c0fcd00572173d0269d2c3e00869fab10ce67d74b839",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "Reviewed 2026-12-23. CVE-2026-157917 concerns aux_streaming in the optional OpenJPIP server (auxtrans_manager.c). The pinned PDFium fx_libopenjpeg target compiles an explicit list of codec sources. It excludes the OpenJPIP server and its auxiliary transport module. This assessment is limited to the embedded PDFium build.",
+      "evidence": [
+        "https://osv.dev/vulnerability/CVE-2026-157917",
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/BUILD.gn#419",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/inventory.json"
+      ]
+    },
+    {
+      "component": "pdfium-openjpeg",
+      "advisory": "CVE-2026-157918",
+      "source": "osv-commit",
+      "advisory_sha256": "8382e706ea1b49a67c59482dc3fe36b45047cca72cdd4b06e9e26eb1c6271938",
+      "disposition": "not_affected",
+      "basis": "vulnerable_code_not_in_execute_path",
+      "reason": "Reviewed 2026-12-23. CVE-2026-157918 concerns recv_ack in the optional OpenJPIP server (auxtrans_manager.c). The pinned PDFium fx_libopenjpeg target compiles an explicit list of codec sources. It excludes the OpenJPIP server and its auxiliary transport module. This assessment is limited to the embedded PDFium build.",
+      "evidence": [
+        "https://osv.dev/vulnerability/CVE-2026-157918",
+        "https://pdfium.googlesource.com/pdfium/+/1f02bc7d908ab301fa2a2babd87226a19311ff38/third_party/BUILD.gn#419",
+        "https://github.com/tatselkrik/complyph/blob/606d5fcecca7909a7ebecde2ddd013b9ce01c46f/packaging/native/inventory.json"
+      ]
     }
   ],
   "limitations": "Source and enabled-feature assessment by the project; no independent exploit verification or reproducible PDFium attestation. New advisory metadata, dependency changes, call-surface/build changes or expiry require renewed review.",

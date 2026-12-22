@@ -61,7 +61,7 @@ Windows protects the key for your profile. Programs running as you can still acc
 
 ## Install on Windows x64
 
-Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR.
+Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. See the [Windows dependency review](docs/NATIVE_SECURITY.md#openjpip-server-coverage).
 
 ## Build from source on Windows
 
