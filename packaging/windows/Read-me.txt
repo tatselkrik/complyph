@@ -1,4 +1,4 @@
-ComplyPH 0.18.0 - Review workspace and Windows reliability
+ComplyPH 0.19.0 - Automatic flags and protected workspaces
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
@@ -178,7 +178,7 @@ facts stay unresolved. Only one Pag-IBIG employee salary band may be covered.
 Five cross-domain Word/PDF cases are included in Samples. Each new finding saves
 its own public source hashes and offline section locator. Old reports retain their
 original findings; ProgramData storage, source-update isolation and private data
-are preserved. Optional AI suggestions remain separate from these numeric checks.
+are preserved. Past AI suggestions stay separate from these numeric checks.
 
 Library maintenance
 Open Legal library > Advanced > Maintain library to edit version-bound metadata and identity

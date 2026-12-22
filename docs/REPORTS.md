@@ -1,6 +1,6 @@
 # Reports, document versions and follow-up
 
-## Automatic flags in development builds after 0.18.0
+## Automatic flags in 0.19.0
 
 Opening the current file screens its extracted text. A tentative flag is an invitation to check the passage, source, applicable period and exceptions. It does not create a report or carry over earlier decisions. Conflicts and unconfirmed OCR need human review. A lack of matched text cannot establish compliance.
 

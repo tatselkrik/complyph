@@ -1,5 +1,11 @@
 # ComplyPH verification
 
+## Windows 0.19.0 release candidate
+
+The local optimized 0.19.0 build passed the [0.18.0 upgrade exercise](#development-workflow-and-upgrade), including historical decisions, offline export and a new save. Separate synthetic checks exercised one-time review, retention and recovery with encrypted snapshots. The screenshot build used eframe capture and selected the starting view on synthetic data. Packaging uses the normal build without capture instrumentation.
+
+After a version change, [rebuild the matching helpers](BUILD.md) before desktop tests. A stale reader can fail the startup identity check before any document is sent.
+
 ## Development workflow and upgrade
 
 On 22 December 2026 the installed Windows build from [92c1eb9](https://github.com/tatselkrik/complyph/commit/92c1eb9ae5bdbef704db4b9ad20825f1e2a4b331) opened a separate workspace created by the published 0.18.0 portable app. The test used fictional Word agreements. No user database or installation registration was replaced.

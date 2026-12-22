@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-ComplyPH 0.18.0 is a native Rust desktop application using egui/eframe. It combines the private PDF/DOCX text reader and workspace with 19 preserved references with explicit provenance across seven compliance domains. Twenty focused numeric comparisons across seven domains, saved reports, separate reviewer tracking and offline PDF exports are implemented. Local PDF/DOCX legal-source import is implemented. Reviewed source metadata/identity, comparison/adoption/restoration, rule revalidation and approved-page publication inventories are implemented. Online checks use Windows AppContainer or supported Linux Landlock/seccomp isolation. Bounded local PDF OCR and optional local folder intake are implemented.
+ComplyPH 0.19.0 is a native Rust desktop application using egui/eframe. It combines the private PDF/DOCX text reader and workspace with 19 preserved references with explicit provenance across seven compliance domains. Twenty focused numeric comparisons across seven domains, saved reports, separate reviewer tracking and offline PDF exports are implemented. Local PDF/DOCX legal-source import is implemented. Reviewed source metadata/identity, comparison/adoption/restoration, rule revalidation and approved-page publication inventories are implemented. Online checks use Windows AppContainer or supported Linux Landlock/seccomp isolation. Bounded local PDF OCR and optional local folder intake are implemented.
 
 | Component | Responsibility | Private-data dependency |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ ComplyPH 0.18.0 is a native Rust desktop application using egui/eframe. It combi
 | `complyph-paths` | Shared current/legacy data-root discovery | File/directory existence and process-name checks; no document/database content reads |
 | `complyph-updater` | Public-catalog coordinator, scheduler inputs and OS-confined HTTP worker | Public catalog only |
 
-The desktop and private-processing crates have no HTTP client or telemetry. Separate confined helpers handle approved public-source updates and explicitly approved OpenAI requests. Offline checking requires neither helper. Initial bundled-source acquisition is a maintainer activity involving public publications only.
+The desktop and private-processing crates have no HTTP client or telemetry. Separate confined helpers handle approved public-source updates and revocation of existing OpenAI connections. Offline checking requires neither helper. Initial bundled-source acquisition is a maintainer activity involving public publications only.
 
 ## Private document versions and comparisons
 
@@ -140,8 +140,8 @@ The desktop and diagnostic validate all seven source pins before a new review. N
 
 `complyph-text-2` collects bounded PDF character geometry, groups supported paragraphs/two-column blocks, flags unestablished image/font/table/form content, and retains Word text-box/part/cell identities with deduplicated alternatives. `complyph-ocr-2` renders/rotates/grayscales/stretches contrast and conditionally corrects mild skew in memory, using bounded typed settings and the pinned offline model. OCR settings and per-page processing metadata survive in readings/reviews; legacy optional fields serialize absent to preserve existing reading hashes. The private/public database versions stay 6/5. New workflow exports capture quality context from the exact immutable reading in the same SQLite transaction as its saved findings/history. Current-versus-historical reader/settings differences are part of comparison method identity. The checking rule implementation/profile and legal bundle are unchanged. See [supported layouts](READING_QUALITY.md).
 
-## Optional AI review (0.16.0)
+## AI preview (0.19.0)
 
 `complyph-ai` is a local-only library for preview/redaction, approved request fingerprints, OAuth/OpenID validation, protected account storage, typed IPC and bounded SSE parsing. It has no HTTP dependency. `complyph-ai-network` is the separate confined OpenAI transport, with no private-store/catalog/parser dependency. It reuses the downloader sandbox implementation with a distinct Windows profile and protocol limits; the source-updater protocol and limits remain unchanged.
 
-The desktop starts networking only for explicit AI connection/model/send/sign-out actions. Preview preparation is local. An approved immutable request is recorded against an exact retained reading before transmission. Private schema 7 adds append-only AI request/completion records; migration preserves earlier cache/report/action/reading bytes. Public schema 5 remains unchanged. Account-local DPAPI/owner-only connections live outside portable workspaces and use a rotation lock. See [AI review](AI_REVIEW.md) for endpoints, account binding, consent and retention limits.
+The desktop prepares previews locally. Live AI sign-in, model discovery and submission are disabled. Signing out can request revocation. Earlier approved requests remain linked to their retained readings. Private schema 7 adds append-only AI request/completion records; migration preserves earlier cache/report/action/reading bytes. Public schema 5 remains unchanged. Account-local DPAPI/owner-only connections live outside portable workspaces and use a rotation lock. See [AI review](AI_REVIEW.md) for endpoints, account binding, consent and retention limits.

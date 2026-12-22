@@ -1,6 +1,6 @@
 # AI review · Future preview
 
-This development build supports local previews only. Live sign-in, model refresh and sending are disabled. No new AI result will be generated. The twenty offline checks remain available.
+ComplyPH 0.19.0 supports local previews only. Live sign-in, model refresh and sending are disabled. No new AI result will be generated. The twenty offline checks remain available.
 
 1. Open a document and select **AI preview**.
 2. Expand **Select passages and legal excerpts locally**, choose the text to inspect, then select **Prepare selected text and redact locally**.
@@ -11,7 +11,7 @@ Use **Settings → AI review · Future preview** to sign out of a previously sav
 
 ## Earlier releases through 0.18.0
 
-The following describes historical controls. The sign-in and submission steps are unavailable in this development build.
+The following describes historical controls. The sign-in and submission steps are unavailable in 0.19.0.
 
 ComplyPH 0.16.0 adds an optional AI review action. Offline checking remains the default and needs no account or subscription. AI suggestions are separate from the twenty numeric checks and do not certify compliance.
 

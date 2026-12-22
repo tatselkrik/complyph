@@ -70,7 +70,7 @@ Linux workers establish Landlock ABI 3+ filesystem confinement and seccomp befor
 
 ## AI review · Future preview
 
-Development builds after 0.18.0 disable sign-in, model refresh and submission. Local previews and redaction do not send document content. Existing history is retained. Signing out of a saved connection asks OpenAI to revoke its token. The private workspace still retains ordinary readings and reports.
+ComplyPH 0.19.0 disables sign-in, model refresh and submission. Local previews and redaction do not send document content. Existing history is retained. Signing out of a saved connection asks OpenAI to revoke its token. The private workspace still retains ordinary readings and reports.
 
 ### Earlier releases through 0.18.0
 

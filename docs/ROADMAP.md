@@ -1,16 +1,16 @@
 # Roadmap
 
-The latest published baseline is [0.18.0](releases/v0.18.0.md). The development plan below tracks work toward 0.19.0. See [GitHub Releases](https://github.com/tatselkrik/complyph/releases/latest) for the published build.
+[ComplyPH 0.19.0](releases/v0.19.0.md) is the release candidate. See [GitHub Releases](https://github.com/tatselkrik/complyph/releases/latest) for the published build.
 
-## Proposed 0.19.0 work
+## Included in the 0.19.0 candidate
 
-1. **Current development** — mark AI review as a future preview, disable sign-in and sending, and clarify HR responsibility.
-2. **Current development** — open a document to see tentative flags, inspect passages and offline sources, and review relevant exceptions before explicitly saving. Advanced checks retain the full scope form. Automatic screening does not save a review.
-3. **Current development** — Browse saved references by title, instrument, issuer or domain. Updates and Advanced have separate controls. Open the offline User guide from the sidebar or with F1.
-4. **Current development** — Desktop review starts in memory. End the session, save a reading for comparison or explicitly save the review with its exact reading. Existing history and opt-in folder intake remain available.
-5. **Current development** — Protect the Windows workspace and migration backup with encryption tied to the Windows account. Separate passwords and automatic locking remain deferred.
-6. **Current development** — Show storage use and support selective cleanup, clearing history and optional retention. Automatic cleanup starts off.
-7. **Development verification** — [Exercise the Windows workflow and upgrade from 0.18.0](VERIFICATION.md#development-workflow-and-upgrade). Check the exact release build and its packaged downloads separately before publication.
+1. Mark AI review as a future preview, disable sign-in and sending, and clarify HR responsibility.
+2. Open a document to see tentative flags, inspect passages and offline sources, and review relevant exceptions before explicitly saving. Advanced checks retain the full scope form. Automatic screening does not save a review.
+3. Browse saved references by title, instrument, issuer or domain. Updates and Advanced have separate controls. Open the offline User guide from the sidebar or with F1.
+4. Desktop review starts in memory. End the session, save a reading for comparison or explicitly save the review with its exact reading. Existing history and opt-in folder intake remain available.
+5. Protect the Windows workspace and migration backup with encryption tied to the Windows account. Separate passwords and automatic locking remain deferred.
+6. Show storage use and support selective cleanup, clearing history and optional retention. Automatic cleanup starts off.
+7. [Exercise the Windows workflow and upgrade from 0.18.0](VERIFICATION.md#development-workflow-and-upgrade). Check the exact release build and its packaged downloads separately before publication.
 
 ## Available desktop features
 
