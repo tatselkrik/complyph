@@ -1,6 +1,6 @@
 # ComplyPH verification
 
-## Windows 0.19.0 release candidate
+## Windows 0.19.0 verification
 
 The local optimized 0.19.0 build passed the [0.18.0 upgrade exercise](#development-workflow-and-upgrade), including historical decisions, offline export and a new save. Separate synthetic checks exercised one-time review, retention and recovery with encrypted snapshots. The screenshot build used eframe capture and selected the starting view on synthetic data. Packaging uses the normal build without capture instrumentation.
 
@@ -24,7 +24,7 @@ python scripts/test-workspace-upgrade.py --app "path/to/ComplyPH.exe" --archive 
 
 The [desktop diagnostic](DESKTOP_QUALITY.md) separately exercises 12 simulated layout and scaling combinations, keyboard workflows and recovery. The Windows interaction check covers one PC. It does not establish behavior across physical monitors, screen-reader speech, legal accuracy or live AI performance. The installer and ZIP for a future version require their own verification.
 
-## Published Windows release
+## Published Windows release 0.18.0
 
 On 20 December 2026, all four checks passed on signed commit
 [1ab1b4e](https://github.com/tatselkrik/complyph/commit/1ab1b4eca958edf7200685fb131edee79108f9b2)

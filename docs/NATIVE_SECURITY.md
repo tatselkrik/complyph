@@ -191,3 +191,8 @@ server's auxiliary transport module. The two Windows builds exclude it.
 The report retains all four matches. Each review covers one component and
 one exact OSV record under the existing inventory, source checks and expiry.
 An installation that enables the server needs a separate assessment.
+
+An OSV update for CVE-2026-157918 changed only the modification
+timestamp. Both Windows reviews were revalidated against the updated
+fingerprint on 23 December 2026. The server exclusions and the expiry
+date remain unchanged.

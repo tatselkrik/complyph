@@ -6,7 +6,7 @@
 
 **[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.19.0 changes](docs/releases/v0.19.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-This guide and the fictional examples below show the **0.19.0 release candidate**. The published [0.18.0 build](https://github.com/tatselkrik/complyph/releases/tag/v0.18.0) saves readings automatically and starts checks with a scope form.
+This guide shows **ComplyPH 0.19.0** with fictional documents. Upgrading from 0.18.0? Reviews now start in memory. You choose what to save. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
 ![Automatic flags beside a highlighted working-hours clause in a fictional agreement](docs/screenshots/workspace-flags.png)
 
@@ -61,7 +61,7 @@ Windows protects the key for your profile. Programs running as you can still acc
 
 ## Install on Windows x64
 
-Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. See the [Windows dependency review](docs/NATIVE_SECURITY.md#openjpip-server-coverage).
+Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. The [Windows dependency review](docs/NATIVE_SECURITY.md#openjpip-server-coverage) explains which OpenJPIP advisories apply to these builds.
 
 ## Build from source on Windows
 

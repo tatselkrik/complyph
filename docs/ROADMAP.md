@@ -1,8 +1,8 @@
 # Roadmap
 
-[ComplyPH 0.19.0](releases/v0.19.0.md) is the release candidate. See [GitHub Releases](https://github.com/tatselkrik/complyph/releases/latest) for the published build.
+[0.19.0 changes](releases/v0.19.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
 
-## Included in the 0.19.0 candidate
+## Included in 0.19.0
 
 1. Mark AI review as a future preview, disable sign-in and sending, and clarify HR responsibility.
 2. Open a document to see tentative flags, inspect passages and offline sources, and review relevant exceptions before explicitly saving. Advanced checks retain the full scope form. Automatic screening does not save a review.
@@ -10,7 +10,7 @@
 4. Desktop review starts in memory. End the session, save a reading for comparison or explicitly save the review with its exact reading. Existing history and opt-in folder intake remain available.
 5. Protect the Windows workspace and migration backup with encryption tied to the Windows account. Separate passwords and automatic locking remain deferred.
 6. Show storage use and support selective cleanup, clearing history and optional retention. Automatic cleanup starts off.
-7. [Exercise the Windows workflow and upgrade from 0.18.0](VERIFICATION.md#development-workflow-and-upgrade). Check the exact release build and its packaged downloads separately before publication.
+7. [Windows upgrade checks](VERIFICATION.md#development-workflow-and-upgrade) cover linked readings, HR decisions, offline exports and encrypted recovery from 0.18.0.
 
 ## Available desktop features
 
