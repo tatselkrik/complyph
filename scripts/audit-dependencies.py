@@ -62,7 +62,9 @@ def direct_registry_packages(lock, registry):
         by_name.setdefault(name, set()).add(version)
     result = set()
     for package in lock['package']:
-        if package.get('source') or not package['name'].startswith('complyph-'):
+        # Our local Unix adapter selects a registry dependency directly.
+        if package.get('source') or not (package['name'].startswith('complyph-')
+                                         or package['name'] == 'accesskit_unix'):
             continue
         for dependency in package.get('dependencies', []):
             parts = dependency.split()

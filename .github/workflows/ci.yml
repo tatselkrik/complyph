@@ -32,6 +32,7 @@ jobs:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Test and verify candidate commit signature
         env:
@@ -76,6 +77,7 @@ jobs:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install 1.100.0 --profile minimal --component clippy
@@ -116,9 +118,12 @@ jobs:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt --component clippy
+      - name: Check Linux desktop accessibility integration
+        run: cargo check --locked -p accesskit_winit
       - name: Verify synthetic reader fuzz seeds and replay
         run: |
           python3 -m unittest discover -s scripts/tests -p test_reader_fuzz.py
@@ -190,6 +195,7 @@ jobs:
       - name: Check out public source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Install the pinned Rust toolchain
         shell: pwsh

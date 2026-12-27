@@ -1,5 +1,23 @@
 # Dependency maintenance
 
+## Linux accessibility — 28 December 2026
+
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html)
+supersedes the earlier decision to wait on the Unix adapter. Unknown D-Bus
+header fields could interrupt accessibility communication. The lockfile now
+selects zbus 6.9.0. Upstream accesskit_unix 0.24.2 still requires zbus 5.
+
+The local `vendor/accesskit-unix` package re-exports the adapter from
+[nexaccess-unix 0.3.11](https://crates.io/crates/nexaccess-unix/0.3.11),
+an independent fork. It forwards the selected runtime and uses the same AccessKit
+types as accesskit_winit. The registry audit treats this fork as a direct
+dependency. The Windows adapter remains unchanged.
+
+Check the resolved path with `cargo tree --locked --target x86_64-unknown-linux-gnu -i zbus`.
+On Linux run `cargo check --locked -p accesskit_winit`. Before removing the
+local patch, verify upstream accepts a fixed version, repeat the dependency
+checks and test focus and announcements with a Linux screen reader.
+
 The 0.17.2 pass replaced ComplyPH's direct Chrono and ttf-parser uses and assessed
 released GUI/accessibility paths on 3 December 2026. The 8 December reassessment
 below is local development, not a new release. Four transitive maintenance

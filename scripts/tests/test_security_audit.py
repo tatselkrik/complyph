@@ -42,6 +42,14 @@ class Gate(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.direct_registry_packages(lock, packages)
 
+    def test_unix_adapter_dependency_is_direct_only_for_our_local_patch(self):
+        package = {'name': 'accesskit_unix', 'dependencies': ['nexaccess-unix']}
+        registry = [('nexaccess-unix', '0.3.11')]
+        lock = {'package': [package]}
+        self.assertEqual(audit.direct_registry_packages(lock, registry), set(registry))
+        package['source'] = 'registry+https://github.com/rust-lang/crates.io-index'
+        self.assertEqual(audit.direct_registry_packages(lock, registry), set())
+
     def test_query_sends_public_names_and_versions_only(self):
         def query(endpoint, payload):
             self.assertEqual(endpoint, 'querybatch')
