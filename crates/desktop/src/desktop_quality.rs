@@ -867,6 +867,52 @@ fn session_checks(root: &Path) -> Result<(), String> {
     )
 }
 
+// Produced by TugmaPH 0.2.0's fictional_exchange test. Keep the export unchanged
+// so we test its actual Word structure, escaping and paragraph boundaries.
+fn offer_checks(root: &Path) -> Result<(), String> {
+    const OFFER: &[u8] = include_bytes!("../tests/fixtures/tugmaph-offer.docx");
+    let file =
+        std::path::absolute(root.join("Offer & terms – Peña.DOCX")).map_err(|e| e.to_string())?;
+    fs::write(&file, OFFER).map_err(|e| e.to_string())?;
+    let paths = WorkspacePaths::under(root.join("offer-review"));
+    let mut app = ComplyApp::start(Ok(paths.clone()));
+    let mut h = Harness::new(1280, 960, 1.);
+    app.page = Page::Reports;
+    // TugmaPH sends the canonical absolute path, including the Windows verbatim prefix.
+    let saved_path = file.canonicalize().map_err(|e| e.to_string())?;
+    let offer = crate::offer::Offer::parse(std::iter::once(saved_path.into_os_string()))?;
+    app.open_offer(offer, &h.ctx);
+    finish_reading(&mut h, &mut app)?;
+    require_reading(&app, complyph_extract::Status::Ready, "TugmaPH offer")?;
+    let reading = app.reader_view.current().ok_or("Missing offer reading.")?;
+    require(
+        app.page == Page::Review
+            && app.temporary.is_some()
+            && !app.check_view.has_saved_review()
+            && reading.report.units.iter().map(|u| u.text.as_str()).eq([
+                "Offer for review",
+                "Role & schedule",
+                "8 < 10",
+                "Fictional terms only.",
+            ]),
+        "TugmaPH offer wording or one-time review changed.",
+    )?;
+    h.click(&mut app, "End session")?;
+    drop(app);
+    let workspace = Workspace::open(&paths).map_err(|e| e.to_string())?;
+    require(
+        workspace.documents().map_err(|e| e.to_string())?.is_empty()
+            && workspace.reviews().map_err(|e| e.to_string())?.is_empty()
+            && fs::read(&file).map_err(|e| e.to_string())? == OFFER,
+        "Opening the offer changed its original or saved history.",
+    )
+}
+
+#[test]
+fn tugmaph_offer_is_temporary() -> Result<(), String> {
+    offer_checks(tempfile::tempdir().unwrap().path())
+}
+
 #[test]
 fn one_time_intake_and_explicit_version_history() -> Result<(), String> {
     let temp = tempfile::tempdir().unwrap();
@@ -1102,6 +1148,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
     if fs::read(&original).map_err(|e| e.to_string())? != bytes {
         return Err("The original fixture changed.".into());
     }
+    offer_checks(root)?;
     session_checks(root)?;
     storage_checks(root)?;
     let keyboard = keyboard_checks(&mut app, &doc, &saved, &review)?;
@@ -1111,7 +1158,7 @@ fn run_suite(root: &Path) -> Result<serde_json::Value, String> {
         "The original synthetic bytes were not restored.",
     )?;
     Ok(
-        serde_json::json!({"profile":PROFILE,"one_time_review_passed":true,"storage_cleanup_passed":true,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
+        serde_json::json!({"profile":PROFILE,"one_time_review_passed":true,"tugmaph_offer_passed":true,"storage_cleanup_passed":true,"version":env!("CARGO_PKG_VERSION"),"layout_cases":results,"keyboard_cases":keyboard,"recovery_cases":recovery,"ai_preview_layout_cases":12,"ai_connected_layout_cases":12,"ai_history_layout_cases":24,"ai_safety_settings_cases":12,"ai_safety_settings_passed":true,"ai_local_redaction_passed":true,"ai_preview_edit_invalidation_passed":true,"ai_no_automatic_submission_passed":true,"ai_live_review_enabled":complyph_ai::protocol::LIVE_REVIEW_ENABLED,"ai_live_account_tested":false,"interactive_windows_display_tested":false,"qualified_legal_review":false}),
     )
 }
 

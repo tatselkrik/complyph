@@ -25,6 +25,12 @@ This guide shows **ComplyPH 0.19.0** with fictional documents. Upgrading from 0.
 
 On a smaller screen, switch between **Document text** and **Findings**. Use **Ctrl+O** to open a file, **Ctrl+F** to search and **F1** for the offline user guide.
 
+## Review a TugmaPH offer
+
+In **TugmaPH → Interviews → Offers**, choose **Save DOCX for ComplyPH**. Store the unencrypted Word file in a private folder outside watched folders. The export contains the offer wording. Private decision notes stay in TugmaPH.
+
+**Direct opening is in development.** With compatible builds, choose **Open in ComplyPH** after saving and select your trusted ComplyPH executable. With the published 0.19.0 app, open the DOCX using **Choose document**. Both routes start a one-time review. Check the text and flags before saving. Ending the session leaves the exported file on disk. Findings and hiring decisions do not sync between apps.
+
 ## Return to saved work
 
 ![Review overview with four fictional documents, saved reviews and the latest findings](docs/screenshots/workspace-overview.png)

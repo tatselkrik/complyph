@@ -14,6 +14,7 @@ mod library_cli;
 mod library_maintenance;
 mod library_rules;
 mod library_view;
+mod offer;
 mod provision_view;
 mod reader;
 mod reader_view;
@@ -33,7 +34,10 @@ fn main() -> eframe::Result {
         eprintln!("The application DLL search policy could not be established.");
         std::process::exit(2);
     }
-    let data_override = parse_arguments();
+    let (data_override, offer) = match parse_arguments() {
+        Launch::Desktop(dir) => (dir, None),
+        Launch::Offer(offer) => (None, Some(offer)),
+    };
     // Resolve/migrate before creating a desktop window or opening a database.
     let paths = data_override
         .map(WorkspacePaths::under)
@@ -57,16 +61,35 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |creation| {
             theme::install(&creation.egui_ctx);
-            let app = app::ComplyApp::start(paths);
+            let mut app = app::ComplyApp::start(paths);
+            if let Some(offer) = offer {
+                app.open_offer(offer, &creation.egui_ctx);
+            }
             creation.egui_ctx.set_theme(app.preferred_theme());
             Ok(Box::new(app))
         }),
     )
 }
 
-fn parse_arguments() -> Option<PathBuf> {
+enum Launch {
+    Desktop(Option<PathBuf>),
+    Offer(offer::Offer),
+}
+
+fn parse_arguments() -> Launch {
     let mut arguments = std::env::args_os().skip(1);
     match arguments.next() {
+        // TugmaPH probes before sharing any path. Do not resolve or open a workspace.
+        Some(flag) if flag == "--supports-offer-review" => {
+            std::process::exit(if arguments.next().is_none() { 0 } else { 2 });
+        }
+        Some(flag) if flag == "--review-offer" => match offer::Offer::parse(arguments) {
+            Ok(offer) => Launch::Offer(offer),
+            Err(message) => {
+                eprintln!("{message}");
+                std::process::exit(2);
+            }
+        },
         #[cfg(windows)]
         Some(command) if command == "--protect-workspace" || command == "--verify-workspace" => {
             let args = arguments.collect::<Vec<_>>();
@@ -184,11 +207,11 @@ fn parse_arguments() -> Option<PathBuf> {
                 eprintln!("Unexpected argument after --data-dir");
                 std::process::exit(2);
             }
-            Some(PathBuf::from(path))
+            Launch::Desktop(Some(PathBuf::from(path)))
         }
         Some(argument) if argument == "--help" || argument == "-h" => {
             println!(
-                "ComplyPH desktop\n\nOpen normally to read documents locally. Developer options:\n  --ai-safety-check --output NEW-JSON\n  --desktop-quality-check --output NEW-JSON --data-dir UNUSED-FIXTURE-DIRECTORY\n  --data-dir PATH\n  --read-file PATH --output NEW-JSON-FILE [--data-dir PATH]\n  --check-file PATH --context CONTEXT-JSON --output NEW-JSON-FILE [--data-dir PATH]\n  --import-legal-source PATH --metadata JSON --output NEW-JSON-FILE --library-dir PATH\n  --library-action --metadata JSON --output NEW-JSON-FILE --library-dir PATH\n  --document-action --metadata JSON --output NEW-JSON-FILE [--data-dir PATH]\n  --review-state ID --output NEW-JSON-FILE [--data-dir PATH]\n  --review-action ID --metadata JSON --output NEW-JSON-FILE [--data-dir PATH]\n  --export-review-pdf ID --output NEW-PDF-FILE [--data-dir PATH]"
+                "ComplyPH desktop\n\nOpen normally to read documents locally.\n  --review-offer ABSOLUTE-DOCX-PATH   Open a one-time offer review\n  --supports-offer-review            Exit successfully without opening a workspace\n\nDeveloper options:\n  --ai-safety-check --output NEW-JSON\n  --desktop-quality-check --output NEW-JSON --data-dir UNUSED-FIXTURE-DIRECTORY\n  --data-dir PATH\n  --read-file PATH --output NEW-JSON-FILE [--data-dir PATH]\n  --check-file PATH --context CONTEXT-JSON --output NEW-JSON-FILE [--data-dir PATH]\n  --import-legal-source PATH --metadata JSON --output NEW-JSON-FILE --library-dir PATH\n  --library-action --metadata JSON --output NEW-JSON-FILE --library-dir PATH\n  --document-action --metadata JSON --output NEW-JSON-FILE [--data-dir PATH]\n  --review-state ID --output NEW-JSON-FILE [--data-dir PATH]\n  --review-action ID --metadata JSON --output NEW-JSON-FILE [--data-dir PATH]\n  --export-review-pdf ID --output NEW-PDF-FILE [--data-dir PATH]"
             );
             std::process::exit(0);
         }
@@ -196,7 +219,7 @@ fn parse_arguments() -> Option<PathBuf> {
             eprintln!("Unknown argument. Use --help for usage.");
             std::process::exit(2);
         }
-        None => None,
+        None => Launch::Desktop(None),
     }
 }
 fn diagnostic_watch(arguments: Vec<std::ffi::OsString>) -> Result<(), String> {

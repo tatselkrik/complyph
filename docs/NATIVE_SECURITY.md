@@ -196,3 +196,8 @@ An OSV update for CVE-2026-157918 changed only the modification
 timestamp. Both Windows reviews were revalidated against the updated
 fingerprint on 23 December 2026. The server exclusions and the expiry
 date remain unchanged.
+
+On 27 December 2026 both records added the description as a second source
+for the same affected range through 2.5.4. Reference order and modification
+times also changed. The four updated fingerprints keep the same server
+exclusions, source checks and expiry.

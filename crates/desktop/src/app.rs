@@ -304,6 +304,18 @@ impl ComplyApp {
         }
     }
 
+    /// A fresh window, using the same in-memory review as a dropped file.
+    pub(crate) fn open_offer(&mut self, offer: crate::offer::Offer, ctx: &egui::Context) {
+        if self.startup_error.is_some() || self.workspace.is_none() {
+            return;
+        }
+        // Do not change the user's remembered page just because another app launched us.
+        self.page = Page::Review;
+        self.reader_view
+            .start_offer(offer.document.clone(), offer.source, ctx);
+        self.temporary = Some(offer.document);
+    }
+
     fn next_file(&mut self, ctx: &egui::Context) {
         let mut queue = std::mem::take(&mut self.queued);
         if let Some(document) = queue.pop_front() {
