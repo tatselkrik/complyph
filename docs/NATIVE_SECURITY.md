@@ -173,6 +173,13 @@ The bound rendering calls load memory and produce bitmaps without using the
 affected gzip file writer. Only the Grype review for this component changed.
 Keep checking fix information and reassess any future output path.
 
+On **27 December 2026**, Grype moved the first-observed date for the zlib
+1.4 fix from 17 to 24 December. Comparison with the 0.19.0 scan found only
+that date and daily risk and EPSS values changed. The native inventory and
+PDFium calls are unchanged. The [upstream fix](https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148)
+concerns the gzip writer. The exact fingerprint was refreshed for this
+match only. File output or a new PDFium build still requires reassessment.
+
 ## OpenJPIP server coverage
 
 On 23 December 2026, OSV matched [CVE-2026-157917](https://osv.dev/vulnerability/CVE-2026-157917)

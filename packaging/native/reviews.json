@@ -29,10 +29,10 @@
       "component": "pdfium-zlib",
       "advisory": "CVE-2026-85091",
       "source": "grype-cpe",
-      "advisory_sha256": "e48a9fc00d62d5df36c3fcb48ea3513034b3db5d668b8cd1ce89b4337936b067",
+      "advisory_sha256": "1da1be7cad97bcae7faa321b62584138540e3fd4751e3c5b5d0dfb8816b82ca8",
       "disposition": "not_affected",
       "basis": "vulnerable_code_not_in_execute_path",
-      "reason": "Revalidated on 2026-12-18. Grype now identifies zlib 1.4 as the fixed version. The defect requires a failed gzip file write followed by another write on the same stream. The pinned PDFium build still uses a zlib 1.3.2 base. ComplyPH loads PDFs from memory and renders into bitmaps without calling a gzip file writer. Confined workers cannot open output files. The unused writer remains affected. Reassess before enabling any file output or changing the pinned build.",
+      "reason": "Revalidated on 2026-12-27. Only the first-observed date changed in the fingerprint. Grype still identifies zlib 1.4 as the fixed version. The defect requires a failed gzip file write followed by another write on the same stream. The pinned PDFium build still uses a zlib 1.3.2 base. ComplyPH loads PDFs from memory and renders into bitmaps without calling a gzip file writer. Confined workers cannot open output files. The unused writer remains affected. Reassess before enabling any file output or changing the pinned build.",
       "evidence": [
         "https://github.com/madler/zlib/releases/tag/v1.4",
         "https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148",
