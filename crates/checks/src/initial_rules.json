@@ -21,7 +21,7 @@
     "threshold": 600,
     "comparison": "maximum",
     "valid_from": "2025-01-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Standard private-sector probation only, measured as explicit whole calendar months from actual starting work. Review apprenticeships/learnerships, academic and other special regimes, any exceptional lawful extension, standards made known at engagement and work beyond probation. No conversion from days, date arithmetic, regularization or termination decision is automated."
   },
   {
@@ -46,7 +46,7 @@
     "threshold": 800,
     "comparison": "minimum",
     "valid_from": "2025-05-16",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Covered workplace and mandatory worker seminar under RA 11058; review DOLE implementing requirements, including DO 252-25, exemptions and worker coverage. Includes joint employer-employee orientation. This is not the BOSH course for safety officers or evidence of actual attendance/content completion."
   },
   {
@@ -71,7 +71,7 @@
     "threshold": 0,
     "comparison": "maximum",
     "valid_from": "2025-05-16",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Covered workplace; establish which PPE is required for the actual hazards and review applicable implementing requirements. Required PPE must be free to the worker. This compares an explicit PHP worker charge only; availability, approval, fitness, replacements and actual payroll deductions require separate review."
   },
   {
@@ -96,7 +96,7 @@
     "threshold": 7200,
     "comparison": "maximum",
     "valid_from": "2025-01-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Establish PIC coverage, a breach requiring notification under section 38(b), the knowledge/reasonable-belief trigger and applicable timing; review NPC Circular 16-03 and lawful delays/notification exceptions. Unverified allegations alone do not establish a reportable breach. No incident classification, actual elapsed-time calculation or reporting to the NPC is automated."
   },
   {
@@ -121,7 +121,7 @@
     "threshold": 25000000,
     "comparison": "exact",
     "valid_from": "2023-01-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Ordinary graduated annual taxable compensation under NIRC 24(A)(2)(a), 2023 schedule; resident individual scope and current amendments reviewed. Amount is annual TAXABLE compensation, not monthly/gross pay. Minimum-wage exemptions, final taxes, nonresidents, mixed/business income, 8% elections and special regimes need separate review. This checks a stated band boundary; no tax return, withholding or employee tax liability is calculated."
   },
   {
@@ -146,7 +146,7 @@
     "threshold": 1500,
     "comparison": "exact",
     "valid_from": "2025-01-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Standard business employer/employee mandatory SS and MPF schedule effective January 2025; confirm current period, coverage and correct monthly salary credit. Employer-only EC is separate; exclude EC, voluntary top-ups, self-employed/voluntary/OFW/kasambahay and other schedules. Rates and the original Act table have been visually compared, with SSS Circular 2024-006 and the current agency contribution page corroboration. No MSC bracket lookup or remittance calculation is performed."
   },
   {
@@ -171,7 +171,7 @@
     "threshold": 1000,
     "comparison": "exact",
     "valid_from": "2025-01-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Standard business employer/employee mandatory SS and MPF schedule effective January 2025; confirm current period, coverage and correct monthly salary credit. Employer-only EC is separate; exclude EC, voluntary top-ups, self-employed/voluntary/OFW/kasambahay and other schedules. Rates and the original Act table have been visually compared, with SSS Circular 2024-006 and the current agency contribution page corroboration. No MSC bracket lookup or remittance calculation is performed."
   },
   {
@@ -196,7 +196,7 @@
     "threshold": 500,
     "comparison": "exact",
     "valid_from": "2025-01-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Standard business employer/employee mandatory SS and MPF schedule effective January 2025; confirm current period, coverage and correct monthly salary credit. Employer-only EC is separate; exclude EC, voluntary top-ups, self-employed/voluntary/OFW/kasambahay and other schedules. Rates and the original Act table have been visually compared, with SSS Circular 2024-006 and the current agency contribution page corroboration. No MSC bracket lookup or remittance calculation is performed."
   },
   {
@@ -222,7 +222,7 @@
     "comparison": "exact",
     "valid_from": "2025-01-01",
     "valid_to": "2026-12-31",
-    "help": "Standard direct-contributor employed-member profile from January 2025; current-period continuation/amendments and any subsidized/exempt or special category must be reviewed. Rate applies to defined monthly BASIC salary, with statutory floor/ceiling, not take-home pay, commissions or an inferred gross amount. CY2025 advisory is preserved; 2026 continuation corroborated by official Advisory 2026-0042 and PIA. No deduction, allocation, salary-base selection or remittance computation is automated."
+    "help": "Standard direct-contributor employed-member profile from January 2025; current-period continuation/amendments and any subsidized/exempt or special category must be reviewed. Rate applies to defined monthly BASIC salary, with statutory floor/ceiling, not take-home pay, commissions or an inferred gross amount. The saved advisory covers 2025, with separate evidence for 2026. For 2027, verify the premium rate, floor and ceiling manually. No deduction, allocation, salary-base selection or remittance computation is automated."
   },
   {
     "id": "PH-PHIC-FLOOR-01",
@@ -247,7 +247,7 @@
     "comparison": "exact",
     "valid_from": "2025-01-01",
     "valid_to": "2026-12-31",
-    "help": "Standard direct-contributor employed-member profile from January 2025; current-period continuation/amendments and any subsidized/exempt or special category must be reviewed. Rate applies to defined monthly BASIC salary, with statutory floor/ceiling, not take-home pay, commissions or an inferred gross amount. CY2025 advisory is preserved; 2026 continuation corroborated by official Advisory 2026-0042 and PIA. No deduction, allocation, salary-base selection or remittance computation is automated."
+    "help": "Standard direct-contributor employed-member profile from January 2025; current-period continuation/amendments and any subsidized/exempt or special category must be reviewed. Rate applies to defined monthly BASIC salary, with statutory floor/ceiling, not take-home pay, commissions or an inferred gross amount. The saved advisory covers 2025, with separate evidence for 2026. For 2027, verify the premium rate, floor and ceiling manually. No deduction, allocation, salary-base selection or remittance computation is automated."
   },
   {
     "id": "PH-PHIC-CEILING-01",
@@ -272,7 +272,7 @@
     "comparison": "exact",
     "valid_from": "2025-01-01",
     "valid_to": "2026-12-31",
-    "help": "Standard direct-contributor employed-member profile from January 2025; current-period continuation/amendments and any subsidized/exempt or special category must be reviewed. Rate applies to defined monthly BASIC salary, with statutory floor/ceiling, not take-home pay, commissions or an inferred gross amount. CY2025 advisory is preserved; 2026 continuation corroborated by official Advisory 2026-0042 and PIA. No deduction, allocation, salary-base selection or remittance computation is automated."
+    "help": "Standard direct-contributor employed-member profile from January 2025; current-period continuation/amendments and any subsidized/exempt or special category must be reviewed. Rate applies to defined monthly BASIC salary, with statutory floor/ceiling, not take-home pay, commissions or an inferred gross amount. The saved advisory covers 2025, with separate evidence for 2026. For 2027, verify the premium rate, floor and ceiling manually. No deduction, allocation, salary-base selection or remittance computation is automated."
   },
   {
     "id": "PH-HDMF-EE-HIGH-01",
@@ -296,7 +296,7 @@
     "threshold": 200,
     "comparison": "exact",
     "valid_from": "2024-02-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Covered mandatory Pag-IBIG I employment, current compensation band and applicable fund-salary base/cap independently confirmed. Monthly compensation ABOVE PHP 1,500. Select only one employee band for the same worker/period. Original RA 9679 cap of PHP 5,000 has been superseded; it is NOT used by this rate-only check. Confirm current MFS under Circular 460 (PHP 10,000 from February 2024), with current agency guidance. Exclude MP2, voluntary extra savings and special schemes. No fund-salary calculation, payment or remittance determination is performed."
   },
   {
@@ -321,7 +321,7 @@
     "threshold": 100,
     "comparison": "exact",
     "valid_from": "2024-02-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Covered mandatory Pag-IBIG I employment, current compensation band and applicable fund-salary base/cap independently confirmed. Monthly compensation AT MOST PHP 1,500. Select only one employee band for the same worker/period. Original RA 9679 cap of PHP 5,000 has been superseded; it is NOT used by this rate-only check. Confirm current MFS under Circular 460 (PHP 10,000 from February 2024), with current agency guidance. Exclude MP2, voluntary extra savings and special schemes. No fund-salary calculation, payment or remittance determination is performed."
   },
   {
@@ -346,7 +346,7 @@
     "threshold": 200,
     "comparison": "exact",
     "valid_from": "2024-02-01",
-    "valid_to": "2026-12-31",
+    "valid_to": "2027-12-31",
     "help": "Covered mandatory Pag-IBIG I employment, current compensation band and applicable fund-salary base/cap independently confirmed. Select only one employee band for the same worker/period. Original RA 9679 cap of PHP 5,000 has been superseded; it is NOT used by this rate-only check. Confirm current MFS under Circular 460 (PHP 10,000 from February 2024), with current agency guidance. Exclude MP2, voluntary extra savings and special schemes. No fund-salary calculation, payment or remittance determination is performed."
   }
 ]

@@ -47,6 +47,8 @@ Ending the session leaves the exported DOCX on disk. Save the offer separately i
 
 The [20 focused checks](docs/INITIAL_CHECKS.md) use a [library of 19 references](library/README.md) across labor, occupational safety, data privacy, tax, SSS, PhilHealth and Pag-IBIG. Examples include working hours, leave and stated contribution rates. Coverage depends on the period, facts and exceptions. The library has gaps and can miss later amendments.
 
+**In development after 0.20.0** — For [2027 reviews](docs/INITIAL_CHECKS.md#2027-review-dates), 11 dated checks cover probation, worker safety, breach notification, taxable compensation, SSS and Pag-IBIG. Enter a date in the period you are reviewing and check for amendments. Verify the PhilHealth rate, floor and ceiling manually. Those three checks stop at December 2026.
+
 **HR makes the final assessment.** A document with no flags may still contain issues. The checks have no independent legal validation and cannot certify compliance.
 
 **[AI review is a future preview](docs/AI_REVIEW.md).** You can try local redaction and view previous results. Live sign-in, model refresh and sending are disabled. Redaction can miss identifiers.

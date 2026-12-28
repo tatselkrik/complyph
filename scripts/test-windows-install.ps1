@@ -441,7 +441,7 @@ foreach ($name in $initial.cases.Keys | Sort-Object) {
     $initialResults += [ordered]@{ name=$name; outcomes=$outcomes; original_preserved=$true }
     if ($name -eq 'Synthetic seven-domain issues.docx') { $initialIssueId = $saved.id }
 }
-foreach ($gateName in @('coverage','exceptions','date','basis','period')) {
+foreach ($gateName in @('coverage','exceptions','date','basis','rollover','period')) {
     $gate = $initial.cases['Synthetic seven-domain baseline.docx'].context | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
     foreach ($id in $gate.additional_checks.Keys) {
         if ($id -eq 'PH-HDMF-EE-LOW-01') { continue }
@@ -451,7 +451,11 @@ foreach ($gateName in @('coverage','exceptions','date','basis','period')) {
             'exceptions' { $scope.exceptions_reviewed = $false }
             'date' { $scope.review_on = '2026-02-30' }
             'basis' { $scope.basis = '' }
-            'period' { $scope.review_on = '2027-01-01' }
+            'rollover' {
+                $scope.review_on = '2027-01-01'
+                $scope.basis = $scope.basis.Replace('2026', '2027')
+            }
+            'period' { $scope.review_on = '2028-01-01' }
         }
     }
     $context = Join-Path $fixtureRoot "initial-gate-$gateName.context.json"
@@ -459,6 +463,18 @@ foreach ($gateName in @('coverage','exceptions','date','basis','period')) {
     $output = Join-Path $fixtureRoot "initial-gate-$gateName.json"
     Invoke-ReviewDiagnostic @('--check-file',(Join-Path $installDirectory 'Samples/Synthetic seven-domain baseline.docx'),'--context',$context,'--output',$output)
     $saved = Get-Content -LiteralPath $output -Raw | ConvertFrom-Json
+    if ($gateName -eq 'rollover') {
+        $expected = $initial.cases['Synthetic seven-domain baseline.docx'].outcomes
+        $held = @('PH-PHIC-RATE-01','PH-PHIC-FLOOR-01','PH-PHIC-CEILING-01')
+        if ($saved.review.findings.Count -ne 20 -or $saved.review.rule_pack_sha256 -ne $expectedPackHash) { throw 'Unexpected 2027 rule pack' }
+        for ($i = 0; $i -lt 20; $i++) {
+            $finding = $saved.review.findings[$i]
+            if ($finding.rule_id -in $held) {
+                if ($finding.outcome -ne 'needs_review' -or $finding.explanation -notlike '*PhilHealth schedule*2027-01-01*') { throw "Missing 2027 manual check: $($finding.rule_id)" }
+            } elseif ($finding.outcome -ne $expected[$i]) { throw "Unexpected 2027 outcome: $($finding.rule_id)" }
+        }
+        continue
+    }
     $expectedOutcome = if ($gateName -eq 'period') { 'needs_review' } else { 'needs_context' }
     if (@($saved.review.findings[6..19] | Where-Object { $_.rule_id -ne 'PH-HDMF-EE-LOW-01' -and $_.outcome -ne $expectedOutcome }).Count -gt 0) { throw "Initial scope gate bypassed: $gateName" }
 }

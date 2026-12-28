@@ -1,6 +1,6 @@
 # Initial rule coverage across seven domains
 
-ComplyPH 0.11.0 completes the **initial 20-check technical milestone**. This is a finite checklist, not complete coverage of Philippine compliance law. Six existing labour comparisons are retained; fourteen new comparisons add probationary duration and initial OSHS, privacy, tax and contribution coverage. Qualified Philippine legal review remains outstanding under roadmap item 6.
+ComplyPH 0.11.0 completes the **initial 20-check technical milestone**. This is a finite checklist, not complete coverage of Philippine compliance law. Six existing labour comparisons are retained; fourteen new comparisons add probationary duration and initial OSHS, privacy, tax and contribution coverage. HR assesses the facts and legal basis for each flag. These checks have no independent legal certification.
 
 ## Checklist
 
@@ -31,7 +31,7 @@ All twenty checks are implemented with applicability gates, source pins, matched
 
 ## Applicability and period
 
-Each new comparison requires a reviewer to establish coverage, review applicable amendments and exceptions, enter an actual date within the period being assessed, and record a factual basis. A date is not inferred from document metadata. The new profiles support their recorded start dates through **31 December 2026**; later periods need separately assessed profiles. These are conservative initial technical coverage bounds, not statutory commencement or expiry dates. New labour/privacy profiles start in 2025; OSH profiles start with the assessed DO 252-25 period on 16 May 2025. Earlier periods need separate profiles. The six earlier rules retain their existing scope gates; SIL retains its separate three-fact eligibility form.
+Each new comparison requires a reviewer to establish coverage, review applicable amendments and exceptions, enter an actual date within the period being assessed, and record a factual basis. A date is not inferred from document metadata. The original profiles ran through **31 December 2026**. See the [2027 assessment](#2027-review-dates) for the development build after 0.20.0. These are conservative initial technical coverage bounds, not statutory commencement or expiry dates. New labour/privacy profiles start in 2025; OSH profiles start with the assessed DO 252-25 period on 16 May 2025. Earlier periods need separate profiles. The six earlier rules retain their existing scope gates; SIL retains its separate three-fact eligibility form.
 
 Ordinary probation is not inferred from a title or converted from days. Apprenticeship, learnership, academic/special regimes and exceptional extensions need separate assessment. The cited article also includes regularization standards and continuing-work provisions; the app does not decide actual regularization or termination.
 
@@ -42,6 +42,24 @@ Breach notification requires a reportable breach, PIC responsibility, the correc
 The BIR check concerns the annual **taxable** compensation band under the 2023 graduated schedule. It does not classify taxpayers, calculate tax/withholding, handle minimum-wage exemptions or apply the 8% business-income election. Proposed legislative thresholds are not treated as enacted changes.
 
 SSS uses the confirmed monthly salary credit, with the SS/MPF schedule and employer-only EC separated. PhilHealth uses the defined monthly basic salary and applicable category, floor and ceiling. Pag-IBIG uses an independently established applicable fund salary; its original Act's PHP 5,000 cap has been superseded and is **not used** by these rate-only checks. Confirm the current cap under Circular 460 and agency guidance. Only one Pag-IBIG employee compensation band can be marked covered for the same worker/period. The exactly-PHP-1,500 case belongs to the lower band. Voluntary top-ups, MP2, special schedules, contribution amounts, bracket selection, payment and remittance are outside the initial comparisons.
+
+## 2027 review dates
+
+Development assessment on **28 December 2026** for the build after 0.20.0. Eleven dated checks use the same numeric comparisons through **31 December 2027**. The three PhilHealth checks still end on **31 December 2026**. These are screening limits. They do not establish that a rule will remain unchanged throughout 2027.
+
+In **HR review** or **Advanced checks**, enter the date the term applies to, even when you open the document in another year. Check the applicable issuance, amendments and exceptions for that date and record what you relied on. If uncertain, leave the check unresolved. A date outside the supported period moves a matching passage to **Needs review** once marked covered. Saving with confirmed facts preserves the date, evidence and reason for manual review. With missing facts or an invalid date, the check still needs context.
+
+| Checks | Basis for the decision | What HR needs to verify |
+| --- | --- | --- |
+| Probation (1) | [DOLE Book VI, Article 296](https://dole.gov.ph/book-6-post-employment/) provides the ordinary six-month limit. | Standard employment and any exception or special regime. |
+| Worker safety (2) | [RA 11058, sections 8 and 16](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/86355) and [DOLE Order 252-25](https://bwc.dole.gov.ph/wp-content/uploads/2026/04/Department-Order-252-25-Revised-Implementing-Rules-and-Regulations-of-Republic-Act-No.-11058.pdf) support free required PPE and the eight-hour worker orientation. | Applicable hazards and required equipment, worker training and sector-specific rules. |
+| Breach notification (1) | [NPC implementing rules, sections 38–40](https://privacy.gov.ph/implementing-rules-regulations-data-privacy-act-2012/) retain the 72-hour comparison. | Reporting trigger, recipients, lawful delays and exemptions. |
+| Taxable compensation (1) | [BIR Table 2](https://bir-cdn.bir.gov.ph/BIR/pdf/RMC%20No.%2034-2025%20Annex%20A.pdf) explicitly applies from 2023 onward. | Applicable annual taxable income and any subsequent amendment. |
+| SSS (3) | The [standard employee schedule](https://www.sss.gov.ph/pay-contribution/) states rates effective from January 2025. | Membership type, monthly salary credit, mandatory provident fund and separate employee compensation coverage. |
+| Pag-IBIG (3) | [RA 9679, section 7](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/19155) gives the rates. The [Circular 460 implementation guidance](https://www.dbm.gov.ph/wp-content/uploads/Issuances/2024/Circular-Letter/CIRCULAR-LETTER-NO-2024-2-DATED-FEBRUARY-01-2024.pdf) concerns the changed salary cap. | Use one applicable employee band. Check the current fund salary independently. No amount or cap is calculated. |
+| PhilHealth (3 held) | The [preserved advisory](https://www.philhealth.gov.ph/advisories/2025/PA2025-0002.pdf) specifies 2025. [Advisory 2026-0042](https://www.philhealth.gov.ph/advisories/2026/PA2026-0042.pdf) reiterates the rate but does not establish the complete 2027 schedule. | Verify rate, income floor and ceiling together against an applicable PhilHealth issuance. Record the manual assessment in the saved review notes. |
+
+The six original labour checks keep their separate eligibility rules. No new snapshot or threshold was adopted. The date limits and guidance change the rule-pack hash for **new** reviews. Older reports keep their saved hash, source citations, dates and findings. Library holds still apply, including for later source changes. Synthetic tests cover matching and mismatched terms on both sides of New Year, unsupported dates, conflicting figures, invalid dates and missing confirmations. The Windows installer check repeats the transition with a fictional Word document.
 
 ## Sources and assessment
 
@@ -71,6 +89,6 @@ twenty existing comparisons, with a separate hand-authored oracle and thirteen
 test-only Word/PDF fixtures. It preserves the numeric/source/scope definitions
 and qualified-review boundary described here.
 
-Roadmap item 1 is complete for this **initial twenty-check set**. Broader labour rules, OSH matrices, privacy-notice/security requirements, full tax/payroll calculations, remittance deadlines and other special regimes are future expansion. Source adoption/revalidation remains item 5; qualified legal review and broader reliability evaluation remain item 6. AI review remains unimplemented.
+Roadmap item 1 is complete for this **initial twenty-check set**. Broader labour rules, OSH matrices, privacy-notice/security requirements, full tax/payroll calculations, remittance deadlines and other special regimes are future expansion. Source adoption and revalidation are covered in item 5. Broader reliability evaluation remains in item 6. AI review is a future preview.
 
 In 0.12.0, [library maintenance](LIBRARY_MAINTENANCE.md) upgrades the public catalog to schema 5 without changing the initial numeric definitions. Current-source changes and metadata/identity/period assessments can hold an affected finding. Complete unchanged supporting text plus a reviewed scope/evaluation assessment can bind future findings to an adopted source; changed support requires a new tested profile. Earlier reports retain their original source versions and conclusions.

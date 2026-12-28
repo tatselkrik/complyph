@@ -96,6 +96,26 @@ pub struct InitialRule {
     pub valid_to: String,
     pub help: String,
 }
+impl InitialRule {
+    /// Also used by the live preview, before the reviewer finishes the scope form.
+    /// Missing or malformed dates are handled separately by RuleScope.
+    pub fn period_warning(&self, date: &str) -> Option<String> {
+        if !valid_date(date) || (self.valid_from.as_str()..=self.valid_to.as_str()).contains(&date)
+        {
+            return None;
+        }
+        if self.source.key == "philhealth-2025-0002" && date > self.valid_to.as_str() {
+            return Some(format!(
+                "No verified PhilHealth schedule is included for {date}. Check the premium rate, income floor and ceiling in the applicable PhilHealth issuance. Record your assessment in the review notes."
+            ));
+        }
+        Some(format!(
+            "This check covers {} through {}. The date {date} needs a separately assessed profile. These dates describe app coverage, not when the law expires.",
+            self.valid_from, self.valid_to
+        ))
+    }
+}
+
 static RULES: LazyLock<Vec<InitialRule>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("initial_rules.json"))
         .expect("compiled initial rule definitions")
@@ -165,8 +185,8 @@ pub(crate) fn evaluate(
             (Outcome::NeedsContext,"Confirm coverage, review exceptions, enter a valid review-period date and record the factual basis. Confirm that the extracted statements are accurate operative terms. Eligibility is not inferred from document text.".into())
         } else if duplicate_band && rule.id.starts_with("PH-HDMF-EE-") {
             (Outcome::NeedsContext,"Both mutually exclusive Pag-IBIG employee compensation bands were marked covered. Establish the applicable band for this worker and period.".into())
-        } else if scope.review_on<rule.valid_from || scope.review_on>rule.valid_to {
-            (Outcome::NeedsReview,format!("This initial reference profile supports review-period dates {} through {}. The supplied date {} needs a separately assessed profile. These bounds describe supported coverage, not the law's expiry.",rule.valid_from,rule.valid_to,scope.review_on))
+        } else if let Some(warning)=rule.period_warning(&scope.review_on) {
+            (Outcome::NeedsReview,warning)
         } else if !readable {
             (Outcome::NeedsReview,"Incomplete text, reading warnings or unconfirmed/unsupported OCR prevent a numeric conclusion. Compare the full original.".into())
         } else if ambiguous || values.windows(2).any(|v|v[0]!=v[1]) {

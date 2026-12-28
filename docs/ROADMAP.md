@@ -2,6 +2,11 @@
 
 [0.20.0 changes](releases/v0.20.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
 
+## In development after 0.20.0
+
+- [x] Assess the 14 date-limited checks for [2027 reviews](INITIAL_CHECKS.md#2027-review-dates). Extend 11 through December 2027 and flag unsupported dates during HR review.
+- [ ] Verify an applicable 2027 PhilHealth schedule before extending the three premium checks. Preserve the earlier schedule for historical reviews.
+
 ## Included in 0.20.0
 
 - Open an exported TugmaPH offer for a one-time review and decide whether to save it.
@@ -41,7 +46,7 @@
 - [x] Add coverage, exception, review-period and factual-basis gates for the fourteen new checks, including the mutually exclusive Pag-IBIG employee bands.
 - [x] Preserve exact source hashes and complete offline provisions per finding, rule-pack identity, historical reviews and independently expected boundary/document cases.
 
-This completes the initial technical milestone, not full coverage of each domain. HR checks each flag against the source and the facts. The rules have no independent legal certification. Further labour coverage, OSHS staffing/facility matrices, privacy/security requirements, full tax/contribution calculations, remittance deadlines and special regimes are future expansion. Profiles beyond the supported CY2026 boundary require separate assessment. See [scope and source assessment](INITIAL_CHECKS.md).
+This completes the initial technical milestone, not full coverage of each domain. HR checks each flag against the source and the facts. The rules have no independent legal certification. Further labour coverage, OSHS staffing/facility matrices, privacy/security requirements, full tax/contribution calculations, remittance deadlines and special regimes are future expansion. Dates outside each check’s supported period need separate assessment. See [scope and source assessment](INITIAL_CHECKS.md).
 
 ### 2. Better reports and review tracking — implemented
 

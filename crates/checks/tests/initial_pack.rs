@@ -121,6 +121,77 @@ fn independent_boundaries_and_exact_rates_do_not_round_or_infer_a_base() {
     );
 }
 #[test]
+fn year_end_rollover_compares_only_assessed_terms_and_keeps_period_evidence() {
+    let cases = cases();
+    let boundaries = cases["boundaries"].as_array().unwrap();
+    assert_eq!(boundaries.len(), 14);
+    for case in boundaries {
+        let id = case["id"].as_str().unwrap();
+        let philhealth = matches!(
+            id,
+            "PH-PHIC-RATE-01" | "PH-PHIC-FLOOR-01" | "PH-PHIC-CEILING-01"
+        );
+        let value = case["threshold"].as_i64().unwrap();
+        let mismatch = if case["comparison"] == "minimum" {
+            value - 1
+        } else {
+            value + 1
+        };
+        let statement = |n: i64| {
+            case["statement"]
+                .as_str()
+                .unwrap()
+                .replace("{}", &n.to_string())
+        };
+        for date in ["2026-12-31", "2027-01-01", "2027-12-31"] {
+            let mut c = ctx(id);
+            c.additional_checks.get_mut(id).unwrap().review_on = date.into();
+            for n in [value, mismatch] {
+                let review =
+                    complyph_checks::review(&report(&statement(n)), "fictional", c.clone());
+                let f = review.findings.iter().find(|f| f.rule_id == id).unwrap();
+                let expected = if philhealth && date.starts_with("2027") {
+                    assert!(
+                        f.explanation.contains("PhilHealth schedule")
+                            && f.explanation.contains(date)
+                    );
+                    Outcome::NeedsReview
+                } else if n == value {
+                    Outcome::StatedTermMeetsMinimum
+                } else {
+                    Outcome::PotentialIssue
+                };
+                assert_eq!(f.outcome, expected, "{id} {n} {date}");
+                assert_eq!(f.evidence[0].hundredths, Some(n as u32 * 100));
+                assert_eq!(review.context.additional_checks[id].review_on, date);
+                assert_eq!(
+                    review.rule_pack_sha256,
+                    Some(complyph_checks::rule_pack_sha256())
+                );
+            }
+        }
+        let mut c = ctx(id);
+        let scope = c.additional_checks.get_mut(id).unwrap();
+        scope.review_on = "2027-02-29".into();
+        assert_eq!(
+            outcome(id, &statement(value), c.clone()),
+            Outcome::NeedsContext
+        );
+        c.additional_checks.get_mut(id).unwrap().review_on = "2027-06-30".into();
+        assert_eq!(
+            outcome(
+                id,
+                &format!("{}. {}.", statement(value), statement(mismatch)),
+                c.clone()
+            ),
+            Outcome::NeedsReview
+        );
+        c.additional_checks.get_mut(id).unwrap().exceptions_reviewed = false;
+        assert_eq!(outcome(id, &statement(value), c), Outcome::NeedsContext);
+    }
+}
+
+#[test]
 fn every_new_check_requires_facts_period_and_basis_and_preserves_explicit_exclusions() {
     for case in cases()["boundaries"].as_array().unwrap() {
         let id = case["id"].as_str().unwrap();
@@ -149,7 +220,7 @@ fn every_new_check_requires_facts_period_and_basis_and_preserves_explicit_exclus
         let mut c = ctx(id);
         c.additional_checks.get_mut(id).unwrap().coverage = OutsideScope;
         assert_eq!(outcome(id, &text, c), Outcome::OutsideScope);
-        for date in ["1900-01-01", "2027-01-01"] {
+        for date in ["1900-01-01", "2028-01-01"] {
             let mut c = ctx(id);
             c.additional_checks.get_mut(id).unwrap().review_on = date.into();
             assert_eq!(outcome(id, &text, c), Outcome::NeedsReview, "{id} {date}");

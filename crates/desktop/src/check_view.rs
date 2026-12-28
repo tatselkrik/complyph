@@ -292,6 +292,15 @@ fn additional_scope(
             .desired_width(170.0),
     )
     .labelled_by(label.id);
+    if let Some(warning) = rule.period_warning(&scope.review_on) {
+        ui.colored_label(palette(ui).amber, warning);
+    } else if scope.review_on.starts_with("2027-") && complyph_checks::valid_date(&scope.review_on)
+    {
+        widgets::muted(
+            ui,
+            "Check for amendments effective on this date. Record the source and the facts you checked below.",
+        );
+    }
     crate::layout::multiline(
         ui,
         "Factual and applicability basis",

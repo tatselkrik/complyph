@@ -13,6 +13,17 @@ pub(super) struct Screen {
     token: Option<(u64, i64)>,
 }
 
+fn period_warning(context: &Context, id: &str) -> Option<String> {
+    let scope = context.additional_checks.get(id)?;
+    if scope.coverage != Applicability::Covered {
+        return None;
+    }
+    complyph_checks::initial_rules()
+        .iter()
+        .find(|rule| rule.id == id)?
+        .period_warning(&scope.review_on)
+}
+
 impl Screen {
     fn new(raw: Screening, catalog: &LibraryCatalog) -> Self {
         let mut screen = Self {
@@ -42,30 +53,32 @@ impl Screen {
         })();
     }
 
-    fn priority(&self, index: usize, f: &Finding) -> Signal {
+    fn priority(&self, index: usize, f: &Finding, context: &Context) -> Signal {
         let signal = self.raw.signals[index];
-        if f.outcome == Outcome::NeedsReview && signal != Signal::NoMatch {
+        if signal != Signal::NoMatch
+            && (f.outcome == Outcome::NeedsReview || period_warning(context, &f.rule_id).is_some())
+        {
             Signal::Inspect
         } else {
             signal
         }
     }
 
-    fn ordered(&self, review: &Review) -> Vec<(Signal, usize)> {
+    fn ordered(&self, review: &Review, context: &Context) -> Vec<(Signal, usize)> {
         let mut ordered: Vec<_> = review
             .findings
             .iter()
             .enumerate()
-            .map(|(index, f)| (self.priority(index, f), index))
+            .map(|(index, f)| (self.priority(index, f, context), index))
             .filter(|(signal, _)| *signal != Signal::NoMatch)
             .collect();
         ordered.sort_by_key(|entry| entry.0);
         ordered
     }
 
-    fn first_passage(&self) -> Option<ReviewAction> {
+    fn first_passage(&self, context: &Context) -> Option<ReviewAction> {
         let review = self.current.as_ref().ok()?;
-        let (priority, index) = self.ordered(review).into_iter().next()?;
+        let (priority, index) = self.ordered(review, context).into_iter().next()?;
         if priority == Signal::OtherMatch {
             return None;
         }
@@ -91,7 +104,7 @@ impl Screen {
                 return None;
             }
         };
-        let ordered = self.ordered(review);
+        let ordered = self.ordered(review, context);
         let flags = ordered
             .iter()
             .filter(|(s, _)| *s == Signal::PossibleIssue)
@@ -164,12 +177,17 @@ impl Screen {
                     });
                     if f.outcome==Outcome::NeedsReview {
                         ui.label(&f.explanation);
+                    } else if let Some(warning)=period_warning(context,&f.rule_id) {
+                        ui.label(warning);
                     } else if signal==Signal::PossibleIssue && context.applicability(&f.rule_id)!=Applicability::OutsideScope {
                         if let Some((value,limit,reference))=finding_cards::reference_figures(f){
                             ui.label(RichText::new(format!("Document {value}  ·  {limit} {reference}")).strong().color(fg));
                         }
                     } else if signal==Signal::Inspect && self.raw.readable {
                         widgets::muted(ui,"Check the full wording for conditions, missing context or conflicting figures.");
+                    }
+                    if f.rule_id.starts_with("PH-PHIC-") && signal!=Signal::Inspect {
+                        widgets::muted(ui,"PhilHealth figures cover 2025–2026. Check 2027 manually.");
                     }
                     let first=&f.evidence[0];
                     egui::Frame::new().inner_margin(12).corner_radius(8).fill(palette(ui).info_tint).show(ui,|ui|{
@@ -287,7 +305,7 @@ impl CheckView {
             return None;
         }
         self.screen = Some(Screen::new(raw, catalog));
-        self.screen.as_ref()?.first_passage()
+        self.screen.as_ref()?.first_passage(&self.context)
     }
 
     pub fn open_basis(
@@ -378,5 +396,51 @@ impl CheckView {
             }
             if let Some(error)=&self.error {ui.colored_label(palette(ui).red,error);}
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_reorders_matches_when_hr_changes_the_period() {
+        let report = complyph_extract::extract(
+            complyph_extract::Format::Docx,
+            include_bytes!("../../../examples/Synthetic seven-domain issues.docx"),
+        );
+        let raw = complyph_checks::screen(&report, "fictional");
+        let screen = Screen {
+            current: Ok(raw.evidence.clone()),
+            raw,
+            token: None,
+        };
+        let review = screen.current.as_ref().unwrap();
+        let mut context = Context::default();
+        for (id, expected) in [
+            ("PH-PHIC-RATE-01", Signal::Inspect),
+            ("PH-SSS-TOTAL-01", Signal::PossibleIssue),
+        ] {
+            let index = review
+                .findings
+                .iter()
+                .position(|f| f.rule_id == id)
+                .unwrap();
+            let priority = |c: &Context| {
+                screen
+                    .ordered(review, c)
+                    .into_iter()
+                    .find(|(_, i)| *i == index)
+                    .unwrap()
+                    .0
+            };
+            assert_eq!(priority(&context), Signal::PossibleIssue);
+            let scope = context.additional_checks.entry(id.to_owned()).or_default();
+            scope.coverage = Applicability::Covered;
+            scope.review_on = "2027-01-01".into();
+            assert_eq!(priority(&context), expected);
+            context.additional_checks.get_mut(id).unwrap().review_on = "2026-12-31".into();
+            assert_eq!(priority(&context), Signal::PossibleIssue);
+        }
     }
 }
