@@ -1,10 +1,13 @@
 # Roadmap
 
-[0.20.0 changes](releases/v0.20.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
+[0.21.0 changes](releases/v0.21.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
 
-## In development after 0.20.0
+## Included in 0.21.0
 
 - [x] Assess the 14 date-limited checks for [2027 reviews](INITIAL_CHECKS.md#2027-review-dates). Extend 11 through December 2027 and flag unsupported dates during HR review.
+
+## Pending source verification
+
 - [ ] Verify an applicable 2027 PhilHealth schedule before extending the three premium checks. Preserve the earlier schedule for historical reviews.
 
 ## Included in 0.20.0

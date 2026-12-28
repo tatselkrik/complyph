@@ -16,7 +16,7 @@ if (!(Test-Path -LiteralPath $makensis)) {
     if (!$command) { throw 'Install the free NSIS 3 packaging tools.' }
     $makensis = $command.Source
 }
-$version = '0.20.0'
+$version = '0.21.0'
 $securityPath = Join-Path $root 'target/security/dependency-audit.json'
 $security = Get-Content -LiteralPath $securityPath -Raw | ConvertFrom-Json
 if ($security.profile -ne 'dependency-advisories-v2' -or $security.vulnerabilities.Count -ne 0 -or $security.direct_maintenance_warnings.Count -ne 0 -or $security.lock_sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'Cargo.lock') -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'The dependency audit does not match this lockfile or contains a blocking advisory.' }

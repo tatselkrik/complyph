@@ -1,8 +1,13 @@
-ComplyPH 0.20.0 - TugmaPH offer review and accessibility update
+ComplyPH 0.21.0 - 2027 review coverage
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
 API key or subscription.
+
+For 2027 reviews, enter the date the term applies to under HR review or
+Advanced checks. Confirm any amendments and exceptions. Eleven dated checks
+now cover 2027. Verify the PhilHealth premium rate, income floor and ceiling
+manually for 2027. Those three checks cover dates through December 2026.
 
 One-time review is the default. Choose or drop a PDF or DOCX to read it without
 adding it to Documents. Switching pages leaves the session open. End session

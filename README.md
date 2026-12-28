@@ -4,9 +4,9 @@
 
 **ComplyPH** helps HR teams review Philippine workplace documents on a Windows PC. Open a PDF or Word document, compare flagged wording with the relevant provision, and decide what needs follow-up. Reading and checking work offline without an account or subscription.
 
-**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.20.0 changes](docs/releases/v0.20.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.21.0 changes](docs/releases/v0.21.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-This guide shows **ComplyPH 0.20.0** with fictional documents. You can now open a saved offer from TugmaPH for a one-time review. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
+**ComplyPH 0.21.0** extends 11 checks through 2027. For 2027 PhilHealth contributions, check the rate and income limits manually. The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
 ![Automatic flags beside a highlighted working-hours clause in a fictional agreement](docs/screenshots/workspace-flags.png)
 
@@ -47,7 +47,13 @@ Ending the session leaves the exported DOCX on disk. Save the offer separately i
 
 The [20 focused checks](docs/INITIAL_CHECKS.md) use a [library of 19 references](library/README.md) across labor, occupational safety, data privacy, tax, SSS, PhilHealth and Pag-IBIG. Examples include working hours, leave and stated contribution rates. Coverage depends on the period, facts and exceptions. The library has gaps and can miss later amendments.
 
-**In development after 0.20.0** — For [2027 reviews](docs/INITIAL_CHECKS.md#2027-review-dates), 11 dated checks cover probation, worker safety, breach notification, taxable compensation, SSS and Pag-IBIG. Enter a date in the period you are reviewing and check for amendments. Verify the PhilHealth rate, floor and ceiling manually. Those three checks stop at December 2026.
+### Reviewing a 2027 document
+
+1. Open **HR review** or **Advanced checks**. For each dated check, enter a date in the period the term applies to. Check the applicable amendments and exceptions and record your basis.
+2. The [11 extended checks](docs/INITIAL_CHECKS.md#2027-review-dates) cover probation, worker safety, breach notification, taxable compensation, SSS and Pag-IBIG through December 2027.
+3. For PhilHealth, verify the premium rate, income floor and ceiling against the applicable issuance. The three comparisons stop at December 2026. A matching passage for a covered 2027 date shows **Needs review**. Save the review to record your assessment in the notes.
+
+![A saved 2027 review asking HR to verify three PhilHealth figures in a fictional contribution policy](docs/screenshots/workspace-2027.png)
 
 **HR makes the final assessment.** A document with no flags may still contain issues. The checks have no independent legal validation and cannot certify compliance.
 
@@ -73,7 +79,7 @@ Windows protects the key for your profile. Programs running as you can still acc
 
 Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. ComplyPH renders PDF pages from memory without using zlib’s gzip file writer. The [Windows dependency review](docs/NATIVE_SECURITY.md) covers both components and their limitations.
 
-**Accessibility in 0.20.0.** Linux builds keep screen reader support and update the D-Bus connection used by accessibility tools to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Windows continues to use UI Automation.
+**Accessibility.** Linux builds keep screen reader support and update the D-Bus connection used by accessibility tools to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Windows continues to use UI Automation.
 
 ## Build from source on Windows
 

@@ -1,4 +1,4 @@
-ComplyPH 0.20.0 - third-party notices
+ComplyPH 0.21.0 - third-party notices
 
 Application source: MIT license.
 This file includes notices for dependencies in the locked cross-platform source graph. Some are platform-specific or build-only.
@@ -31,7 +31,7 @@ Source: https://github.com/AccessKit/accesskit
 ========================================================================
 accesskit_unix 0.24.2
 License: MIT
-Source: https://github.com/tatselkrik/complyph/tree/v0.20.0/vendor/accesskit-unix
+Source: https://github.com/tatselkrik/complyph/tree/v0.21.0/vendor/accesskit-unix
 
 Local adapter for nexaccess-unix.
 
