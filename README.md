@@ -4,9 +4,9 @@
 
 **ComplyPH** helps HR teams review Philippine workplace documents on a Windows PC. Open a PDF or Word document, compare flagged wording with the relevant provision, and decide what needs follow-up. Reading and checking work offline without an account or subscription.
 
-**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.19.0 changes](docs/releases/v0.19.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.20.0 changes](docs/releases/v0.20.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-This guide shows **ComplyPH 0.19.0** with fictional documents. Upgrading from 0.18.0? Reviews now start in memory. You choose what to save. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
+This guide shows **ComplyPH 0.20.0** with fictional documents. You can now open a saved offer from TugmaPH for a one-time review. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
 ![Automatic flags beside a highlighted working-hours clause in a fictional agreement](docs/screenshots/workspace-flags.png)
 
@@ -27,9 +27,11 @@ On a smaller screen, switch between **Document text** and **Findings**. Use **Ct
 
 ## Review a TugmaPH offer
 
-In **TugmaPH → Interviews → Offers**, choose **Save DOCX for ComplyPH**. Store the unencrypted Word file in a private folder outside watched folders. The export contains the offer wording. Private decision notes stay in TugmaPH.
+1. In [TugmaPH 0.3.0](https://github.com/tatselkrik/tugmaph/releases/tag/v0.3.0) or a compatible build, open **Interviews → Offers** and choose **Save DOCX for ComplyPH**. Use a private folder outside watched folders. The Word file is unencrypted. It contains the offer wording and excludes private decision notes.
+2. Choose **Open in ComplyPH** and select your trusted `ComplyPH.exe`. If the button is unavailable, use **Choose document** in ComplyPH to open the DOCX.
+3. Read the highlighted wording alongside the automatic flags. Choose **Save review** to keep your assessment or **End session** to discard it.
 
-**Direct opening is in development.** With compatible builds, choose **Open in ComplyPH** after saving and select your trusted ComplyPH executable. With the published 0.19.0 app, open the DOCX using **Choose document**. Both routes start a one-time review. Check the text and flags before saving. Ending the session leaves the exported file on disk. Findings and hiring decisions do not sync between apps.
+Ending the session leaves the exported DOCX on disk. Save the offer separately in TugmaPH if you want to keep it there. The apps do not sync findings or hiring decisions.
 
 ## Return to saved work
 
@@ -57,7 +59,7 @@ Under **Settings → Manage storage**, inspect saved documents and remove select
 
 ### Windows backup and recovery
 
-**Before upgrading**, close ComplyPH and keep a protected copy of your entire workspace. Version 0.19.0 encrypts the private Windows database with SQLCipher. It verifies an encrypted backup before switching an existing database. Older builds cannot open the converted database.
+**Before upgrading**, close ComplyPH and keep a protected copy of your entire workspace. Since 0.19.0, ComplyPH encrypts the private Windows database with SQLCipher. It verifies an encrypted backup before switching an existing database. Older builds cannot open the converted database.
 
 1. Choose **Settings → Create encrypted backup**. Keep the complete snapshot folder together, including `private/workspace.key`. Keep a copy on a separate protected drive.
 2. To restore, use the same Windows profile on this PC. From an empty workspace choose **Settings → Import an existing workspace** and select the folder containing `private`.
@@ -69,7 +71,7 @@ Windows protects the key for your profile. Programs running as you can still acc
 
 Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. ComplyPH renders PDF pages from memory without using zlib’s gzip file writer. The [Windows dependency review](docs/NATIVE_SECURITY.md) covers both components and their limitations.
 
-**In development.** Linux builds keep screen reader support and update the D-Bus connection used by accessibility tools to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Windows continues to use UI Automation.
+**Accessibility in 0.20.0.** Linux builds keep screen reader support and update the D-Bus connection used by accessibility tools to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Windows continues to use UI Automation.
 
 ## Build from source on Windows
 

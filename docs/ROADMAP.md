@@ -1,6 +1,12 @@
 # Roadmap
 
-[0.19.0 changes](releases/v0.19.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
+[0.20.0 changes](releases/v0.20.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
+
+## Included in 0.20.0
+
+- Open an exported TugmaPH offer for a one-time review and decide whether to save it.
+- Keep private hiring notes in TugmaPH and the review history in ComplyPH.
+- Update the Linux accessibility adapter while preserving Windows UI Automation.
 
 ## Included in 0.19.0
 
