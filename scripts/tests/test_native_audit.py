@@ -125,6 +125,25 @@ class NativeAuditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 native.commit_findings([c], lambda *a: result)
 
+    def test_native_review_window_includes_both_dates_and_enforces_the_limit(self):
+        reviews = json.loads((ROOT / native.REVIEWS).read_bytes())
+        digest = hashlib.sha256((ROOT / native.INVENTORY).read_bytes()).hexdigest()
+        start = dt.date.fromisoformat(reviews['reviewed_at'])
+        end = dt.date.fromisoformat(reviews['valid_until'])
+
+        def assess(date, record=reviews):
+            return native.apply_reviews([], record, digest, lambda path: (ROOT / path).read_bytes(), date)
+
+        for date in (start, end):
+            self.assertEqual(assess(date), ([], []))
+        for date in (start - dt.timedelta(days=1), end + dt.timedelta(days=1)):
+            with self.assertRaisesRegex(ValueError, 'invalid review period'):
+                assess(date)
+        limit = start + dt.timedelta(days=90)
+        self.assertEqual(assess(limit, dict(reviews, valid_until=limit.isoformat())), ([], []))
+        with self.assertRaisesRegex(ValueError, 'invalid review period'):
+            assess(start, dict(reviews, valid_until=(limit + dt.timedelta(days=1)).isoformat()))
+
     def test_reviews_are_bound_to_source_inventory_advisory_and_date(self):
         data = b'fixed source'
         source_hash = hashlib.sha256(data).hexdigest()

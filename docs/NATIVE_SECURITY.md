@@ -47,10 +47,33 @@ and [upstream advisory](https://www.vulncheck.com/advisories/icu4c-through-79.1-
 
 The report retains every reviewed match and its reason. Reviews bind advisory
 security content, the inventory, native-call source and build policy. The
-current reviews expire on **2027-01-01**; dependency, advisory or relevant code
-changes require revalidation. There are no blanket severity or “only fixed”
-filters. Windows target package versions, port revisions, patch hashes, runtime
+current reviews are valid through **28 January 2027 (UTC)**. Changes to a
+dependency, advisory or relevant code require earlier revalidation. There are
+no blanket severity or “only fixed” filters. Windows target package versions, port revisions, patch hashes, runtime
 file hashes, x64 imports and absent DLL activation manifests are verified.
+
+### 29 December 2026 review
+
+The 30-day renewal covers 23 matches across the same 26-component inventory.
+All seven Grype matches in the verified 0.21.0 scan, 14 OSV matches from 15
+source queries and two GitHub matches from 14 upstream repositories matched
+the recorded component, advisory, feed and fingerprint. The full CI scan
+must check the current feeds and the positive control again for each build.
+
+- **Six patched-code matches.** The Leptonica and two OpenJPEG patches in
+  the OCR build matched the upstream patch bytes. PDFium patches 0047 and
+  0050 retain the corresponding tile-part and allocation bounds checks.
+- **Fifteen matches outside the enabled paths.** The pinned ICU conversion
+  configuration, HarfBuzz build flags, x64 target, PDF rendering calls and
+  both OpenJPEG build configurations still exclude the affected paths.
+- **Two package mismatches.** The Ruby zlib gem is absent from both native
+  dependency sets.
+
+The renewal preserves all fingerprints, source bindings and dispositions.
+After the last covered UTC day, new builds must pass a renewed assessment.
+This date does not disable an installed app or expire saved reviews.
+
+### Earlier assessments
 
 On **8 December 2026**, candidate CI detected a changed OSV commit-advisory
 fingerprint for Leptonica CVE-2026-137063. The current affected range names
@@ -77,7 +100,8 @@ lists decoder sources without the affected OpenJPIP server. The two exact
 [OSV matches](https://osv.dev/vulnerability/CVE-2026-147812) therefore have separate,
 build-specific reviews; this does not claim the upstream server code is fixed.
 The inventory, build/native source bindings, patch bytes, scanner fingerprint
-policy and **2027-01-01** expiry are unchanged. All matches remain visible and a
+policy and the original 1 January 2027 expiry were unchanged at that time.
+All matches remain visible and a
 fresh full CI assessment is required.
 
 On **12 December 2026**, candidate CI stopped on three changed OSV fingerprints.

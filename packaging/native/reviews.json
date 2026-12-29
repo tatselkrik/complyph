@@ -1,7 +1,7 @@
 {
   "profile": "complyph-native-reviews-1",
-  "reviewed_at": "2026-12-04",
-  "valid_until": "2027-01-01",
+  "reviewed_at": "2026-12-29",
+  "valid_until": "2027-01-28",
   "inventory_sha256": "ef21f70fb8398181167ac77ed3282170a3715f8e0214da4c0af2cad4c94cbfdc",
   "bindings": {
     "crates/ocr/src/native.rs": "03bfbcb1e6336beffc16ef7dcac75eecdf5c7faa0299d7146f336bdd98da8413",

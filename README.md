@@ -79,6 +79,8 @@ Windows protects the key for your profile. Programs running as you can still acc
 
 Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. ComplyPH renders PDF pages from memory without using zlib’s gzip file writer. The [Windows dependency review](docs/NATIVE_SECURITY.md) covers both components and their limitations.
 
+**In development after 0.21.0** — The [Windows dependency review](docs/NATIVE_SECURITY.md#29-december-2026-review) was renewed through January 28, 2027. This date applies to new builds. Installed copies continue to work offline.
+
 **Accessibility.** Linux builds keep screen reader support and update the D-Bus connection used by accessibility tools to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Windows continues to use UI Automation.
 
 ## Build from source on Windows
