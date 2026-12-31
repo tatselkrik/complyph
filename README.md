@@ -83,7 +83,7 @@ Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe
 
 The [Windows dependency review](docs/NATIVE_SECURITY.md#29-december-2026-review) covers the refreshed OpenJPEG advisory records through January 28, 2027. This date applies to new builds. Installed copies continue to work offline.
 
-**Accessibility.** Linux builds keep screen reader support and update the D-Bus connection used by accessibility tools to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Windows continues to use UI Automation.
+**Accessibility.** The development build uses zbus 6.10.0 for Linux screen reader communication to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) and [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html). Windows continues to use UI Automation.
 
 ## Build from source on Windows
 

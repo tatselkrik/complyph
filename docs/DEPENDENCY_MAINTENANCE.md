@@ -1,11 +1,16 @@
 # Dependency maintenance
 
-## Linux accessibility — 28 December 2026
+## Linux accessibility — 31 December 2026
+
+The lockfile now selects zbus and zbus_macros 6.10.0 for Linux accessibility.
+[RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html)
+reports a denial of service affecting the previously selected zbus 6.9.0.
+The Windows desktop dependency tree excludes zbus.
 
 [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html)
 supersedes the earlier decision to wait on the Unix adapter. Unknown D-Bus
-header fields could interrupt accessibility communication. The lockfile now
-selects zbus 6.9.0. Upstream accesskit_unix 0.24.2 still requires zbus 5.
+header fields could interrupt accessibility communication.
+Upstream accesskit_unix 0.24.2 still requires zbus 5.
 
 The local `vendor/accesskit-unix` package re-exports the adapter from
 [nexaccess-unix 0.3.11](https://crates.io/crates/nexaccess-unix/0.3.11),
