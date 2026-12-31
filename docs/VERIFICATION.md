@@ -132,15 +132,14 @@ proofs. A fast Windows CI gate is configured before native build/install checks.
 Remote CI, native integration and installed acceptance have not been run for
 these local changes; prior release evidence remains separate.
 
-## Local development: expanded synthetic accuracy
+## Synthetic accuracy in 0.21.1
 
 The [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) adds a hand-authored
-twenty-rule corpus and fifteen test-only Word/PDF fixtures. New cases reproduced
-condition detachment, missed soft-wrapped terms and daily-hours interference from
-weekly-rest wording. Targeted checking, extraction, saved-history, library and
-report regressions verify the corresponding corrections. Fast fixture/oracle
-gates are configured in both Windows and Linux CI. This development work has not
-been published as a new release; the 0.17.5 release evidence below remains distinct.
+twenty-rule corpus and seventeen test-only Word/PDF fixtures. The cases cover
+questions mistaken for declarations, detached exceptions, missed soft-wrapped
+terms and daily-hours interference from weekly-rest wording. Both Windows and
+Linux CI check the generated files and compare the findings with the expected
+outcomes. These tests do not establish accuracy on real workplace documents.
 
 ## File access and Windows loading (0.17.5)
 

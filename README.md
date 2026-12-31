@@ -4,9 +4,11 @@
 
 **ComplyPH** helps HR teams review Philippine workplace documents on a Windows PC. Open a PDF or Word document, compare flagged wording with the relevant provision, and decide what needs follow-up. Reading and checking work offline without an account or subscription.
 
-**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.21.0 changes](docs/releases/v0.21.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.21.1 changes](docs/releases/v0.21.1.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-**ComplyPH 0.21.0** extends 11 checks through 2027. For 2027 PhilHealth contributions, check the rate and income limits manually. The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
+**ComplyPH 0.21.1** keeps questions and more exceptions open for HR review. For example, “Normal working hours shall be 9 hours per day?” asks about a figure. ComplyPH keeps the question mark with the evidence and asks you to inspect the wording before drawing a conclusion.
+
+The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
 ![Automatic flags beside a highlighted working-hours clause in a fictional agreement](docs/screenshots/workspace-flags.png)
 
@@ -25,9 +27,15 @@
 
 On a smaller screen, switch between **Document text** and **Findings**. Use **Ctrl+O** to open a file, **Ctrl+F** to search and **F1** for the offline user guide.
 
+### When the wording changes the answer
+
+In this FAQ, the working hours appear in a question. The sentence after the meal break limits the policy to a pilot group. Both findings show **Needs review**. Check who the policy covers and whether it actually sets these terms. See [more examples and limitations](docs/SYNTHETIC_ACCURACY.md).
+
+![Saved FAQ with working hours and a meal break marked for HR review](docs/screenshots/workspace-questions.png)
+
 ## Review a TugmaPH offer
 
-1. In [TugmaPH 0.3.0](https://github.com/tatselkrik/tugmaph/releases/tag/v0.3.0) or a compatible build, open **Interviews → Offers** and choose **Save DOCX for ComplyPH**. Use a private folder outside watched folders. The Word file is unencrypted. It contains the offer wording and excludes private decision notes.
+1. In [TugmaPH 0.3.0 preview](https://github.com/tatselkrik/tugmaph/releases/tag/v0.3.0) or a compatible build, open **Interviews → Offers** and choose **Save DOCX for ComplyPH**. Use a private folder outside watched folders. The Word file is unencrypted. It contains the offer wording and excludes private decision notes.
 2. Choose **Open in ComplyPH** and select your trusted `ComplyPH.exe`. If the button is unavailable, use **Choose document** in ComplyPH to open the DOCX.
 3. Read the highlighted wording alongside the automatic flags. Choose **Save review** to keep your assessment or **End session** to discard it.
 
@@ -79,11 +87,9 @@ Windows protects the key for your profile. Programs running as you can still acc
 
 Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe`. Compare your download with **SHA256SUMS.txt** on the release page. The Windows files are unsigned and may trigger SmartScreen. Both packages include local English OCR. The OCR and PDF components use the JPEG 2000 codec without its optional network server. ComplyPH renders PDF pages from memory without using zlib’s gzip file writer. The [Windows dependency review](docs/NATIVE_SECURITY.md) covers both components and their limitations.
 
-**In development after 0.21.0** — A question such as “Normal working hours shall be 9 hours per day?” now goes to HR for review. ComplyPH also keeps more restrictions with the figure they qualify, including exceptions after a line break. See the [synthetic examples and limits](docs/SYNTHETIC_ACCURACY.md).
-
 The [Windows dependency review](docs/NATIVE_SECURITY.md#openjpip-server-coverage) covers both the source and version checks for the optional OpenJPIP server, which is excluded from the OCR and PDF builds. The review expires January 28, 2027 for new builds. Installed copies continue to work offline.
 
-**Accessibility.** The development build uses zbus 6.10.0 for Linux screen reader communication to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) and [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html). Windows continues to use UI Automation.
+**Accessibility.** Linux builds use zbus 6.10.0 for screen reader communication to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) and [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html). Windows continues to use UI Automation.
 
 ## Build from source on Windows
 

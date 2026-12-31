@@ -1,6 +1,12 @@
 # Roadmap
 
-[0.21.0 changes](releases/v0.21.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
+[0.21.1 changes](releases/v0.21.1.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
+
+## Included in 0.21.1
+
+- Keep questions and explicit restrictions open for HR review across all 20 checks.
+- Keep exceptions in the next paragraph attached to the figure despite trailing whitespace.
+- Expand [synthetic coverage](SYNTHETIC_ACCURACY.md) and update the Linux accessibility dependency.
 
 ## Included in 0.21.0
 
@@ -122,7 +128,7 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [x] Exercise [edits during byte comparison and sidecar changes during database opening](CONCURRENT_FILES.md). Recheck change time and validate the workspace and catalog sidecars twice.
 - [x] [Assess filesystem and startup import limits](FILE_ACCESS.md#development-assessment). Simulate a frozen change clock, recheck SQLite companions during initialization and migration, require local Windows database drives and review direct DLL imports during packaging.
 - [ ] Further work includes changes behind the comparison cursor within one clock tick, replacement between SQLite checks, Unix mount classification and verifying actual Windows loader origins before application entry.
-- [x] Add the finite [expanded synthetic accuracy profile](SYNTHETIC_ACCURACY.md): all twenty checks, supported wording/wrapping, unsupported paraphrases, explicit conditions, conflicting figures, missing evidence and incomplete readings, with thirteen real Word/PDF fixtures and regressions for demonstrated misses/false flags.
+- [x] Exercise all twenty checks in the [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) with seventeen Word and PDF fixtures. Cover supported wording, wrapping, unsupported paraphrases, questions, explicit conditions, conflicting figures, missing evidence and incomplete readings.
 - [x] Extend [accuracy coverage](SYNTHETIC_ACCURACY.md) to mixed restatements, five more exception forms and truncated Word/PDF containers. Retain qualifying evidence for human review.
 - [x] Check for missed issues and false flags across 152 mixed-term scenarios and two additional Word/PDF fixtures, including exceptions next to unrelated adverse terms.
 - [ ] Broaden representative cases and independent evaluation beyond that profile and continue investigating missed issues and false flags.
