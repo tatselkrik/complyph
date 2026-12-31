@@ -54,6 +54,11 @@ file hashes, x64 imports and absent DLL activation manifests are verified.
 
 ### 29 December 2026 review
 
+On 31 December the OSV source query for CVE-2026-147812 returned an updated
+`modified` timestamp. All other fields matched the previously reviewed record.
+The two OpenJPEG bindings now cover that exact record. The build features,
+source pins, OpenJPIP exclusions and 28 January 2027 expiry are unchanged.
+
 The 30-day renewal covers 23 matches across the same 26-component inventory.
 All seven Grype matches in the verified 0.21.0 scan, 14 OSV matches from 15
 source queries and two GitHub matches from 14 upstream repositories matched

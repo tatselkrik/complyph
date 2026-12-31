@@ -10,7 +10,7 @@ Pag-IBIG employee bands selected separately.
 
 ## Coverage
 
-Twenty rule rows drive twelve test groups. The groups include transformed inputs
+Twenty rule rows drive eighteen test groups. The groups include transformed inputs
 and repeated contexts; they are not independently reviewed legal opinions.
 
 | Group | Expected behavior |
@@ -26,9 +26,15 @@ and repeated contexts; they are not independently reviewed legal opinions.
 | Legacy line boundaries | Complete line-based statements without punctuation remain supported. Wrapping and newline-adjacent conditions preserve their qualifiers. |
 | Rule isolation | Supported weekly-rest wording containing “normal workdays” does not contaminate the daily-hours finding. Both employee contribution bands are checked separately. |
 | Mixed terms | Change one term in a policy with 19 applicable rules. Check that only the intended finding changes and that the excluded employee band stays outside scope. |
-| Real documents | Ten Word and five PDF fixtures pass through the actual extractor and all twenty findings. Covered findings match their explicit oracles. |
+| Automatic flags | Initial priorities reflect evidence quality without assuming any HR decisions. |
+| Questions | A figure ending in a question mark stays available for inspection without supplying an operative amount. An unrelated question before a supported statement leaves the statement intact. |
+| Layout before exceptions | Trailing spaces, line breaks and nonbreaking spaces after a figure cannot separate it from an exception in the next paragraph. |
+| Explicit restrictions | “This policy applies only”, “This clause does not apply” and “This benefit applies only” retain the qualifying paragraph. “This policy applies online” is a negative control. |
+| Mixed contradictions | A paraphrase between opposing figures in either order preserves all three passages and their locations. |
+| Failed readings | A partial adverse term requires inspection. A failed empty reading produces no automatic match. Both require review when a covered check is requested. |
+| Real documents | Eleven Word and six PDF fixtures pass through the actual extractor and all twenty findings. Covered findings match their explicit oracles. |
 
-The fifteen test-only documents cover supported soft wrapping, attached and
+The seventeen test-only documents cover questions, supported soft wrapping, attached and
 following conditions, conflicting figures, unsupported paraphrases, absent
 evidence, an omitted embedded object, malformed Word XML and the lower employee
 contribution band. Omitted content requires review, and malformed Word XML must
@@ -76,6 +82,15 @@ form, “Provided, however, that”, explicit exclusions, labelled exceptions an
 qualifying paragraph together for review. This finite phrasing list cannot
 resolve which exclusions apply to a particular person.
 
+The 31 December follow-up reproduced three errors. Removing question marks
+made proposed figures look like declarations. Empty fragments left by trailing
+whitespace hid an exception in the next paragraph for some checks. The clause
+matcher also missed explicit restrictions naming a policy, clause or benefit.
+The reader now retains question marks in the evidence, skips empty fragments
+and recognizes those three labels. The two question fixtures exercise the
+Word and PDF extractors with different contribution bands. A question whose
+punctuation was lost during extraction can still look like a statement.
+
 The corrections preserve the twenty checks, numeric thresholds, source
 pins, applicability facts, date profiles, persisted review schemas and native/OCR
 baseline. The compiled checking-profile hash changes with the implementation;
@@ -97,7 +112,7 @@ repair a changed fixture. Fixture names are constrained to the test directory.
 
 To verify bytes directly, run
 `python scripts/generate-accuracy-fixtures.py --check`. To deliberately regenerate
-the fifteen test documents after reviewing a corpus change, omit `--check`.
+the seventeen test documents after reviewing a corpus change, omit `--check`.
 The generator leaves the hand-authored expectations intact.
 
 ## Interpretation limits

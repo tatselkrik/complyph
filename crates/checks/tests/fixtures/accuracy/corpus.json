@@ -175,6 +175,8 @@
     "PH-HDMF-EE-LOW-01": "potential_issue"
   },
   "documents": [
+    {"name":"Synthetic accuracy questions.docx","kind":"questions","band":"high","status":"ready","expected":"needs_review"},
+    {"name":"Synthetic accuracy questions.pdf","kind":"questions","band":"low","status":"ready","expected":"needs_review"},
     {"name":"Synthetic accuracy wrapping.docx","kind":"wrapped","band":"high","status":"ready","expected":"stated_term_meets_minimum"},
     {"name":"Synthetic accuracy inline conditions.docx","kind":"inline_condition","band":"high","status":"ready","expected":"needs_review"},
     {"name":"Synthetic accuracy following conditions.docx","kind":"following_condition","band":"high","status":"ready","expected":"needs_review"},

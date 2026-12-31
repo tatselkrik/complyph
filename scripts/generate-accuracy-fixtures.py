@@ -30,6 +30,8 @@ def paragraphs(rules, kind):
             result.extend([rule['meets'], rule['issue']])
         elif kind == 'paraphrase':
             result.append(rule['paraphrase'])
+        elif kind == 'questions':
+            result.append(rule['issue'].removesuffix('.') + '?')
         elif kind == 'mixed':
             # One fictional policy with neighboring, independently assessed terms.
             if rule['id'] in ('PH-LAB-083-01', 'PH-SSS-EMPLOYEE-01',

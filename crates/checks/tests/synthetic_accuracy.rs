@@ -1,5 +1,5 @@
 //! Independent synthetic oracles for the existing finite twenty-check contract.
-use complyph_checks::{Applicability, Context, Finding, Outcome, review};
+use complyph_checks::{Applicability, Context, Finding, Outcome, Signal, review, screen};
 use complyph_extract::{Format, Location, Report, Status, TextUnit};
 use serde::Deserialize;
 use std::{
@@ -581,7 +581,7 @@ fn changing_one_term_only_changes_its_own_finding_in_both_bands() {
 #[test]
 fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
     let corpus = corpus();
-    assert_eq!(corpus.documents.len(), 15);
+    assert_eq!(corpus.documents.len(), 17);
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accuracy");
     for case in &corpus.documents {
         assert!(
@@ -637,6 +637,11 @@ fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
                 "{} / {}: {}",
                 case.name, rule.id, result.explanation
             );
+            if case.kind == "questions" {
+                assert_eq!(priority(&report, rule), Signal::Inspect, "{}", rule.id);
+                assert!(result.evidence.iter().any(|e| e.text.ends_with('?')));
+                assert!(result.evidence.iter().all(|e| e.hundredths.is_none()));
+            }
             if expected == Outcome::PotentialIssue {
                 assert_eq!(result.evidence.len(), 1);
                 assert_eq!(result.evidence[0].hundredths, Some(rule.issue_hundredths));
@@ -673,27 +678,172 @@ fn real_word_and_pdf_readings_follow_the_independent_document_oracles() {
 }
 
 #[test]
-fn automatic_flags_use_all_twenty_rules_without_fabricating_reviewer_decisions() {
-    use complyph_checks::{Signal, screen};
+fn questions_are_not_operative_terms_even_beside_a_declaration() {
     for rule in corpus().rules {
-        let classify = |report: &Report| {
-            let scan = screen(report, "synthetic");
-            assert_eq!(scan.signals.len(), complyph_checks::RULE_COUNT);
-            assert!(
-                scan.evidence
-                    .findings
-                    .iter()
-                    .all(|f| f.outcome == Outcome::NeedsContext)
-            );
-            assert!(!scan.evidence.context.operative_terms_confirmed);
-            let index = scan
-                .evidence
-                .findings
-                .iter()
-                .position(|f| f.rule_id == rule.id)
-                .unwrap();
-            scan.signals[index]
-        };
+        for text in [&rule.issue, &rule.meets] {
+            let stem = text.strip_suffix('.').unwrap();
+            for end in ["?", " ?", "？", "?!", "\n?"] {
+                let question = format!("{stem}{end}");
+                let report = input(&[&question]);
+                let result = check(&report, &rule, Outcome::NeedsReview, "question");
+                assert_eq!(priority(&report, &rule), Signal::Inspect, "{}", rule.id);
+                assert_eq!(result.evidence.len(), 1);
+                assert!(result.evidence[0].hundredths.is_none());
+                assert!(result.evidence[0].text.contains(['?', '？']));
+            }
+            let report = input(&[&format!("{stem}? {text}")]);
+            let result = check(&report, &rule, Outcome::NeedsReview, "question plus answer");
+            assert_eq!(priority(&report, &rule), Signal::Inspect);
+            assert_eq!(result.evidence.len(), 2);
+            assert!(result.evidence[0].hundredths.is_none());
+            assert!(result.evidence[1].hundredths.is_some());
+        }
+        for (text, expected, signal) in [
+            (&rule.issue, Outcome::PotentialIssue, Signal::PossibleIssue),
+            (
+                &rule.meets,
+                Outcome::StatedTermMeetsMinimum,
+                Signal::OtherMatch,
+            ),
+        ] {
+            let report = input(&[&format!("Who approves this? {text}")]);
+            check(&report, &rule, expected, "unrelated question");
+            assert_eq!(priority(&report, &rule), signal);
+        }
+    }
+}
+
+#[test]
+fn trailing_layout_whitespace_cannot_hide_an_exception_in_the_next_paragraph() {
+    for rule in corpus().rules {
+        for (text, value) in [
+            (&rule.meets, rule.meets_hundredths),
+            (&rule.issue, rule.issue_hundredths),
+        ] {
+            for suffix in ["  ", "\r\n", "\u{a0}\t"] {
+                let report = input(&[&format!("{text}{suffix}"), "Unless the annex applies."]);
+                let result = check(
+                    &report,
+                    &rule,
+                    Outcome::NeedsReview,
+                    "layout before exception",
+                );
+                assert_eq!(priority(&report, &rule), Signal::Inspect);
+                assert_eq!(result.evidence.len(), 2);
+                assert_eq!(result.evidence[0].hundredths, Some(value));
+                assert_eq!(result.evidence[1].text, "Unless the annex applies");
+                assert!(matches!(
+                    result.evidence[1].location,
+                    Location::WordParagraph { paragraph: 2, .. }
+                ));
+            }
+        }
+    }
+}
+
+#[test]
+fn explicit_policy_restrictions_keep_their_location_and_do_not_match_similar_words() {
+    for rule in corpus().rules {
+        for (text, plain, signal) in [
+            (
+                &rule.meets,
+                Outcome::StatedTermMeetsMinimum,
+                Signal::OtherMatch,
+            ),
+            (&rule.issue, Outcome::PotentialIssue, Signal::PossibleIssue),
+        ] {
+            for restriction in [
+                "This policy applies only to the pilot group.",
+                "This clause does not apply to the pilot group.",
+                "However, this benefit applies only when approved.",
+            ] {
+                let report = input(&[text, restriction]);
+                let result = check(&report, &rule, Outcome::NeedsReview, restriction);
+                assert_eq!(priority(&report, &rule), Signal::Inspect);
+                assert!(
+                    result
+                        .evidence
+                        .iter()
+                        .any(|e| e.text == restriction.trim_end_matches('.')
+                            && e.hundredths.is_none()
+                            && matches!(e.location, Location::WordParagraph { paragraph: 2, .. }))
+                );
+            }
+            let report = input(&[text, "This policy applies online and in print."]);
+            check(&report, &rule, plain, "unrelated distribution note");
+            assert_eq!(priority(&report, &rule), signal);
+        }
+    }
+}
+
+#[test]
+fn a_paraphrase_between_conflicting_figures_does_not_hide_either_value() {
+    for rule in corpus().rules {
+        for (first, last) in [(&rule.meets, &rule.issue), (&rule.issue, &rule.meets)] {
+            let report = input(&[first, &rule.paraphrase, last]);
+            let result = check(&report, &rule, Outcome::NeedsReview, "mixed contradiction");
+            assert_eq!(priority(&report, &rule), Signal::Inspect);
+            assert_eq!(result.evidence.len(), 3);
+            for (index, expected) in [first, &rule.paraphrase, last].into_iter().enumerate() {
+                let passage = &result.evidence[index];
+                assert_eq!(passage.text, expected.trim_end_matches('.'));
+                assert!(
+                    matches!(passage.location, Location::WordParagraph { paragraph, .. }
+                    if paragraph == index + 1)
+                );
+            }
+            assert!(result.evidence[1].hundredths.is_none());
+            for value in [rule.meets_hundredths, rule.issue_hundredths] {
+                assert!(result.evidence.iter().any(|e| e.hundredths == Some(value)));
+            }
+        }
+    }
+}
+
+#[test]
+fn failed_readings_never_promote_an_adverse_fragment_to_a_flag() {
+    for rule in corpus().rules {
+        for status in [
+            Status::Unreadable,
+            Status::NeedsOcr,
+            Status::PasswordProtected,
+            Status::LimitExceeded,
+        ] {
+            let mut report = input(&[&rule.issue]);
+            report.status = status;
+            check(&report, &rule, Outcome::NeedsReview, "adverse fragment");
+            assert_eq!(priority(&report, &rule), Signal::Inspect);
+            report.units.clear();
+            let result = check(&report, &rule, Outcome::NeedsReview, "failed empty reading");
+            assert!(result.evidence.is_empty());
+            assert_eq!(priority(&report, &rule), Signal::NoMatch);
+        }
+    }
+}
+
+fn priority(report: &Report, rule: &RuleCase) -> Signal {
+    let scan = screen(report, "synthetic");
+    assert_eq!(scan.signals.len(), complyph_checks::RULE_COUNT);
+    assert!(
+        scan.evidence
+            .findings
+            .iter()
+            .all(|f| f.outcome == Outcome::NeedsContext)
+    );
+    assert!(!scan.evidence.context.operative_terms_confirmed);
+    let index = scan
+        .evidence
+        .findings
+        .iter()
+        .position(|f| f.rule_id == rule.id)
+        .unwrap();
+    scan.signals[index]
+}
+
+#[test]
+fn automatic_flags_use_all_twenty_rules_without_fabricating_reviewer_decisions() {
+    for rule in corpus().rules {
+        let classify = |report: &Report| priority(report, &rule);
         assert_eq!(
             classify(&input(&[&rule.issue])),
             Signal::PossibleIssue,

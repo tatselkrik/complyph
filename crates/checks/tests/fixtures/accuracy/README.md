@@ -7,7 +7,7 @@ templates, client records, or legal opinions.
 document outcomes for the existing twenty-check profile. The generator does not
 import or run the checking engine to obtain expected answers.
 
-The thirteen Word/PDF documents are test-only files. They are not added to the
+The seventeen Word/PDF documents are test-only files. They are not added to the
 installed Samples. See [the profile](../../../../../docs/SYNTHETIC_ACCURACY.md)
 for coverage, failures reproduced, commands and interpretation limits.
 

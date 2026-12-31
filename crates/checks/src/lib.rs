@@ -377,7 +377,9 @@ fn segments(text: &str, patterns: &[Regex]) -> Vec<String> {
             let joined = normalize_statement(statement);
             // A complete supported sentence may contain soft line breaks. Keep
             // semicolon qualifiers attached even when their numeric prefix matches.
-            if statement.contains(';') || patterns.iter().any(|pattern| pattern.is_match(&joined)) {
+            // A wrapped question mark belongs to the term, even on its own line.
+            let stem = joined.trim_end_matches(['?', '？']).trim_end();
+            if statement.contains(';') || patterns.iter().any(|pattern| pattern.is_match(stem)) {
                 vec![joined]
             } else {
                 // Preserve existing complete line-based statements and inert
@@ -398,6 +400,7 @@ fn split_statements(text: &str, preserve_qualifiers: bool) -> Vec<String> {
     raw_statements(text, preserve_qualifiers)
         .into_iter()
         .map(normalize_statement)
+        .filter(|text| !text.is_empty())
         .collect()
 }
 fn normalize_statement(text: &str) -> String {
@@ -411,12 +414,17 @@ fn raw_statements(text: &str, preserve_qualifiers: bool) -> Vec<&str> {
             && i > 0
             && text.as_bytes()[i - 1].is_ascii_digit()
             && text.as_bytes().get(i + 1).is_some_and(u8::is_ascii_digit);
-        if (matches!(c, '.' | '!' | '?')
+        let question = matches!(c, '?' | '？');
+        if (question
+            || matches!(c, '.' | '!')
             || (!preserve_qualifiers && matches!(c, ';' | '\n' | '\r')))
             && !decimal
         {
             if start < i {
-                result.push(&text[start..i]);
+                // Preserve the question in evidence. A proposed figure is not
+                // an assertion and must not match a complete numeric pattern.
+                let end = if question { i + c.len_utf8() } else { i };
+                result.push(&text[start..end]);
             }
             start = i + c.len_utf8();
         }
@@ -433,7 +441,8 @@ static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
         r"(?i)^(?:but\s+|however,?\s+)?(?:",
         r"if\b|unless\b|except\b|exceptions?\s*:|subject\s+to\b|",
         r"provided(?:,\s*however,)?\s+that\b|only\s+(?:if|when)\b|",
-        r"this(?:\s+(?:provision|rule|term))?\s+(?:does\s+not\s+apply\b|applies\s+only\b))"
+        r"this(?:\s+(?:provision|rule|term|policy|clause|benefit))?\s+",
+        r"(?:does\s+not\s+apply\b|applies\s+only\b))"
     ))
     .expect("fixed following condition")
 });
