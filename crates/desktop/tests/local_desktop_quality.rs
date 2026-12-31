@@ -2,6 +2,35 @@
 use std::{fs, process::Command};
 
 #[test]
+fn retired_launch_commands_are_unknown_before_workspace_setup() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_complyph"))
+            .current_dir(dir.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let help = run(&["--help"]);
+    assert!(help.status.success());
+    let help = String::from_utf8(help.stdout).unwrap();
+    for flag in ["--supports-offer-review", "--review-offer"] {
+        assert!(!help.contains(flag));
+        let args = if flag == "--review-offer" {
+            vec![flag, "private.docx"]
+        } else {
+            vec![flag]
+        };
+        let output = run(&args);
+        assert_eq!(output.status.code(), Some(2));
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains("Unknown argument"));
+        assert!(!error.contains("private.docx"));
+    }
+    assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+}
+
+#[test]
 fn compact_layout_keyboard_and_failed_reads_preserve_the_saved_history() {
     let temp = tempfile::tempdir().unwrap();
     let output = temp.path().join("evidence.json");
@@ -26,7 +55,6 @@ fn compact_layout_keyboard_and_failed_reads_preserve_the_saved_history() {
     let evidence: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(evidence["profile"], "initial-desktop-quality-v1");
     assert_eq!(evidence["one_time_review_passed"], true);
-    assert_eq!(evidence["tugmaph_offer_passed"], true);
     assert_eq!(evidence["storage_cleanup_passed"], true);
     let layouts = evidence["layout_cases"].as_array().unwrap();
     assert_eq!(layouts.len(), 12);

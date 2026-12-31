@@ -28,10 +28,6 @@ impl Topic {
                     "In Review, choose a document or drop a PDF or DOCX into the window. To practice, select Word under Try a synthetic sample. For scanned pages, run local OCR and compare the text with each original page.",
                 ),
                 (
-                    "Review a TugmaPH offer",
-                    "In TugmaPH, save the offer DOCX in a private folder. Choose Open in ComplyPH if available, or open the saved file here. The DOCX is unencrypted. End session leaves the original file in place. Findings stay separate from hiring decisions.",
-                ),
-                (
                     "Start with Automatic flags",
                     "Select View passage to see the wording in context. Use Legal basis for the cited provision. A flag is a question for HR. Missing terms, conditions and conflicting figures may need a manual check even if nothing is flagged.",
                 ),

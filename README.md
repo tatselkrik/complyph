@@ -8,6 +8,8 @@
 
 **ComplyPH 0.21.1** keeps questions and more exceptions open for HR review. For example, “Normal working hours shall be 9 hours per day?” asks about a figure. ComplyPH keeps the question mark with the evidence and asks you to inspect the wording before drawing a conclusion.
 
+**Standalone review (development build).** Open the file yourself using **Choose document** or drag it into ComplyPH. The direct launch from another app available in v0.21.1 has been removed. Previously saved reviews remain available.
+
 The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
 ![Automatic flags beside a highlighted working-hours clause in a fictional agreement](docs/screenshots/workspace-flags.png)
@@ -32,14 +34,6 @@ On a smaller screen, switch between **Document text** and **Findings**. Use **Ct
 In this FAQ, the working hours appear in a question. The sentence after the meal break limits the policy to a pilot group. Both findings show **Needs review**. Check who the policy covers and whether it actually sets these terms. See [more examples and limitations](docs/SYNTHETIC_ACCURACY.md).
 
 ![Saved FAQ with working hours and a meal break marked for HR review](docs/screenshots/workspace-questions.png)
-
-## Review a TugmaPH offer
-
-1. In [TugmaPH 0.3.0 preview](https://github.com/tatselkrik/tugmaph/releases/tag/v0.3.0) or a compatible build, open **Interviews → Offers** and choose **Save DOCX for ComplyPH**. Use a private folder outside watched folders. The Word file is unencrypted. It contains the offer wording and excludes private decision notes.
-2. Choose **Open in ComplyPH** and select your trusted `ComplyPH.exe`. If the button is unavailable, use **Choose document** in ComplyPH to open the DOCX.
-3. Read the highlighted wording alongside the automatic flags. Choose **Save review** to keep your assessment or **End session** to discard it.
-
-Ending the session leaves the exported DOCX on disk. Save the offer separately in TugmaPH if you want to keep it there. The apps do not sync findings or hiring decisions.
 
 ## Return to saved work
 

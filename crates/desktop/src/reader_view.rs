@@ -285,7 +285,7 @@ impl ReaderView {
         std::mem::take(&mut self.request_ocr)
     }
     pub fn start_ocr(&mut self, document: Document, ctx: &egui::Context) {
-        self.start_mode(document, Some(self.ocr_settings.clone()), None, ctx);
+        self.start_mode(document, Some(self.ocr_settings.clone()), ctx);
     }
     pub fn current(&self) -> Option<&SavedExtraction> {
         match &self.state {
@@ -313,28 +313,19 @@ impl ReaderView {
     }
 
     pub fn start(&mut self, document: Document, ctx: &egui::Context) {
-        self.start_mode(document, None, None, ctx);
-    }
-    pub fn start_offer(
-        &mut self,
-        document: Document,
-        source: complyph_paths::FileGuard,
-        ctx: &egui::Context,
-    ) {
-        self.start_mode(document, None, Some(source), ctx);
+        self.start_mode(document, None, ctx);
     }
     pub fn reread(&mut self, document: Document, ctx: &egui::Context) {
         let options = self
             .current()
             .and_then(|s| s.report.ocr.as_ref())
             .map(|_| self.ocr_settings.clone());
-        self.start_mode(document, options, None, ctx);
+        self.start_mode(document, options, ctx);
     }
     fn start_mode(
         &mut self,
         document: Document,
         options: Option<complyph_extract::OcrSettings>,
-        source: Option<complyph_paths::FileGuard>,
         ctx: &egui::Context,
     ) {
         self.clear();
@@ -355,7 +346,6 @@ impl ReaderView {
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let result = reader::read_once(&document, options, &cancel);
-            drop(source);
             let screening = result
                 .as_ref()
                 .ok()

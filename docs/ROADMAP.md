@@ -2,6 +2,10 @@
 
 [0.21.1 changes](releases/v0.21.1.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
 
+## In development
+
+- Review local files directly in ComplyPH. The app-specific launch option introduced in 0.20.0 has been removed. Existing reviews remain available.
+
 ## Included in 0.21.1
 
 - Keep questions and explicit restrictions open for HR review across all 20 checks.
@@ -18,8 +22,6 @@
 
 ## Included in 0.20.0
 
-- Open an exported TugmaPH offer for a one-time review and decide whether to save it.
-- Keep private hiring notes in TugmaPH and the review history in ComplyPH.
 - Update the Linux accessibility adapter while preserving Windows UI Automation.
 
 ## Included in 0.19.0
