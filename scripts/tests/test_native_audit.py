@@ -125,6 +125,21 @@ class NativeAuditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 native.commit_findings([c], lambda *a: result)
 
+    def test_openjpip_reviews_are_separate_for_each_component_and_feed(self):
+        reviews = json.loads((ROOT / native.REVIEWS).read_bytes())
+        digest = hashlib.sha256((ROOT / native.INVENTORY).read_bytes()).hexdigest()
+        for advisory in ('CVE-2026-157917', 'CVE-2026-157918'):
+            for component in ('ocr-openjpeg', 'pdfium-openjpeg'):
+                matches = [r for r in reviews['matches']
+                           if r['advisory'] == advisory and r['component'] == component]
+                self.assertCountEqual([r['source'] for r in matches], ['osv-commit', 'grype-cpe'])
+                swapped = [dict(matches[0], source=matches[1]['source'])]
+                unresolved, accepted = native.apply_reviews(
+                    swapped, reviews, digest, lambda p: (ROOT / p).read_bytes(),
+                    dt.date.fromisoformat(reviews['valid_until']))
+                self.assertEqual(unresolved, swapped)
+                self.assertFalse(accepted)
+
     def test_native_review_window_includes_both_dates_and_enforces_the_limit(self):
         reviews = json.loads((ROOT / native.REVIEWS).read_bytes())
         digest = hashlib.sha256((ROOT / native.INVENTORY).read_bytes()).hexdigest()

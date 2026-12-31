@@ -81,7 +81,7 @@ Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe
 
 **In development after 0.21.0** — A question such as “Normal working hours shall be 9 hours per day?” now goes to HR for review. ComplyPH also keeps more restrictions with the figure they qualify, including exceptions after a line break. See the [synthetic examples and limits](docs/SYNTHETIC_ACCURACY.md).
 
-The [Windows dependency review](docs/NATIVE_SECURITY.md#29-december-2026-review) covers the refreshed OpenJPEG advisory records through January 28, 2027. This date applies to new builds. Installed copies continue to work offline.
+The [Windows dependency review](docs/NATIVE_SECURITY.md#openjpip-server-coverage) covers both the source and version checks for the optional OpenJPIP server, which is excluded from the OCR and PDF builds. The review expires January 28, 2027 for new builds. Installed copies continue to work offline.
 
 **Accessibility.** The development build uses zbus 6.10.0 for Linux screen reader communication to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) and [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html). Windows continues to use UI Automation.
 
