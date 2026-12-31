@@ -135,7 +135,9 @@ these local changes; prior release evidence remains separate.
 ## Synthetic accuracy in 0.21.1
 
 The [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) adds a hand-authored
-twenty-rule corpus and seventeen test-only Word/PDF fixtures. The cases cover
+twenty-rule corpus and 23 test-only Word/PDF fixtures in development. Three
+paired workplace documents check all 120 findings in both preliminary screening
+and review with confirmed context. The cases cover
 questions mistaken for declarations, detached exceptions, missed soft-wrapped
 terms and daily-hours interference from weekly-rest wording. Both Windows and
 Linux CI check the generated files and compare the findings with the expected

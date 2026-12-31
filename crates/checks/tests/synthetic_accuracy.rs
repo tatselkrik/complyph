@@ -17,6 +17,7 @@ struct Corpus {
     rules: Vec<RuleCase>,
     mixed_overrides: BTreeMap<String, Outcome>,
     documents: Vec<DocumentCase>,
+    workplace: BTreeMap<String, Vec<String>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -756,6 +757,9 @@ fn explicit_policy_restrictions_keep_their_location_and_do_not_match_similar_wor
                 "This policy applies only to the pilot group.",
                 "This clause does not apply to the pilot group.",
                 "However, this benefit applies only when approved.",
+                "This schedule applies only to the weekend team.",
+                "This rate applies only to the pilot group.",
+                "However, this period does not apply to new hires.",
             ] {
                 let report = input(&[text, restriction]);
                 let result = check(&report, &rule, Outcome::NeedsReview, restriction);
@@ -769,9 +773,16 @@ fn explicit_policy_restrictions_keep_their_location_and_do_not_match_similar_wor
                             && matches!(e.location, Location::WordParagraph { paragraph: 2, .. }))
                 );
             }
-            let report = input(&[text, "This policy applies online and in print."]);
-            check(&report, &rule, plain, "unrelated distribution note");
-            assert_eq!(priority(&report, &rule), signal);
+            for note in [
+                "This policy applies online and in print.",
+                "This schedule applies to all teams.",
+                "This rate applies online.",
+                "This period starts on Monday.",
+            ] {
+                let report = input(&[text, note]);
+                check(&report, &rule, plain, note);
+                assert_eq!(priority(&report, &rule), signal);
+            }
         }
     }
 }
@@ -886,5 +897,144 @@ fn automatic_flags_use_all_twenty_rules_without_fabricating_reviewer_decisions()
         assert_eq!(classify(&incomplete), Signal::Inspect);
         incomplete.status = Status::Unreadable;
         assert_eq!(classify(&incomplete), Signal::Inspect);
+    }
+}
+
+// Paragraph numbers below count the memo lines, excluding the synthetic banner.
+// One set of expectations applies to both formats, regardless of PDF line wraps.
+#[test]
+fn workplace_memos_keep_each_term_and_its_scope_in_both_formats() {
+    use Outcome::{
+        NeedsEvidence, NeedsReview, OutsideScope, PotentialIssue, StatedTermMeetsMinimum,
+    };
+    let corpus = corpus();
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accuracy");
+    assert_eq!(corpus.workplace.len(), 3);
+    let mut errors = Vec::new();
+    for (title, lines) in &corpus.workplace {
+        let expected: &[(&str, Outcome, &[usize])] = match title.as_str() {
+            "shift memo" => &[
+                ("PH-LAB-083-01", NeedsReview, &[2, 3]),
+                ("PH-LAB-085-01", PotentialIssue, &[4]),
+                ("PH-LAB-095-01", PotentialIssue, &[6]),
+                ("PH-LAB-087-01", NeedsReview, &[7, 8]),
+            ],
+            "payroll notice" => &[
+                ("PH-SSS-TOTAL-01", StatedTermMeetsMinimum, &[2]),
+                ("PH-SSS-EMPLOYER-01", NeedsReview, &[3, 4]),
+                ("PH-SSS-EMPLOYEE-01", PotentialIssue, &[5]),
+                ("PH-PHIC-RATE-01", StatedTermMeetsMinimum, &[6]),
+                ("PH-PHIC-CEILING-01", NeedsReview, &[7, 9]),
+            ],
+            "onboarding guide" => &[
+                ("PH-LAB-296-01", NeedsReview, &[2, 3]),
+                ("PH-OSH-016-01", StatedTermMeetsMinimum, &[4]),
+                ("PH-OSH-008-01", PotentialIssue, &[5]),
+                ("PH-LAB-095-01", NeedsReview, &[7, 8]),
+                ("PH-LAB-085-01", NeedsReview, &[9]),
+            ],
+            _ => panic!("Missing expectations for {title}"),
+        };
+        for (suffix, format) in [("docx", Format::Docx), ("pdf", Format::Pdf)] {
+            let file = format!("Synthetic accuracy {title}.{suffix}");
+            let report =
+                complyph_extract::extract(format, &fs::read(directory.join(&file)).unwrap());
+            assert_eq!(report.status, Status::Ready, "{file}");
+            let scan = screen(&report, "synthetic");
+            let saved = review(&report, "synthetic", context(false));
+            assert_eq!(saved.findings.len(), 20);
+            assert_eq!(scan.signals.len(), 20);
+            for rule in &corpus.rules {
+                let id = &rule.id;
+                let (outcome, passages) = expected
+                    .iter()
+                    .find(|(key, _, _)| *key == id)
+                    .map(|&(_, outcome, lines)| (outcome, lines))
+                    .unwrap_or((
+                        if id == "PH-HDMF-EE-LOW-01" {
+                            OutsideScope
+                        } else {
+                            NeedsEvidence
+                        },
+                        &[],
+                    ));
+                let signal = match outcome {
+                    PotentialIssue => Signal::PossibleIssue,
+                    StatedTermMeetsMinimum => Signal::OtherMatch,
+                    NeedsReview => Signal::Inspect,
+                    _ => Signal::NoMatch,
+                };
+                let f = saved.findings.iter().find(|f| f.rule_id == *id).unwrap();
+                let i = scan
+                    .evidence
+                    .findings
+                    .iter()
+                    .position(|f| f.rule_id == *id)
+                    .unwrap();
+                let automatic = &scan.evidence.findings[i];
+                assert_eq!(automatic.outcome, Outcome::NeedsContext);
+                if (f.outcome, scan.signals[i]) != (outcome, signal) {
+                    errors.push(format!(
+                        "{file} {id}: {:?}/{:?}, expected {outcome:?}/{signal:?}",
+                        f.outcome, scan.signals[i]
+                    ));
+                    continue;
+                }
+                for finding in [f, automatic] {
+                    assert_eq!(finding.evidence.len(), passages.len(), "{file} {id}");
+                    for (e, &line) in finding.evidence.iter().zip(passages) {
+                        assert_eq!(e.text, lines[line - 1].trim_end_matches('.'), "{file} {id}");
+                        match (&e.location, suffix) {
+                            (Location::WordParagraph { paragraph, .. }, "docx") => {
+                                assert_eq!(*paragraph, line + 1)
+                            }
+                            (Location::PdfPage { page: 1 }, "pdf") => (),
+                            _ => panic!("Wrong source for {file} {id}"),
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+#[test]
+fn leave_remains_unresolved_when_the_restriction_has_no_clear_other_term() {
+    let leave = "Paid service incentive leave is four days per year.";
+    let rule = &corpus().rules[5];
+    assert_eq!(rule.id, "PH-LAB-095-01");
+    for text in [
+        format!("This rule applies only to field staff. {leave}"),
+        format!("{leave} See appendix. This rule applies only to field staff."),
+        format!("{leave} Regular meal break is 45 minutes. Unless the union agreement applies."),
+        format!(
+            "{leave} Regular meal break is 45 minutes. This policy applies only to field staff."
+        ),
+        format!(
+            "{leave} Regular meal break is 45 minutes. This rule applies only to service incentive leave."
+        ),
+    ] {
+        let report = input(&[&text]);
+        check(&report, rule, Outcome::NeedsReview, &text);
+        assert_eq!(priority(&report, rule), Signal::Inspect);
+    }
+    for other in [
+        "Regular meal break is 45 minutes.",
+        "SSS employee contribution rate is 6% of monthly salary credit.",
+    ] {
+        for (value, expected, signal) in [
+            (leave, Outcome::PotentialIssue, Signal::PossibleIssue),
+            (
+                "Paid service incentive leave is five days per year.",
+                Outcome::StatedTermMeetsMinimum,
+                Signal::OtherMatch,
+            ),
+        ] {
+            let text = format!("{value} {other} This rate applies only to the pilot group.");
+            let report = input(&[&text]);
+            check(&report, rule, expected, &text);
+            assert_eq!(priority(&report, rule), signal);
+        }
     }
 }

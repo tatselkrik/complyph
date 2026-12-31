@@ -174,6 +174,41 @@
     "PH-HDMF-EE-HIGH-01": "potential_issue",
     "PH-HDMF-EE-LOW-01": "potential_issue"
   },
+  "workplace": {
+    "shift memo": [
+      "Operations notice 14. Dispatch and warehouse teams. Effective 1 June 2026.",
+      "Normal working hours are 9 hours per day.",
+      "This schedule applies only to the weekend relief team.",
+      "Regular meal break is 45 minutes.",
+      "Send roster corrections to the shift supervisor by Friday.",
+      "Paid service incentive leave is four days per year.",
+      "Ordinary-day overtime premium is 25% of the regular hourly wage.",
+      "This rule applies only to pre-approved extensions."
+    ],
+    "payroll notice": [
+      "Payroll desk. June 2026 cut-off reminder.",
+      "SSS total contribution rate is 15% of monthly salary credit.",
+      "SSS employer contribution rate is 10% of monthly salary credit.",
+      "This rate applies only to the pilot group.",
+      "SSS employee contribution rate is 6% of monthly salary credit.",
+      "PhilHealth premium rate is 5% of monthly basic salary.",
+      "PhilHealth income ceiling is PHP 100,000.",
+      "Correction slip attached to the same payslip.",
+      "PhilHealth income ceiling is PHP 90,000.",
+      "Contact payroll within five business days if the amounts differ."
+    ],
+    "onboarding guide": [
+      "New hire guide. Field support team. Revision 3.",
+      "Probationary employment period is 7 months.",
+      "This period does not apply to employees hired under the revised agreement.",
+      "Mandatory worker safety and health seminar duration is 8 hours.",
+      "Worker charge for required PPE is PHP 250.",
+      "Collect equipment at the service desk on your first day.",
+      "Annual service incentive leave is five days with pay.",
+      "This benefit applies only to employees assigned to the head office.",
+      "Regular meal break is 60 minutes?"
+    ]
+  },
   "documents": [
     {"name":"Synthetic accuracy questions.docx","kind":"questions","band":"high","status":"ready","expected":"needs_review"},
     {"name":"Synthetic accuracy questions.pdf","kind":"questions","band":"low","status":"ready","expected":"needs_review"},

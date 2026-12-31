@@ -127,6 +127,14 @@ def build(corpus):
         rules = [rule for rule in corpus['rules'] if rule['id'] != excluded]
         lines = paragraphs(rules, case['kind'])
         documents[name] = pdf(lines) if name.endswith('.pdf') else docx(lines, case['kind'])
+    for title, lines in corpus['workplace'].items():
+        if not re.fullmatch(r'[a-z]+(?: [a-z]+)*', title):
+            raise ValueError('Unsafe workplace fixture name: ' + title)
+        for extension in ['docx', 'pdf']:
+            name = f'Synthetic accuracy {title}.{extension}'
+            if name in documents:
+                raise ValueError('Duplicate synthetic fixture name: ' + name)
+            documents[name] = pdf(lines) if extension == 'pdf' else docx(lines, 'workplace')
     return documents
 
 
@@ -135,14 +143,15 @@ def main():
     parser.add_argument('--check', action='store_true', help='Read-only byte comparison with committed fixtures.')
     args = parser.parse_args()
     corpus = json.loads((FIXTURES / 'corpus.json').read_text(encoding='utf-8'))
-    for name, content in build(corpus).items():
+    documents = build(corpus)
+    for name, content in documents.items():
         target = FIXTURES / name
         if args.check:
             if not target.is_file() or target.read_bytes() != content:
                 raise SystemExit('Missing or stale synthetic fixture: ' + name)
         else:
             target.write_bytes(content)
-    print(f'{"Verified" if args.check else "Generated"} {len(corpus["documents"])} test-only accuracy documents.')
+    print(f'{"Verified" if args.check else "Generated"} {len(documents)} test-only accuracy documents.')
 
 
 if __name__ == '__main__':

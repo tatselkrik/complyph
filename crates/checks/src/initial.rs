@@ -131,6 +131,10 @@ static MATCHERS: LazyLock<Vec<(Regex, Regex)>> = LazyLock::new(|| {
         })
         .collect()
 });
+pub(crate) fn matches_statement(text: &str) -> bool {
+    MATCHERS.iter().any(|(pattern, _)| pattern.is_match(text))
+}
+
 pub fn rules() -> &'static [InitialRule] {
     &RULES
 }

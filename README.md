@@ -8,6 +8,8 @@
 
 **ComplyPH 0.21.1** keeps questions and more exceptions open for HR review. For example, “Normal working hours shall be 9 hours per day?” asks about a figure. ComplyPH keeps the question mark with the evidence and asks you to inspect the wording before drawing a conclusion.
 
+**In development.** If a figure is followed by wording such as "This rate applies only to the pilot group," ComplyPH shows both passages for HR review. A separate overtime restriction on a PDF page no longer hides a potential leave issue. Run a new review to apply these changes to an existing document. [See the fictional examples](docs/SYNTHETIC_ACCURACY.md#workplace-documents).
+
 **Standalone review (development build).** Open the file yourself using **Choose document** or drag it into ComplyPH. The direct launch from another app available in v0.21.1 has been removed. Previously saved reviews remain available.
 
 The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.

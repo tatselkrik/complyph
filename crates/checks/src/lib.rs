@@ -441,7 +441,7 @@ static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
         r"(?i)^(?:but\s+|however,?\s+)?(?:",
         r"if\b|unless\b|except\b|exceptions?\s*:|subject\s+to\b|",
         r"provided(?:,\s*however,)?\s+that\b|only\s+(?:if|when)\b|",
-        r"this(?:\s+(?:provision|rule|term|policy|clause|benefit))?\s+",
+        r"this(?:\s+(?:provision|policy|benefit|(?P<local>rule|term|clause|rate|schedule|period)))?\s+",
         r"(?:does\s+not\s+apply\b|applies\s+only\b))"
     ))
     .expect("fixed following condition")
@@ -520,17 +520,29 @@ fn evaluate(report: &Report, document_sha256: &str, context: Context) -> Screeni
                 .map(move |text| (&unit.location, text))
         })
         .collect();
-    // A following explicit condition cannot be detached into an apparently
-    // unconditional numeric grant. Unrelated full policy interpretation is manual.
-    let sil_condition = sil_clauses
-        .windows(2)
-        .any(|pair| MATCHERS[5].1.is_match(&pair[0].1) && FOLLOWING_CONDITION.is_match(&pair[1].1))
-        || report.units.iter().any(|unit| {
-            MATCHERS[5].1.is_match(&unit.text)
-                && sil_sentences(&unit.text)
-                    .iter()
-                    .any(|s| FOLLOWING_CONDITION.is_match(s))
-        });
+    // A PDF page can contain several independent terms. Preserve the broad
+    // leave safeguard for unassigned conditions, but a local restriction right
+    // after a different supported statement belongs to that statement. The
+    // adjacent-clause check below still handles leave across unit boundaries.
+    let sil_condition = report.units.iter().any(|unit| {
+        if !MATCHERS[5].1.is_match(&unit.text) {
+            return false;
+        }
+        let clauses = sil_sentences(&unit.text);
+        clauses.iter().enumerate().any(|(i, clause)| {
+            let Some(cue) = FOLLOWING_CONDITION.captures(clause) else {
+                return false;
+            };
+            if i == 0 || cue.name("local").is_none() {
+                return true;
+            }
+            let previous = &clauses[i - 1];
+            !MATCHERS[..5]
+                .iter()
+                .any(|(patterns, _)| patterns.iter().any(|p| p.is_match(previous)))
+                && !initial::matches_statement(previous)
+        })
+    });
     let mut findings:Vec<Finding> = RULES.iter().enumerate().map(|(i, rule)| {
         let (patterns, topic) = &MATCHERS[i];
         let mut evidence = vec![];

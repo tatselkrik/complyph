@@ -39,6 +39,13 @@ class AccuracyFixtureGate(unittest.TestCase):
                 if other != name:
                     self.assertEqual((root / other).read_bytes(), content)
 
+    def test_workplace_names_cannot_escape_or_replace_a_control(self):
+        for title in ['../outside', 'mixed terms']:
+            changed = copy.deepcopy(CORPUS)
+            changed['workplace'][title] = ['Fictional policy.']
+            with self.assertRaisesRegex(ValueError, 'fixture name'):
+                fixtures.build(changed)
+
     def test_fixture_names_cannot_write_outside_the_fixture_directory(self):
         changed = copy.deepcopy(CORPUS)
         changed['documents'][0]['name'] = '../outside.docx'

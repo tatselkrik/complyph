@@ -133,7 +133,8 @@ Discovery is a bounded official-page link inventory, not an exhaustive legal sea
 - [x] Exercise all twenty checks in the [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) with seventeen Word and PDF fixtures. Cover supported wording, wrapping, unsupported paraphrases, questions, explicit conditions, conflicting figures, missing evidence and incomplete readings.
 - [x] Extend [accuracy coverage](SYNTHETIC_ACCURACY.md) to mixed restatements, five more exception forms and truncated Word/PDF containers. Retain qualifying evidence for human review.
 - [x] Check for missed issues and false flags across 152 mixed-term scenarios and two additional Word/PDF fixtures, including exceptions next to unrelated adverse terms.
-- [ ] Broaden representative cases and independent evaluation beyond that profile and continue investigating missed issues and false flags.
+- [x] Compare a shift memo, payroll notice and onboarding guide in Word and PDF. Check automatic flags, saved-review outcomes and evidence locations for each term. See [workplace cases](SYNTHETIC_ACCURACY.md#workplace-documents).
+- [ ] Broaden representative cases beyond the synthetic profile and seek independent evaluation. Continue investigating missed issues and false flags.
 - [x] Prepare the [independent review kit](INDEPENDENT_VALIDATION.md) with twenty rule cards, thirty blind synthetic cases and offline scoring for two trials per case.
 - **#8 · Removed from the active plan** — ~~Obtain qualified Philippine legal review of checking rules and their supporting interpretations.~~ HR validates document findings and records follow-up decisions. Independent legal review has not been performed.
 - **#9 · Future preview** — Live AI evaluation is deferred. Do not claim reliability without independent evaluation and citation checks.

@@ -10,7 +10,7 @@ Pag-IBIG employee bands selected separately.
 
 ## Coverage
 
-Twenty rule rows drive eighteen test groups. The groups include transformed inputs
+Twenty rule rows and three workplace scenarios drive twenty test groups. The groups include transformed inputs
 and repeated contexts; they are not independently reviewed legal opinions.
 
 | Group | Expected behavior |
@@ -34,7 +34,7 @@ and repeated contexts; they are not independently reviewed legal opinions.
 | Failed readings | A partial adverse term requires inspection. A failed empty reading produces no automatic match. Both require review when a covered check is requested. |
 | Real documents | Eleven Word and six PDF fixtures pass through the actual extractor and all twenty findings. Covered findings match their explicit oracles. |
 
-The seventeen test-only documents cover questions, supported soft wrapping, attached and
+The original seventeen test-only documents cover questions, supported soft wrapping, attached and
 following conditions, conflicting figures, unsupported paraphrases, absent
 evidence, an omitted embedded object, malformed Word XML and the lower employee
 contribution band. Omitted content requires review, and malformed Word XML must
@@ -59,6 +59,37 @@ the installed Samples. Their names and contents are explicitly synthetic. The
 standard-library generator uses fixed ZIP metadata, stored entries and deterministic
 PDF objects; fixture verification needs no Office installation or additional Python
 packages.
+
+## Workplace documents
+
+The development build adds six files. The same shift memo, payroll notice and
+onboarding guide are each read as Word and PDF. The text is in the corpus under
+`workplace`. The independent expectations in
+[`synthetic_accuracy.rs`](../crates/checks/tests/synthetic_accuracy.rs) specify
+the outcome and source lines for each relevant term. The test also checks for
+unintended findings on absent topics and preserves the out-of-scope contribution
+band. It compares 120 findings in each of two modes, automatic screening and
+review with synthetic scope facts.
+
+| Document | Behavior to verify |
+| --- | --- |
+| Shift memo | Inspect the restricted nine-hour schedule and overtime provision. Flag the short meal break and four-day leave term in both formats. |
+| Payroll notice | Inspect the employer rate limited to a pilot group. Still flag the separate employee rate, keep both conflicting ceilings, and leave the absent floor without evidence. |
+| Onboarding guide | Inspect the limited probation period, conditional leave and meal question. Keep the equipment charge visible as a possible issue. |
+
+The standalone baseline produced seven unexpected outcomes in these six files.
+Four restricted figures produced possible issues and two restricted rates looked
+acceptable. The matcher now keeps an adjacent sentence beginning with “This
+schedule”, “This rate” or “This period” when it says “applies only” or “does
+not apply”. The seventh mismatch occurred only in PDF. An overtime restriction
+on the same page suppressed a leave flag that was visible in Word.
+
+For leave, an explicit restriction on “this rule”, “term”, “clause”, “rate”,
+“schedule” or “period” after a different fully recognized term no longer
+affects the whole page. A general policy exception, an unassigned restriction
+or a condition immediately following the leave statement still requires review.
+This is an adjacency heuristic. Verify the scope in the original, especially
+when a reference spans several paragraphs or the reading order is unclear.
 
 ## Reproduced findings
 
@@ -112,7 +143,7 @@ repair a changed fixture. Fixture names are constrained to the test directory.
 
 To verify bytes directly, run
 `python scripts/generate-accuracy-fixtures.py --check`. To deliberately regenerate
-the seventeen test documents after reviewing a corpus change, omit `--check`.
+all 23 test documents after reviewing a corpus change, omit `--check`.
 The generator leaves the hand-authored expectations intact.
 
 ## Interpretation limits
@@ -121,6 +152,5 @@ Passing establishes the defined technical behaviors on these synthetic inputs.
 Numeric interpretation remains limited to the supported complete-statement
 patterns. Unsupported paraphrases continue to require review. The suite does not
 estimate real-world sensitivity/specificity, infer worker eligibility, refresh
-legal sources or establish legal completeness. Qualified Philippine legal review
-and independently reviewed real-world/AI evaluations remain separate roadmap work.
+legal sources or establish legal completeness. These examples have no independent legal validation and do not test live AI.
 Existing OCR accuracy, sandbox and installed acceptance profiles remain required.
