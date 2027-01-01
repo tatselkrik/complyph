@@ -66,7 +66,7 @@ class Kit(unittest.TestCase):
         self.assertFalse(any(r["label"] for r in self.labels))
         self.assertFalse(any(r["decision"] for r in table(self.kit / "legal/decisions.csv")))
         rules = score.read(self.kit / "legal/rules.json")["rules"]
-        self.assertEqual(len(rules), 20)
+        self.assertEqual(len(rules), 50)
         self.assertEqual(len({r["domain"] for r in rules.values()}), 7)
         for r in rules.values():
             self.assertIn(r["quote"], r["references"][0]["excerpt"])
@@ -80,7 +80,7 @@ class Kit(unittest.TestCase):
             self.assertEqual(page.count(b"<article "), 30)
         with zipfile.ZipFile(self.kit / "legal.zip") as z:
             self.assertIsNone(z.testzip())
-            self.assertEqual(z.read("legal/Review.html").count(b"<article "), 20)
+            self.assertEqual(z.read("legal/Review.html").count(b"<article "), 50)
         with self.assertRaisesRegex(ValueError, "new output"):
             build.build(self.kit)
 

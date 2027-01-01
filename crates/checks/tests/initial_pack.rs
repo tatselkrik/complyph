@@ -294,12 +294,12 @@ fn quotes_conditions_conflicts_incomplete_reading_and_missing_terms_stay_unresol
     assert!(f.evidence[1].text.contains("Unless"));
 }
 #[test]
-fn source_pins_quotes_and_complete_offline_sections_are_anchored_to_seven_agency_sources() {
+fn source_pins_quotes_and_complete_offline_sections_are_anchored_to_eight_agency_sources() {
     let temp = tempfile::tempdir().unwrap();
     let catalog = complyph_library::LibraryCatalog::open(temp.path()).unwrap();
-    assert_eq!(complyph_checks::source_pins().len(), 7);
-    assert_eq!(complyph_checks::initial_rules().len(), 14);
-    assert_eq!(complyph_checks::RULE_COUNT, 20);
+    assert_eq!(complyph_checks::source_pins().len(), 8);
+    assert_eq!(complyph_checks::initial_rules().len(), 44);
+    assert_eq!(complyph_checks::RULE_COUNT, 50);
     for rule in complyph_checks::initial_rules() {
         let saved = catalog.snapshot_by_key(&rule.source.key).unwrap();
         assert_eq!(
@@ -420,4 +420,202 @@ fn real_pdf_word_baselines_issues_and_ambiguity_follow_independent_expected_outc
             serde_json::to_value(r.findings.iter().map(|f| f.outcome).collect::<Vec<_>>()).unwrap();
         assert_eq!(actual, case["outcomes"], "{name}");
     }
+}
+
+#[test]
+fn expanded_terms_have_independent_boundaries_and_scope_gates() {
+    use complyph_checks::Signal;
+    let controls: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("fixtures/workplace.json")).unwrap();
+    let ids: std::collections::BTreeSet<_> =
+        controls.iter().map(|v| v["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(), 30);
+    assert_eq!(
+        ids,
+        complyph_checks::initial_rules()
+            .iter()
+            .filter(|r| r.on_match)
+            .map(|r| r.id.as_str())
+            .collect()
+    );
+    for case in controls {
+        let id = case["id"].as_str().unwrap();
+        let template = case["statement"].as_str().unwrap();
+        let limit = case["threshold"].as_i64().unwrap();
+        let sentence = |n: i64| template.replace("{}", &format!("{}.{:02}", n / 100, n % 100));
+        let valid = sentence(limit);
+        for delta in [-1, 0, 1] {
+            let statement = sentence(limit + delta);
+            let issue = match case["comparison"].as_str().unwrap() {
+                "minimum" => delta < 0,
+                "maximum" => delta > 0,
+                "exact" => delta != 0,
+                _ => unreachable!(),
+            };
+            let scan = complyph_checks::screen(&report(&statement), "sample");
+            let hits: Vec<_> = scan
+                .evidence
+                .findings
+                .iter()
+                .zip(&scan.signals)
+                .filter(|(_, s)| **s != Signal::NoMatch)
+                .collect();
+            assert_eq!(
+                hits.iter()
+                    .map(|(f, _)| f.rule_id.as_str())
+                    .collect::<Vec<_>>(),
+                [id],
+                "{statement}"
+            );
+            assert_eq!(
+                hits[0].0.evidence[0].hundredths,
+                Some((limit + delta) as u32),
+                "{statement}"
+            );
+            assert_eq!(hits[0].0.outcome, Outcome::NeedsContext);
+            assert_eq!(
+                *hits[0].1,
+                if issue {
+                    Signal::PossibleIssue
+                } else {
+                    Signal::OtherMatch
+                }
+            );
+            assert_eq!(
+                outcome(id, &statement, ctx(id)),
+                if issue {
+                    Outcome::PotentialIssue
+                } else {
+                    Outcome::StatedTermMeetsMinimum
+                },
+                "{statement}"
+            );
+        }
+        for text in [
+            valid.trim_end_matches('.').to_owned() + "?",
+            format!("{valid} {}", sentence(limit + 1)),
+            format!("{valid} Unless otherwise agreed."),
+        ] {
+            assert_eq!(
+                outcome(id, &text, ctx(id)),
+                Outcome::NeedsReview,
+                "{id}: {text}"
+            );
+        }
+        let mut c = ctx(id);
+        c.additional_checks.get_mut(id).unwrap().review_on = "2028-01-01".into();
+        assert_eq!(outcome(id, &valid, c), Outcome::NeedsReview);
+        let mut c = ctx(id);
+        c.additional_checks.get_mut(id).unwrap().exceptions_reviewed = false;
+        assert_eq!(outcome(id, &valid, c), Outcome::NeedsContext);
+        let mut c = ctx(id);
+        c.additional_checks.get_mut(id).unwrap().coverage = OutsideScope;
+        assert_eq!(outcome(id, &valid, c), Outcome::OutsideScope);
+        assert_eq!(
+            outcome(id, "An unrelated statement.", ctx(id)),
+            Outcome::NeedsEvidence
+        );
+        let mut bad = report(&valid);
+        bad.warnings.push("Incomplete reading".into());
+        let review = complyph_checks::review(&bad, "sample", ctx(id));
+        assert_eq!(
+            review
+                .findings
+                .iter()
+                .find(|f| f.rule_id == id)
+                .unwrap()
+                .outcome,
+            Outcome::NeedsReview
+        );
+    }
+}
+
+#[test]
+fn hr_topics_are_bounded_located_and_separate_from_numeric_results() {
+    let examples = [
+        "Regional minimum wage",
+        "Payroll deductions",
+        "13th-month pay",
+        "Paternity leave",
+        "Solo parent leave",
+        "Special leave for women",
+        "Fixed-term employment",
+        "Regularization",
+        "Notice to explain",
+        "Separation pay",
+        "Sexual harassment",
+        "Gender discrimination",
+        "Privacy notice",
+        "Records retention schedule",
+        "Safety committee",
+        "PhilHealth contributions",
+    ];
+    let text = examples.join(". ");
+    let mut doc = report(&text);
+    doc.units.push(doc.units[0].clone());
+    let scan = complyph_checks::screen(&doc, "synthetic");
+    assert_eq!(scan.evidence.hr_prompts.len(), examples.len());
+    assert_eq!(
+        scan.evidence.findings.len(),
+        complyph_checks::BASE_RULE_COUNT
+    );
+    assert!(
+        scan.signals
+            .iter()
+            .all(|s| *s == complyph_checks::Signal::NoMatch)
+    );
+    for (prompt, example) in scan.evidence.hr_prompts.iter().zip(examples) {
+        assert!(example.contains(&prompt.passage), "{example}");
+        assert!(prompt.authority.len() > 5 && prompt.question.len() > 20);
+        assert_eq!(prompt.location, doc.units[0].location);
+    }
+    let mut old = serde_json::to_value(scan.evidence).unwrap();
+    old.as_object_mut().unwrap().remove("hr_prompts");
+    let restored: complyph_checks::Review = serde_json::from_value(old.clone()).unwrap();
+    assert!(restored.hr_prompts.is_empty());
+    assert_eq!(serde_json::to_value(restored).unwrap(), old);
+}
+
+#[test]
+fn adjacent_pay_components_do_not_hide_independent_issues() {
+    let text = "Weekly rest period is 12 consecutive hours after every six consecutive normal work days. Scheduled rest day premium is 30% of the regular wage. SSS minimum monthly salary credit is PHP 5,000. SSS maximum MSC is PHP 34,000.";
+    let raw = complyph_checks::screen(&report(text), "synthetic");
+    let signals: Vec<_> = raw
+        .evidence
+        .findings
+        .iter()
+        .zip(raw.signals)
+        .filter(|(_, s)| *s != complyph_checks::Signal::NoMatch)
+        .map(|(f, s)| (f.rule_id.as_str(), s))
+        .collect();
+    use complyph_checks::Signal::*;
+    assert_eq!(
+        signals,
+        [
+            ("PH-LAB-091-01", PossibleIssue),
+            ("PH-LAB-REST-PREM", OtherMatch),
+            ("PH-SSS-MSC-MIN", OtherMatch),
+            ("PH-SSS-MSC-MAX", PossibleIssue)
+        ]
+    );
+}
+
+#[test]
+fn common_pay_frequency_and_upper_tax_band_wording_keep_their_meaning() {
+    let id = "PH-LAB-PAY-FREQ";
+    assert_eq!(
+        outcome(id, "Wages are paid once a month.", ctx(id)),
+        Outcome::PotentialIssue
+    );
+    assert_eq!(
+        outcome(id, "Wages are paid twice a month.", ctx(id)),
+        Outcome::StatedTermMeetsMinimum
+    );
+    let text = "Marginal tax rate on annual taxable income over PHP 250,000 but not over PHP 400,000 is 15%.";
+    let review = complyph_checks::review(&report(text), "test", ctx("PH-BIR-MARG-250K"));
+    assert_eq!(review.findings.len(), 21);
+    assert_eq!(
+        review.findings.last().unwrap().outcome,
+        Outcome::StatedTermMeetsMinimum
+    );
 }

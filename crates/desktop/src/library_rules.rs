@@ -16,7 +16,7 @@ pub(crate) fn register(catalog: &LibraryCatalog) -> Result<(), String> {
             units: vec![],
         },
         "",
-        Default::default(),
+        complyph_checks::Context::all_unconfirmed(),
     );
     let mut profiles = Vec::new();
     let mut snapshots = std::collections::BTreeMap::new();

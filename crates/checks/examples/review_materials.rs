@@ -21,7 +21,7 @@ fn main() {
         Format::Docx,
         include_bytes!("../../../examples/Synthetic AI review baseline.docx"),
     );
-    let profile = review(&sample, &"0".repeat(64), Context::default());
+    let profile = review(&sample, &"0".repeat(64), Context::all_unconfirmed());
     assert_eq!(profile.findings.len(), complyph_checks::RULE_COUNT);
     println!(
         "{}",

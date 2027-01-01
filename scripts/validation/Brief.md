@@ -4,7 +4,7 @@ Open Review.html locally. Return a separate copy of decisions.csv through the ag
 
 ## Scope
 
-Assess the twenty screening comparisons as implemented for the Philippines. Work through the rules in your area. The common fictional assessment date is 1 June 2026. Record other periods separately, especially where amendments changed the result. Dates in the profile describe technical coverage only. A retained text can omit later issuances, contain extraction errors or reflect older numbering. The quoted implementation notes are propositions to test. The source digests establish file identity only.
+Assess the fifty screening comparisons as implemented for the Philippines. Work through the rules in your area. The common fictional assessment date is 1 June 2026. Record other periods separately, especially where amendments changed the result. Dates in the profile describe technical coverage only. A retained text can omit later issuances, contain extraction errors or reflect older numbering. The quoted implementation notes are propositions to test. The source digests establish file identity only.
 
 ## What to check for each rule
 

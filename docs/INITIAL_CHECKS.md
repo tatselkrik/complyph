@@ -2,6 +2,8 @@
 
 ComplyPH 0.11.0 completes the **initial 20-check technical milestone**. This is a finite checklist, not complete coverage of Philippine compliance law. Six existing labour comparisons are retained; fourteen new comparisons add probationary duration and initial OSHS, privacy, tax and contribution coverage. HR assesses the facts and legal basis for each flag. These checks have no independent legal certification.
 
+See [additional workplace checks](WORKPLACE_CHECKS.md) for the extended development profile. The checklist below describes the original set.
+
 ## Checklist
 
 All twenty checks are implemented with applicability gates, source pins, matched evidence, exact offline provisions, persisted historical reports and independent expected cases.

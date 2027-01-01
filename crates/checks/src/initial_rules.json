@@ -348,5 +348,785 @@
     "valid_from": "2024-02-01",
     "valid_to": "2027-12-31",
     "help": "Covered mandatory Pag-IBIG I employment, current compensation band and applicable fund-salary base/cap independently confirmed. Select only one employee band for the same worker/period. Original RA 9679 cap of PHP 5,000 has been superseded; it is NOT used by this rate-only check. Confirm current MFS under Circular 460 (PHP 10,000 from February 2024), with current agency guidance. Exclude MP2, voluntary extra savings and special schemes. No fund-salary calculation, payment or remittance determination is performed."
+  },
+  {
+    "id": "PH-LAB-PAY-GAP",
+    "domain": "Labour",
+    "title": "Days between wage payments",
+    "article": "Labor Code Article 103",
+    "quote": "Wages shall be paid at least once every two weeks or twice a month at intervals not exceeding sixteen days.",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 103",
+      "start": "\nArticle 103.\n",
+      "end": "\nArticle 104.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:(?:Wages|Salaries) (?:are|shall be) paid every|(?:Wage|Salary|Payroll) (?:payment )?interval is) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) days?$",
+    "topic": "(?i)\\b(?:(?:wage|salary|payroll) (?:payment )?interval|(?:wages|salaries) (?:are|shall be) paid every)\\b",
+    "threshold": 1600,
+    "comparison": "maximum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Ordinary private payroll only. Check both frequency and gaps against actual dates. Review force majeure, task work, CBA and any applicable exceptions separately."
+  },
+  {
+    "id": "PH-LAB-PAY-FREQ",
+    "domain": "Labour",
+    "title": "Monthly wage payment frequency",
+    "article": "Labor Code Article 103",
+    "quote": "Wages shall be paid at least once every two weeks or twice a month at intervals not exceeding sixteen days.",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 103",
+      "start": "\nArticle 103.\n",
+      "end": "\nArticle 104.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Wages|Salaries) (?:are|shall be) paid (once|twice|[0-9]{1,6}(?:\\.[0-9]{1,2})? times?) (?:a|per) month$",
+    "topic": "(?i)\\b(?:(?:wages|salaries) (?:are|shall be) paid .{0,32}(?:times?|once|twice) (?:a|per) month)\\b",
+    "threshold": 200,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Ordinary private payroll only. Check both frequency and gaps against actual dates. Review force majeure, task work, CBA and any applicable exceptions separately. Use only for the monthly schedule, not a biweekly period."
+  },
+  {
+    "id": "PH-LAB-REST-PREM",
+    "domain": "Labour",
+    "title": "Scheduled rest day premium",
+    "article": "Labor Code Article 93",
+    "quote": "additional compensation of at least 30 percent of his regular wage",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 93",
+      "start": "\nArticle 93.\n",
+      "end": "\nArticle 94.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Scheduled )?rest[- ]day (?:work )?(?:additional )?premium (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)% of (?:the )?regular wage$",
+    "topic": "(?i)\\b(?:(?:scheduled )?rest[- ]day (?:work )?(?:additional )?premium)\\b",
+    "threshold": 3000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Only the additional premium on regular wages for the first eight hours. Confirm coverage, date classification, roster, higher contractual rates and exceptions. Exclude overtime, double holidays and all-in amounts. Use only for an ordinary scheduled rest day. Sunday by itself does not establish this."
+  },
+  {
+    "id": "PH-LAB-SPECIAL-PREM",
+    "domain": "Labour",
+    "title": "Special non-working day premium",
+    "article": "Labor Code Article 93",
+    "quote": "additional compensation of at least 30 percent of the regular wage",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 93",
+      "start": "\nArticle 93.\n",
+      "end": "\nArticle 94.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^Special non[- ]working day (?:work )?(?:additional )?premium (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)% of (?:the )?regular wage$",
+    "topic": "(?i)\\b(?:special non[- ]working day (?:work )?(?:additional )?premium)\\b",
+    "threshold": 3000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Only the additional premium on regular wages for the first eight hours. Confirm coverage, date classification, roster, higher contractual rates and exceptions. Exclude overtime, double holidays and all-in amounts. Exclude scheduled rest days and special working days."
+  },
+  {
+    "id": "PH-LAB-SPECIAL-REST",
+    "domain": "Labour",
+    "title": "Special non-working day on scheduled rest day",
+    "article": "Labor Code Article 93",
+    "quote": "additional compensation of at least 50 percent of his regular wage",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 93",
+      "start": "\nArticle 93.\n",
+      "end": "\nArticle 94.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Additional )?premium for a special non[- ]working day on (?:a |the )?(?:scheduled )?rest[- ]day (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)% of (?:the )?regular wage$",
+    "topic": "(?i)\\b(?:special non[- ]working day (?:on|coinciding with) (?:a |the )?(?:scheduled )?rest[- ]day)\\b",
+    "threshold": 5000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Only the additional premium on regular wages for the first eight hours. Confirm coverage, date classification, roster, higher contractual rates and exceptions. Exclude overtime, double holidays and all-in amounts. Both classifications must apply."
+  },
+  {
+    "id": "PH-LAB-HOL-WORK",
+    "domain": "Labour",
+    "title": "Work on a regular holiday",
+    "article": "Labor Code Article 94",
+    "quote": "compensation equivalent to twice his regular rate",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 94",
+      "start": "\nArticle 94.\n",
+      "end": "\nArticle 95.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Worked regular holiday pay|Pay for (?:the )?first (?:8|eight) hours (?:worked )?on a regular holiday) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)% of (?:the )?regular daily wage$",
+    "topic": "(?i)\\b(?:worked regular holiday pay|pay for (?:the )?first (?:8|eight) hours (?:worked )?on a regular holiday)\\b",
+    "threshold": 20000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm worker eligibility, official holiday proclamation, ordinary schedule, attendance, leave, retail/service exemptions and higher entitlements. Exclude double holidays and rest days. First eight hours only. Compare total pay, not a premium."
+  },
+  {
+    "id": "PH-LAB-HOL-IDLE",
+    "domain": "Labour",
+    "title": "Unworked regular holiday pay",
+    "article": "Labor Code Article 94",
+    "quote": "Every worker shall be paid his regular daily wage during regular holidays",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 94",
+      "start": "\nArticle 94.\n",
+      "end": "\nArticle 95.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Unworked regular holiday pay|Pay for an unworked regular holiday) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)% of (?:the )?regular daily wage$",
+    "topic": "(?i)\\b(?:unworked regular holiday|regular holiday (?:with no work|not worked))\\b",
+    "threshold": 10000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm worker eligibility, official holiday proclamation, ordinary schedule, attendance, leave, retail/service exemptions and higher entitlements. Exclude double holidays and rest days. Confirm entitlement to unworked holiday pay independently."
+  },
+  {
+    "id": "PH-MAT-BIRTH",
+    "domain": "Labour",
+    "title": "Paid maternity leave for live birth",
+    "article": "R.A. 11210 Section 5",
+    "quote": "one hundred five (105) days with full pay",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 5",
+      "start": "\nSEC. 5.\n",
+      "end": "\nSEC. 6.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^Paid maternity leave (?:for|after) (?:a )?(?:live birth|childbirth) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) (?:calendar )?days?$",
+    "topic": "(?i)\\b(?:(?:paid )?maternity leave (?:for|after) (?:a )?(?:live birth|childbirth)|paid maternity leave is)\\b",
+    "threshold": 10500,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. Compare the base grant before any allocation or solo-parent addition."
+  },
+  {
+    "id": "PH-MAT-LOSS",
+    "domain": "Labour",
+    "title": "Paid maternity leave for pregnancy loss",
+    "article": "R.A. 11210 Section 5",
+    "quote": "sixty (60) days with full pay shall be granted for miscarriage or emergency termination of pregnancy",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 5",
+      "start": "\nSEC. 5.\n",
+      "end": "\nSEC. 6.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^Paid maternity leave (?:for|after) (?:a )?(?:miscarriage|emergency termination of pregnancy) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) (?:calendar )?days?$",
+    "topic": "(?i)\\b(?:maternity leave (?:for|after) (?:a )?(?:miscarriage|emergency termination of pregnancy))\\b",
+    "threshold": 6000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage and the qualifying event without inferring medical facts. Check benefits and contributions independently. Exclude live birth."
+  },
+  {
+    "id": "PH-MAT-SOLO",
+    "domain": "Labour",
+    "title": "Additional paid maternity leave for solo parents",
+    "article": "R.A. 11210 Section 3",
+    "quote": "additional fifteen (15) days maternity leave with full pay",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 3",
+      "start": "\nSEC. 3.\n",
+      "end": "\nSEC. 4.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Additional|Extra) paid maternity leave for (?:a )?solo parents? (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) (?:calendar )?days?$",
+    "topic": "(?i)\\b(?:(?:additional|extra) (?:paid )?maternity leave for (?:a )?solo parents?|solo parent maternity)\\b",
+    "threshold": 1500,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. Confirm current solo-parent qualification under amended law. Compare only the additional grant, distinct from annual parental leave."
+  },
+  {
+    "id": "PH-MAT-EXT",
+    "domain": "Labour",
+    "title": "Optional unpaid maternity extension",
+    "article": "R.A. 11210 Section 5",
+    "quote": "additional maternity leave of thirty (30) days, without pay",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 5",
+      "start": "\nSEC. 5.\n",
+      "end": "\nSEC. 6.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Optional )?unpaid (?:extension of maternity leave|maternity (?:leave )?extension) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) (?:calendar )?days?$",
+    "topic": "(?i)\\b(?:^(?:(?:the|an|optional) ){0,2}unpaid (?:extension of maternity leave|maternity (?:leave )?extension))\\b",
+    "threshold": 3000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. Review the available extension at the worker’s option, not the number of days chosen. Verify notice and medical emergencies."
+  },
+  {
+    "id": "PH-MAT-NOTICE",
+    "domain": "Labour",
+    "title": "Advance notice for optional maternity extension",
+    "article": "R.A. 11210 Section 5",
+    "quote": "at least forty-five (45) days before the end of her maternity leave",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 5",
+      "start": "\nSEC. 5.\n",
+      "end": "\nSEC. 6.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Written )?notice (?:for|of) (?:an )?unpaid maternity (?:leave )?extension (?:is|shall be) required at least ([0-9]{1,6}(?:\\.[0-9]{1,2})?) days? before maternity leave ends$",
+    "topic": "(?i)\\b(?:notice (?:for|of) (?:an )?unpaid maternity (?:leave )?extension)\\b",
+    "threshold": 4500,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. Compare the stated statutory notice period only. Exclude medical emergencies, which have a separate notice route. A difference needs interpretation."
+  },
+  {
+    "id": "PH-MAT-POST",
+    "domain": "Labour",
+    "title": "Compulsory postnatal leave",
+    "article": "R.A. 11210 Section 9",
+    "quote": "compulsory postnatal leave shall not be less than sixty (60) days",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 9",
+      "start": "\nSEC. 9.\n",
+      "end": "\nSEC. 10.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Compulsory|Minimum|Mandatory) post[- ]?natal leave (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) (?:calendar )?days?$",
+    "topic": "(?i)\\b(?:(?:compulsory|minimum|mandatory) post[- ]?natal leave)\\b",
+    "threshold": 6000,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. For combined prenatal and postnatal leave. Verify allocation, dates and the total entitlement separately."
+  },
+  {
+    "id": "PH-MAT-ALLOC",
+    "domain": "Labour",
+    "title": "Maternity credits available for allocation",
+    "article": "R.A. 11210 Section 6",
+    "quote": "allocate up to seven (7) days",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 6",
+      "start": "\nSEC. 6.\n",
+      "end": "\nSEC. 7.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^Maximum (?:allocation of maternity leave|maternity leave allocation) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) days?$",
+    "topic": "(?i)\\b(?:maximum (?:allocation of maternity leave|maternity leave allocation))\\b",
+    "threshold": 700,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. Check the statutory maximum available at the mother’s option, not the amount used. Verify recipient, notices and exceptions. Exclude death, permanent incapacity and separate paternity leave."
+  },
+  {
+    "id": "PH-MAT-ADV",
+    "domain": "Labour",
+    "title": "Maternity benefit advance deadline",
+    "article": "R.A. 11210 Section 5",
+    "quote": "within thirty (30) days from the filing of the maternity leave application",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 5",
+      "start": "\nSEC. 5.\n",
+      "end": "\nSEC. 6.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:The )?maternity benefit (?:is|shall be) advanced within ([0-9]{1,6}(?:\\.[0-9]{1,2})?) days? (?:from|after) filing (?:the )?maternity leave application$",
+    "topic": "(?i)\\b(?:maternity (?:benefit|pay)(?:s)? (?:advance|is advanced|shall be advanced))\\b",
+    "threshold": 3000,
+    "comparison": "maximum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm private-sector coverage, live birth, SSS status, notice and any more favourable terms. Check actual pay, allocation and benefit calculation separately. Confirm employer advance obligation, filing date and payment in full. Exclude reimbursement by SSS and direct payment cases."
+  },
+  {
+    "id": "PH-MAT-SSS",
+    "domain": "Labour",
+    "title": "SSS maternity contribution eligibility",
+    "article": "R.A. 11210 Section 5",
+    "quote": "at least three (3) monthly contributions in the twelve (12)-month period",
+    "source": {
+      "key": "ra-11210",
+      "sha256": "d519653f72dfbbc9a12da726d8fc39ac38e5cd58de4529ffad3d901f9563cc48",
+      "text_sha256": "5b5fe6b02678a6bb6f9c2d16350caff9690657cc3663f1d844a27277341d16e9",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2011210"
+    },
+    "provision": {
+      "title": "R.A. 11210 Section 5",
+      "start": "\nSEC. 5.\n",
+      "end": "\nSEC. 6.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^SSS maternity (?:benefit )?requires at least ([0-9]{1,6}(?:\\.[0-9]{1,2})?) monthly contributions? in the 12 months before the semester of childbirth$",
+    "topic": "(?i)\\b(?:SSS maternity (?:benefit )?(?:requires|contributions?|eligibility))\\b",
+    "threshold": 300,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Standard SSS eligibility statement for live birth only. Verify the semester and contribution record independently. Never deny leave or infer entitlement from this wording."
+  },
+  {
+    "id": "PH-LAB-NOTICE-WORKER",
+    "domain": "Labour",
+    "title": "Worker notice before redundancy",
+    "article": "Labor Code Article 298 [283 in preserved compilation]",
+    "quote": "written notice on the workers and the Department of Labor and Employment at least one (1) month before",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 298 [283 in preserved compilation]",
+      "start": "\nArticle 283.\n",
+      "end": "\nArticle 284.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^Written notice to (?:the )?(?:affected )?(?:worker|employee) (?:is|shall be) given (?:at least )?([0-9]{1,6}(?:\\.[0-9]{1,2})?) months? before redundancy$",
+    "topic": "(?i)\\b(?:(?:written )?notice to (?:the )?(?:affected )?(?:worker|employee) .{0,70}redundancy)\\b",
+    "threshold": 100,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm an actual redundancy under Article 298. Check written service to both parties, notice dates, good faith, fair selection and any longer contractual period. No conversion from days or finding of valid dismissal."
+  },
+  {
+    "id": "PH-LAB-NOTICE-DOLE",
+    "domain": "Labour",
+    "title": "DOLE notice before redundancy",
+    "article": "Labor Code Article 298 [283 in preserved compilation]",
+    "quote": "written notice on the workers and the Department of Labor and Employment at least one (1) month before",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 298 [283 in preserved compilation]",
+      "start": "\nArticle 283.\n",
+      "end": "\nArticle 284.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^Written notice to DOLE (?:is|shall be) given (?:at least )?([0-9]{1,6}(?:\\.[0-9]{1,2})?) months? before redundancy$",
+    "topic": "(?i)\\b(?:(?:written )?notice to DOLE .{0,70}redundancy)\\b",
+    "threshold": 100,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Confirm an actual redundancy under Article 298. Check written service to both parties, notice dates, good faith, fair selection and any longer contractual period. No conversion from days or finding of valid dismissal."
+  },
+  {
+    "id": "PH-LAB-RED-YEAR",
+    "domain": "Labour",
+    "title": "Redundancy pay per year of service",
+    "article": "Labor Code Article 298 [283 in preserved compilation]",
+    "quote": "at least one (1) month pay for every year of service",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 298 [283 in preserved compilation]",
+      "start": "\nArticle 283.\n",
+      "end": "\nArticle 284.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Redundancy separation pay|Separation pay for redundancy) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) months? (?:of )?pay (?:per|for (?:each|every)) year of service$",
+    "topic": "(?i)\\b(?:(?:redundancy separation pay|separation pay for redundancy) .{0,65}(?:per|for (?:each|every)) year)\\b",
+    "threshold": 100,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Private-sector Article 298 only. Confirm the authorized cause, service, pay basis, statutory floor and higher contractual benefits. Compare both alternatives independently and use the higher applicable amount. This does not assess the validity of termination. Per-year component for redundancy only."
+  },
+  {
+    "id": "PH-LAB-RET-YEAR",
+    "domain": "Labour",
+    "title": "Retrenchment pay per year of service",
+    "article": "Labor Code Article 298 [283 in preserved compilation]",
+    "quote": "at least one-half (1/2) month pay for every year of service",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 298 [283 in preserved compilation]",
+      "start": "\nArticle 283.\n",
+      "end": "\nArticle 284.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Retrenchment separation pay|Separation pay for retrenchment) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) months? (?:of )?pay (?:per|for (?:each|every)) year of service$",
+    "topic": "(?i)\\b(?:(?:retrenchment separation pay|separation pay for retrenchment) .{0,65}(?:per|for (?:each|every)) year)\\b",
+    "threshold": 50,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Private-sector Article 298 only. Confirm the authorized cause, service, pay basis, statutory floor and higher contractual benefits. Compare both alternatives independently and use the higher applicable amount. This does not assess the validity of termination. For retrenchment to prevent losses only. Do not apply a retirement pay formula."
+  },
+  {
+    "id": "PH-LAB-RED-FLOOR",
+    "domain": "Labour",
+    "title": "Redundancy separation pay floor",
+    "article": "Labor Code Article 298 [283 in preserved compilation]",
+    "quote": "at least one (1) month pay or",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 298 [283 in preserved compilation]",
+      "start": "\nArticle 283.\n",
+      "end": "\nArticle 284.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Minimum|Floor for) (?:redundancy separation pay|separation pay for redundancy) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?) months? (?:of )?pay$",
+    "topic": "(?i)\\b(?:(?:minimum|floor for) (?:redundancy separation pay|separation pay for redundancy))\\b",
+    "threshold": 100,
+    "comparison": "minimum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Private-sector Article 298 only. Confirm the authorized cause, service, pay basis, statutory floor and higher contractual benefits. Compare both alternatives independently and use the higher applicable amount. This does not assess the validity of termination. Fixed floor only. A higher service-based sum may be due."
+  },
+  {
+    "id": "PH-LAB-RED-ROUND",
+    "domain": "Labour",
+    "title": "Redundancy service rounding",
+    "article": "Labor Code Article 298 [283 in preserved compilation]",
+    "quote": "A fraction of at least six (6) months shall be considered one (1) whole year",
+    "source": {
+      "key": "labor-code-reference",
+      "sha256": "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875d0781423d4acfa4c0",
+      "text_sha256": "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974"
+    },
+    "provision": {
+      "title": "Labor Code Article 298 [283 in preserved compilation]",
+      "start": "\nArticle 283.\n",
+      "end": "\nArticle 284.\n"
+    },
+    "on_match": true,
+    "pattern": "(?i)^For (?:redundancy|retrenchment) (?:separation )?pay, a fraction of at least ([0-9]{1,6}(?:\\.[0-9]{1,2})?) months? counts as (?:one|a) (?:whole |full )?year$",
+    "topic": "(?i)\\b(?:(?:redundancy|retrenchment) (?:separation )?pay.{0,75}(?:fraction|partial year))\\b",
+    "threshold": 600,
+    "comparison": "maximum",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Private-sector Article 298 only. Confirm the authorized cause, service, pay basis, statutory floor and higher contractual benefits. Compare both alternatives independently and use the higher applicable amount. This does not assess the validity of termination. Compare the service fraction for rounding up. Verify the dates of employment independently."
+  },
+  {
+    "id": "PH-SSS-MSC-MIN",
+    "domain": "SSS",
+    "title": "Minimum SSS monthly salary credit",
+    "article": "R.A. 11199 Section 4(a)(9), 2025 schedule",
+    "quote": "2025             15%           10%               5%      P5,0 00.00   P35,000.00",
+    "source": {
+      "key": "ra-11199",
+      "sha256": "45b3cdc826237e7b2288b7e85c2c5d487be4192c0bf1f2fdd945d56515deb60e",
+      "text_sha256": "5be06bddfabc1bafc47fd95f9fabcf0673f10d3884c2878369db517f1c7ea0c0",
+      "url": "https://issuances-library.senate.gov.ph/sites/default/files/2022-03/ra%2011199.pdf"
+    },
+    "provision": {
+      "title": "R.A. 11199 Section 4(a)(9), 2025 schedule",
+      "start": "     (9)      To implement the rate of contributions",
+      "end": "     The rate of penalty"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:SSS minimum|minimum SSS) (?:monthly salary credit|MSC) (?:is|shall be) (?:PHP *|₱ *)((?:[0-9]{1,6}|[0-9]{1,3},[0-9]{3})(?:\\.[0-9]{1,2})?)$",
+    "topic": "(?i)\\b(?:(?:SSS minimum|minimum SSS) (?:monthly salary credit|MSC))\\b",
+    "threshold": 500000,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Standard SSS business employee schedule from January 2025. Compare the published minimum total MSC, not actual wages, a contribution amount or the regular SS component alone. Exclude household workers and other special categories. Verify the current SSS circular."
+  },
+  {
+    "id": "PH-SSS-MSC-MAX",
+    "domain": "SSS",
+    "title": "Maximum SSS monthly salary credit",
+    "article": "R.A. 11199 Section 4(a)(9), 2025 schedule",
+    "quote": "2025             15%           10%               5%      P5,0 00.00   P35,000.00",
+    "source": {
+      "key": "ra-11199",
+      "sha256": "45b3cdc826237e7b2288b7e85c2c5d487be4192c0bf1f2fdd945d56515deb60e",
+      "text_sha256": "5be06bddfabc1bafc47fd95f9fabcf0673f10d3884c2878369db517f1c7ea0c0",
+      "url": "https://issuances-library.senate.gov.ph/sites/default/files/2022-03/ra%2011199.pdf"
+    },
+    "provision": {
+      "title": "R.A. 11199 Section 4(a)(9), 2025 schedule",
+      "start": "     (9)      To implement the rate of contributions",
+      "end": "     The rate of penalty"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:SSS maximum|maximum SSS) (?:monthly salary credit|MSC) (?:is|shall be) (?:PHP *|₱ *)((?:[0-9]{1,6}|[0-9]{1,3},[0-9]{3})(?:\\.[0-9]{1,2})?)$",
+    "topic": "(?i)\\b(?:(?:SSS maximum|maximum SSS) (?:monthly salary credit|MSC))\\b",
+    "threshold": 3500000,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Standard SSS business employee schedule from January 2025. Compare the published maximum total MSC, not actual wages, a contribution amount or the regular SS component alone. Exclude household workers and other special categories. Verify the current SSS circular."
+  },
+  {
+    "id": "PH-BIR-MARG-250K",
+    "domain": "BIR / Tax",
+    "title": "Marginal income tax over PHP 250,000 to PHP 400,000",
+    "article": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+    "quote": "15% of the excess over P250,000",
+    "source": {
+      "key": "ra-10963",
+      "sha256": "bb8ccbc22ff9f235a815e18ddcfa31c62c7cd2d3f2a4cebb8eccc5aedd21230f",
+      "text_sha256": "ebfb198199c2929c00154b55b66bf050efd76b397ed7a57f832614e40a76aae3",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2010963"
+    },
+    "provision": {
+      "title": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+      "start": "\"Tax Schedule Effective January 1, 2023 and onwards:",
+      "end": "\"For married individuals,"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Annual )?marginal (?:income )?tax rate on (?:annual )?taxable (?:income|pay) over (?:PHP *|₱ *)(?:250000|250,000) (?:up to|but not over) (?:PHP *|₱ *)(?:400000|400,000) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)%$",
+    "topic": "(?i)\\b(?:(?:marginal (?:income )?tax rate|marginal rate) (?:on )?(?:annual )?(?:taxable )?(?:(?:pay|income) )?over (?:PHP *|₱ *)(?:250000|250,000))\\b",
+    "threshold": 1500,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Annual graduated individual compensation schedule only. Confirm resident status, taxable basis and applicable tax year. Compare the rate on excess only. Review the fixed tax, withholding, exemptions, other income and special regimes separately."
+  },
+  {
+    "id": "PH-BIR-MARG-400K",
+    "domain": "BIR / Tax",
+    "title": "Marginal income tax over PHP 400,000 to PHP 800,000",
+    "article": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+    "quote": "20% of the excess over P400,000",
+    "source": {
+      "key": "ra-10963",
+      "sha256": "bb8ccbc22ff9f235a815e18ddcfa31c62c7cd2d3f2a4cebb8eccc5aedd21230f",
+      "text_sha256": "ebfb198199c2929c00154b55b66bf050efd76b397ed7a57f832614e40a76aae3",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2010963"
+    },
+    "provision": {
+      "title": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+      "start": "\"Tax Schedule Effective January 1, 2023 and onwards:",
+      "end": "\"For married individuals,"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Annual )?marginal (?:income )?tax rate on (?:annual )?taxable (?:income|pay) over (?:PHP *|₱ *)(?:400000|400,000) (?:up to|but not over) (?:PHP *|₱ *)(?:800000|800,000) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)%$",
+    "topic": "(?i)\\b(?:(?:marginal (?:income )?tax rate|marginal rate) (?:on )?(?:annual )?(?:taxable )?(?:(?:pay|income) )?over (?:PHP *|₱ *)(?:400000|400,000))\\b",
+    "threshold": 2000,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Annual graduated individual compensation schedule only. Confirm resident status, taxable basis and applicable tax year. Compare the rate on excess only. Review the fixed tax, withholding, exemptions, other income and special regimes separately."
+  },
+  {
+    "id": "PH-BIR-MARG-800K",
+    "domain": "BIR / Tax",
+    "title": "Marginal income tax over PHP 800,000 to PHP 2,000,000",
+    "article": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+    "quote": "25% of the excess over P800,000",
+    "source": {
+      "key": "ra-10963",
+      "sha256": "bb8ccbc22ff9f235a815e18ddcfa31c62c7cd2d3f2a4cebb8eccc5aedd21230f",
+      "text_sha256": "ebfb198199c2929c00154b55b66bf050efd76b397ed7a57f832614e40a76aae3",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2010963"
+    },
+    "provision": {
+      "title": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+      "start": "\"Tax Schedule Effective January 1, 2023 and onwards:",
+      "end": "\"For married individuals,"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Annual )?marginal (?:income )?tax rate on (?:annual )?taxable (?:income|pay) over (?:PHP *|₱ *)(?:800000|800,000) (?:up to|but not over) (?:PHP *|₱ *)(?:2000000|2,000,000) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)%$",
+    "topic": "(?i)\\b(?:(?:marginal (?:income )?tax rate|marginal rate) (?:on )?(?:annual )?(?:taxable )?(?:(?:pay|income) )?over (?:PHP *|₱ *)(?:800000|800,000))\\b",
+    "threshold": 2500,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Annual graduated individual compensation schedule only. Confirm resident status, taxable basis and applicable tax year. Compare the rate on excess only. Review the fixed tax, withholding, exemptions, other income and special regimes separately."
+  },
+  {
+    "id": "PH-BIR-MARG-2000K",
+    "domain": "BIR / Tax",
+    "title": "Marginal income tax over PHP 2,000,000 to PHP 8,000,000",
+    "article": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+    "quote": "30% of the excess over P2,000,000",
+    "source": {
+      "key": "ra-10963",
+      "sha256": "bb8ccbc22ff9f235a815e18ddcfa31c62c7cd2d3f2a4cebb8eccc5aedd21230f",
+      "text_sha256": "ebfb198199c2929c00154b55b66bf050efd76b397ed7a57f832614e40a76aae3",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2010963"
+    },
+    "provision": {
+      "title": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+      "start": "\"Tax Schedule Effective January 1, 2023 and onwards:",
+      "end": "\"For married individuals,"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Annual )?marginal (?:income )?tax rate on (?:annual )?taxable (?:income|pay) over (?:PHP *|₱ *)(?:2000000|2,000,000) (?:up to|but not over) (?:PHP *|₱ *)(?:8000000|8,000,000) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)%$",
+    "topic": "(?i)\\b(?:(?:marginal (?:income )?tax rate|marginal rate) (?:on )?(?:annual )?(?:taxable )?(?:(?:pay|income) )?over (?:PHP *|₱ *)(?:2000000|2,000,000))\\b",
+    "threshold": 3000,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Annual graduated individual compensation schedule only. Confirm resident status, taxable basis and applicable tax year. Compare the rate on excess only. Review the fixed tax, withholding, exemptions, other income and special regimes separately."
+  },
+  {
+    "id": "PH-BIR-MARG-8000K",
+    "domain": "BIR / Tax",
+    "title": "Marginal income tax over PHP 8,000,000",
+    "article": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+    "quote": "35% of the excess over P8,000,000",
+    "source": {
+      "key": "ra-10963",
+      "sha256": "bb8ccbc22ff9f235a815e18ddcfa31c62c7cd2d3f2a4cebb8eccc5aedd21230f",
+      "text_sha256": "ebfb198199c2929c00154b55b66bf050efd76b397ed7a57f832614e40a76aae3",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2010963"
+    },
+    "provision": {
+      "title": "R.A. 10963 Section 5 / NIRC Section 24(A)(2)(a)",
+      "start": "\"Tax Schedule Effective January 1, 2023 and onwards:",
+      "end": "\"For married individuals,"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Annual )?marginal (?:income )?tax rate on (?:annual )?taxable (?:income|pay) over (?:PHP *|₱ *)(?:8000000|8,000,000) (?:is|shall be) ([0-9]{1,6}(?:\\.[0-9]{1,2})?)%$",
+    "topic": "(?i)\\b(?:(?:marginal (?:income )?tax rate|marginal rate) (?:on )?(?:annual )?(?:taxable )?(?:(?:pay|income) )?over (?:PHP *|₱ *)(?:8000000|8,000,000))\\b",
+    "threshold": 3500,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Annual graduated individual compensation schedule only. Confirm resident status, taxable basis and applicable tax year. Compare the rate on excess only. Review the fixed tax, withholding, exemptions, other income and special regimes separately."
+  },
+  {
+    "id": "PH-BIR-BENEFITS",
+    "domain": "BIR / Tax",
+    "title": "13th-month and other benefits exclusion",
+    "article": "R.A. 10963 Section 9 / NIRC Section 32(B)(7)(e)",
+    "quote": "total exclusion under this subparagraph shall not exceed Ninety thousand pesos (P90,000)",
+    "source": {
+      "key": "ra-10963",
+      "sha256": "bb8ccbc22ff9f235a815e18ddcfa31c62c7cd2d3f2a4cebb8eccc5aedd21230f",
+      "text_sha256": "ebfb198199c2929c00154b55b66bf050efd76b397ed7a57f832614e40a76aae3",
+      "url": "https://ldr.senate.gov.ph/legislative%2Bissuances/Republic%20Act%20No.%2010963"
+    },
+    "provision": {
+      "title": "R.A. 10963 Section 9 / NIRC Section 32(B)(7)(e)",
+      "start": "SEC. 9. Section 32 of the NIRC",
+      "end": "SEC. 10. Section 33 of the NIRC"
+    },
+    "on_match": true,
+    "pattern": "(?i)^(?:Annual )?tax exclusion (?:limit|ceiling) for (?:13th|thirteenth)[- ]month pay and other benefits (?:is|shall be) (?:PHP *|₱ *)((?:[0-9]{1,6}|[0-9]{1,3},[0-9]{3})(?:\\.[0-9]{1,2})?)$",
+    "topic": "(?i)\\b(?:(?:13th|thirteenth)[- ]month (?:pay )?and other benefits.*(?:exclusion|exempt|ceiling)|(?:exclusion|exempt|ceiling).*(?:13th|thirteenth)[- ]month)\\b",
+    "threshold": 9000000,
+    "comparison": "exact",
+    "valid_from": "2025-01-01",
+    "valid_to": "2027-12-31",
+    "help": "Check the combined annual exclusion under Section 32, not a limit on the benefit itself. Confirm what benefits count and review any separate exemptions. Do not determine 13th-month pay eligibility from this comparison."
   }
 ]

@@ -184,12 +184,12 @@ fn executable_maintenance_holds_affected_rules_preserves_old_reports_and_cites_r
         .iter()
         .filter(|r| r["dependency"]["source_key"] == "ra-11199")
         .collect::<Vec<_>>();
-    assert_eq!(affected.len(), 3);
+    assert_eq!(affected.len(), 5);
     for state in &affected {
         assert_eq!(state["status"], "revalidation_required");
         let request = json!({"action":"revalidate","rule_id":state["dependency"]["rule_id"],"review":{
             "expected_token":state["token"],"unchanged_profile":true,"applicability_and_amendments_reviewed":true,
-            "test_reference":"ComplyPH independently expected SSS 15%/10%/5% boundary fixtures and seven-domain baseline: passed.",
+            "test_reference":"ComplyPH independently expected SSS 15%/10%/5% and MSC boundary fixtures and seven-domain baseline: passed.",
             "reviewer":reviewer()
         }});
         h.action(request, true);

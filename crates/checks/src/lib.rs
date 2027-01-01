@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 
+mod hr;
+pub use hr::HrPrompt;
 mod initial;
 pub use initial::{InitialRule, RuleScope, valid_date};
 pub use initial::{rules as initial_rules, sources as source_pins};
@@ -14,10 +16,13 @@ pub fn compiled_profile_sha256() -> String {
     let mut digest = Sha256::new();
     digest.update(include_bytes!("lib.rs"));
     digest.update(include_bytes!("initial.rs"));
+    digest.update(include_bytes!("hr.rs"));
     digest.update(include_bytes!("initial_rules.json"));
     format!("{:x}", digest.finalize())
 }
-pub const RULE_COUNT: usize = 20;
+/// Full catalog size. A review includes the base checks plus relevant additional terms.
+pub const RULE_COUNT: usize = 50;
+pub const BASE_RULE_COUNT: usize = 20;
 pub const PACK_ID: &str = "initial-seven-domain-v1";
 pub fn rule_pack_sha256() -> String {
     format!("{:x}", Sha256::digest(include_bytes!("initial_rules.json")))
@@ -27,7 +32,7 @@ pub const SOURCE_SHA256: &str = "99fd38f1434225504d0685fc5a92c4bb305a9e95bc63875
 pub const SOURCE_TEXT_SHA256: &str =
     "c9e5a66dafa4aa6fc55c01347059c7abe15af841ac30b0ec0d74ba60823bd31f";
 pub const SOURCE_URL: &str = "https://ldr.senate.gov.ph/legislative%2Bissuances/Presidential%20Decree%20No.%20442%2C%20s.%201974";
-pub const LIMITATION: &str = "Twenty focused numeric terms across seven domains. New profiles require reviewer-confirmed coverage, exceptions, period and basis. These are initial coverage profiles, not full-domain assessments. This is not a compliance opinion. Eligibility, actual hours/payments/rest/leave, amendments, shortened paid meals, rest-day exceptions, SIL service/exemptions/equivalent benefits, leave valuation/commutation, special arrangements, other laws and more favourable contract/CBA terms require human review. Text and source hashes identify the snapshots used; they do not establish legal currency.";
+pub const LIMITATION: &str = "Fifty focused numeric checks across seven domains. The 30 additional checks appear for matching topics or explicit selection. Omitted checks are not clearance. New profiles require reviewer-confirmed coverage, exceptions, period and basis. These are initial coverage profiles, not full-domain assessments. This is not a compliance opinion. Eligibility, actual hours/payments/rest/leave, amendments, shortened paid meals, rest-day exceptions, SIL service/exemptions/equivalent benefits, leave valuation/commutation, special arrangements, other laws and more favourable contract/CBA terms require human review. Text and source hashes identify the snapshots used; they do not establish legal currency.";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -132,6 +137,18 @@ pub struct Context {
     pub additional_checks: std::collections::BTreeMap<String, RuleScope>,
 }
 impl Context {
+    /// Request every term for source registration and review materials.
+    /// No coverage, date or operative text is confirmed by this selection.
+    pub fn all_unconfirmed() -> Self {
+        Self {
+            additional_checks: initial_rules()
+                .iter()
+                .map(|rule| (rule.id.clone(), RuleScope::default()))
+                .collect(),
+            ..Default::default()
+        }
+    }
+
     /// Resolve by stable rule ID so historical/reordered findings retain their scope.
     pub fn applicability(&self, rule_id: &str) -> Applicability {
         match rule_id {
@@ -237,6 +254,8 @@ pub struct Review {
     pub source_url: String,
     pub context: Context,
     pub findings: Vec<Finding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hr_prompts: Vec<HrPrompt>,
     pub limitation: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ocr: Option<complyph_extract::OcrInfo>,
@@ -434,7 +453,7 @@ fn raw_statements(text: &str, preserve_qualifiers: bool) -> Vec<&str> {
     }
     result
 }
-// All twenty checks use the same explicit next-clause cues. They suspend a
+// All numeric checks use the same explicit next-clause cues. They suspend a
 // numeric comparison without deciding whether the exception actually applies.
 static FOLLOWING_CONDITION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -554,6 +573,8 @@ fn evaluate(report: &Report, document_sha256: &str, context: Context) -> Screeni
         let clauses=rule_clauses.as_deref().unwrap_or(&sil_clauses);
         for (index,(location, text)) in clauses.iter().enumerate() {
             if !topic.is_match(text) { continue; }
+            // A rest-day pay percentage is not a statement of weekly rest duration.
+            if rule.id=="PH-LAB-091-01" && initial::rest_premium(text) { continue; }
             let number = patterns.iter().find_map(|p| p.captures(text).and_then(|c| hundredths(&c[1])));
             ambiguous |= number.is_none();
             // Bound saved evidence; exceeding this bound forces an unresolved result.
@@ -591,6 +612,7 @@ fn evaluate(report: &Report, document_sha256: &str, context: Context) -> Screeni
         source_url: SOURCE_URL.into(),
         context,
         findings,
+        hr_prompts: hr::prompts(report),
         limitation: LIMITATION.into(),
         ocr: report.ocr.clone(),
     };

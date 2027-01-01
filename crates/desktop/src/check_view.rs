@@ -161,6 +161,7 @@ impl CheckView {
                 scope(ui,title,labour_scope(&mut self.context,id),help);
             }
             sil_scope(ui,&mut self.context.service_incentive_leave);
+            widgets::muted(ui,"Open a term to include it in your review even when no passage matched. Missing text does not establish a violation.");
             additional_scopes(ui,&mut self.context.additional_checks);
             widgets::muted(ui,"For labour checks, establish Article 82 exclusions (including managerial, field, dependent family, domestic/personal service and qualifying paid-by-results workers), applicable amendments, contracts and CBAs. Leave scope unestablished when unsure.");
             });
@@ -579,6 +580,7 @@ pub fn show_review(
         ui.set_min_width(ui.available_width());
         let id = ui.make_persistent_id(("finding-cards",saved.id));
         let mut selection = finding_cards::Selection::load(ui, id, &saved.review);
+        finding_cards::hr_prompts(ui, &saved.review);
         let visible = selection.header(ui, &saved.review);
         ui.horizontal_wrapped(|ui| {
             if let Some(editing) = editing && !*editing && ui.button("Review or change scope").clicked() {
@@ -590,7 +592,7 @@ pub fn show_review(
         });
         tools.export_status(ui);
         if let Err(error) = &workflow {ui.colored_label(palette(ui).red,error.to_string());}
-        ui.label(RichText::new(format!("Saved review #{} · Numeric checks only. No overall compliance verdict.", saved.id)).size(12.5).color(palette(ui).muted));
+        ui.label(RichText::new(format!("Saved review #{} · No overall compliance verdict.", saved.id)).size(12.5).color(palette(ui).muted));
         if current.is_some() && !can_jump {
             ui.colored_label(palette(ui).amber,"The displayed file or reading method differs from this saved review. Its findings remain historical; passage navigation is disabled. Open its exact saved reading or prepare a fresh review.");
             if recorded.is_some() && ui.button("Open exact saved reading").clicked(){action=Some(ReviewAction::SavedReading{review:Box::new(saved.clone())});}

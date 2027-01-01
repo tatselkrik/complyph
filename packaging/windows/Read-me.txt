@@ -11,8 +11,8 @@ A restriction on overtime can appear beside a separate leave issue.
 Run a new review to apply these changes. Earlier saved findings stay intact.
 
 For 2027 reviews, enter the date the term applies to under HR review or
-Advanced checks. Confirm any amendments and exceptions. Eleven dated checks
-now cover 2027. Verify the PhilHealth premium rate, income floor and ceiling
+Advanced checks. Confirm any amendments and exceptions. The additional 30 checks
+cover 2025 through 2027. See Questions for HR for non-numeric topics. Verify the PhilHealth premium rate, income floor and ceiling
 manually for 2027. Those three checks cover dates through December 2026.
 
 One-time review is the default. Choose or drop a PDF or DOCX to read it without

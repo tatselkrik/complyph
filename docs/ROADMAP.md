@@ -2,6 +2,11 @@
 
 [0.22.0 changes](releases/v0.22.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
 
+## In development
+
+- Add [30 numeric comparisons and 16 HR topics](WORKPLACE_CHECKS.md) for Philippine workplace documents. Preserve the 20 original checks and existing review history. Additional terms use the same scope, exception, date and evidence requirements.
+- Keep eligibility decisions, local wage orders, payroll computations and case-specific legal interpretation with HR.
+
 ## Included in 0.22.0
 
 - Review local files directly in ComplyPH. The app-specific launch option introduced in 0.20.0 has been removed. Existing reviews remain available.

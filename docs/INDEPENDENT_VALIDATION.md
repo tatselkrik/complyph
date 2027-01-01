@@ -1,6 +1,6 @@
 # ComplyPH · Independent validation
 
-This kit prepares two separate reviews. All 30 cases are fictional. No reviewer conclusions, live responses, legal approval or performance estimates are supplied. The tools run offline and never send a request.
+This kit prepares two separate reviews. All 30 blind cases are fictional and cover only the original 20 checks. The 30 additional numeric checks have separate source cards and paired controls, without blind evaluation. No reviewer conclusions, live responses, legal approval or performance estimates are supplied. The tools run offline and never send a request.
 
 To rebuild from the repository root with Python 3.11+ and the cached locked Rust dependencies, use a fresh destination.
 
@@ -11,7 +11,7 @@ The builder checks the actual Word readings, exported engine citations, original
 
 ## 1 · Legal review coordinator
 
-Open **legal/Review.html**. The separate **legal.zip** includes the brief, original source links, preserved sections, twenty comparisons, paired synthetic controls and editable decisions. Confirm the reviewers’ Philippine qualifications, domain coverage, independence and conflicts separately. Collect reasons and dated authority, resolve any disagreements and track proposed corrections through retesting. Keep uncertain and unassigned rules open. No worksheet changes ComplyPH.
+Open **legal/Review.html**. The separate **legal.zip** includes the brief, original source links, preserved sections, fifty comparisons, paired synthetic controls and editable decisions. Confirm the reviewers’ Philippine qualifications, domain coverage, independence and conflicts separately. Collect reasons and dated authority, resolve any disagreements and track proposed corrections through retesting. Keep uncertain and unassigned rules open. No worksheet changes ComplyPH.
 
 ## 2 · Establish the case key before inference
 

@@ -337,6 +337,20 @@ fn append_review(layout: &mut Layout, workflow: &ReviewWorkflow) -> Result<()> {
     ))?;
     layout.body("This report preserves a saved automated review and separate human follow-up. A resolved follow-up status does not change the automated result or certify legal compliance.")?;
     layout.muted("Contains document excerpts and reviewer notes. Reviewer names are self-reported, not verified identities or digital signatures. Export does not recheck the current original or current law.")?;
+    if !workflow.saved.review.hr_prompts.is_empty() {
+        layout.heading("Questions for HR")?;
+        layout.muted("Topic matches only. Verify the original, current authority and exceptions. These prompts do not count as findings.")?;
+        for prompt in &workflow.saved.review.hr_prompts {
+            layout.ensure(100.)?;
+            layout.body(&format!("{} · {}", prompt.title, prompt.question))?;
+            layout.muted(&format!(
+                "{} · {} · {}",
+                prompt.location.label(),
+                prompt.passage,
+                prompt.authority
+            ))?;
+        }
+    }
     layout.heading("Document review notes")?;
     let document_notes: Vec<_> = workflow
         .events

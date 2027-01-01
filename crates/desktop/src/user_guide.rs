@@ -33,7 +33,7 @@ impl Topic {
                 ),
                 (
                     "Decide only what you can verify",
-                    "Open HR review. Confirm an issue only when the rule applies and the evidence supports it. Choose Not applicable for an exclusion or Needs review if facts are missing. Advanced checks shows all 20. For dated checks, use a date in the period you are reviewing and check for amendments and exceptions. In 2027, verify the PhilHealth rate, floor and ceiling manually. The app has no confirmed schedule for that year.",
+                    "Open HR review. Confirm an issue only when the rule applies and the evidence supports it. Choose Not applicable for an exclusion or Needs review if facts are missing. Advanced checks shows all 50. The 30 extra checks enter a review when wording matches or you open their scope in Advanced checks. For dated checks, use a date in the period you are reviewing and check for amendments and exceptions. In 2027, verify the PhilHealth rate, floor and ceiling manually. The app has no confirmed schedule for that year.",
                 ),
                 (
                     "Save only when ready",

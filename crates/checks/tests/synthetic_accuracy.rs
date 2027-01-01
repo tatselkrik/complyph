@@ -834,7 +834,7 @@ fn failed_readings_never_promote_an_adverse_fragment_to_a_flag() {
 
 fn priority(report: &Report, rule: &RuleCase) -> Signal {
     let scan = screen(report, "synthetic");
-    assert_eq!(scan.signals.len(), complyph_checks::RULE_COUNT);
+    assert_eq!(scan.signals.len(), complyph_checks::BASE_RULE_COUNT);
     assert!(
         scan.evidence
             .findings

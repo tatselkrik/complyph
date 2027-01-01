@@ -1,0 +1,182 @@
+[
+  {
+    "id": "PH-LAB-PAY-GAP",
+    "threshold": 1600,
+    "comparison": "maximum",
+    "statement": "Wages are paid every {} days."
+  },
+  {
+    "id": "PH-LAB-PAY-FREQ",
+    "threshold": 200,
+    "comparison": "minimum",
+    "statement": "Salaries are paid {} times per month."
+  },
+  {
+    "id": "PH-LAB-REST-PREM",
+    "threshold": 3000,
+    "comparison": "minimum",
+    "statement": "Scheduled rest day premium is {}% of the regular wage."
+  },
+  {
+    "id": "PH-LAB-SPECIAL-PREM",
+    "threshold": 3000,
+    "comparison": "minimum",
+    "statement": "Special non-working day premium is {}% of the regular wage."
+  },
+  {
+    "id": "PH-LAB-SPECIAL-REST",
+    "threshold": 5000,
+    "comparison": "minimum",
+    "statement": "Premium for a special non-working day on a scheduled rest day is {}% of the regular wage."
+  },
+  {
+    "id": "PH-LAB-HOL-WORK",
+    "threshold": 20000,
+    "comparison": "minimum",
+    "statement": "Pay for the first 8 hours worked on a regular holiday is {}% of the regular daily wage."
+  },
+  {
+    "id": "PH-LAB-HOL-IDLE",
+    "threshold": 10000,
+    "comparison": "minimum",
+    "statement": "Unworked regular holiday pay is {}% of the regular daily wage."
+  },
+  {
+    "id": "PH-MAT-BIRTH",
+    "threshold": 10500,
+    "comparison": "minimum",
+    "statement": "Paid maternity leave for live birth is {} days."
+  },
+  {
+    "id": "PH-MAT-LOSS",
+    "threshold": 6000,
+    "comparison": "minimum",
+    "statement": "Paid maternity leave for miscarriage is {} days."
+  },
+  {
+    "id": "PH-MAT-SOLO",
+    "threshold": 1500,
+    "comparison": "minimum",
+    "statement": "Additional paid maternity leave for solo parents is {} days."
+  },
+  {
+    "id": "PH-MAT-EXT",
+    "threshold": 3000,
+    "comparison": "minimum",
+    "statement": "Optional unpaid maternity extension is {} days."
+  },
+  {
+    "id": "PH-MAT-NOTICE",
+    "threshold": 4500,
+    "comparison": "exact",
+    "statement": "Written notice for an unpaid maternity extension is required at least {} days before maternity leave ends."
+  },
+  {
+    "id": "PH-MAT-POST",
+    "threshold": 6000,
+    "comparison": "minimum",
+    "statement": "Compulsory postnatal leave is {} days."
+  },
+  {
+    "id": "PH-MAT-ALLOC",
+    "threshold": 700,
+    "comparison": "exact",
+    "statement": "Maximum allocation of maternity leave is {} days."
+  },
+  {
+    "id": "PH-MAT-ADV",
+    "threshold": 3000,
+    "comparison": "maximum",
+    "statement": "The maternity benefit is advanced within {} days from filing the maternity leave application."
+  },
+  {
+    "id": "PH-MAT-SSS",
+    "threshold": 300,
+    "comparison": "exact",
+    "statement": "SSS maternity benefit requires at least {} monthly contributions in the 12 months before the semester of childbirth."
+  },
+  {
+    "id": "PH-LAB-NOTICE-WORKER",
+    "threshold": 100,
+    "comparison": "minimum",
+    "statement": "Written notice to the affected worker is given at least {} month before redundancy."
+  },
+  {
+    "id": "PH-LAB-NOTICE-DOLE",
+    "threshold": 100,
+    "comparison": "minimum",
+    "statement": "Written notice to DOLE is given {} month before redundancy."
+  },
+  {
+    "id": "PH-LAB-RED-YEAR",
+    "threshold": 100,
+    "comparison": "minimum",
+    "statement": "Separation pay for redundancy is {} month of pay for every year of service."
+  },
+  {
+    "id": "PH-LAB-RET-YEAR",
+    "threshold": 50,
+    "comparison": "minimum",
+    "statement": "Retrenchment separation pay is {} month of pay per year of service."
+  },
+  {
+    "id": "PH-LAB-RED-FLOOR",
+    "threshold": 100,
+    "comparison": "minimum",
+    "statement": "Minimum redundancy separation pay is {} month of pay."
+  },
+  {
+    "id": "PH-LAB-RED-ROUND",
+    "threshold": 600,
+    "comparison": "maximum",
+    "statement": "For redundancy pay, a fraction of at least {} months counts as one whole year."
+  },
+  {
+    "id": "PH-SSS-MSC-MIN",
+    "threshold": 500000,
+    "comparison": "exact",
+    "statement": "SSS minimum monthly salary credit is PHP {}."
+  },
+  {
+    "id": "PH-SSS-MSC-MAX",
+    "threshold": 3500000,
+    "comparison": "exact",
+    "statement": "Maximum SSS MSC is PHP {}."
+  },
+  {
+    "id": "PH-BIR-MARG-250K",
+    "threshold": 1500,
+    "comparison": "exact",
+    "statement": "Marginal tax rate on annual taxable income over PHP 250,000 up to PHP 400,000 is {}%."
+  },
+  {
+    "id": "PH-BIR-MARG-400K",
+    "threshold": 2000,
+    "comparison": "exact",
+    "statement": "Marginal tax rate on annual taxable income over PHP 400,000 up to PHP 800,000 is {}%."
+  },
+  {
+    "id": "PH-BIR-MARG-800K",
+    "threshold": 2500,
+    "comparison": "exact",
+    "statement": "Marginal tax rate on annual taxable income over PHP 800,000 up to PHP 2,000,000 is {}%."
+  },
+  {
+    "id": "PH-BIR-MARG-2000K",
+    "threshold": 3000,
+    "comparison": "exact",
+    "statement": "Marginal tax rate on annual taxable income over PHP 2,000,000 up to PHP 8,000,000 is {}%."
+  },
+  {
+    "id": "PH-BIR-MARG-8000K",
+    "threshold": 3500,
+    "comparison": "exact",
+    "statement": "Marginal tax rate on annual taxable income over PHP 8,000,000 is {}%."
+  },
+  {
+    "id": "PH-BIR-BENEFITS",
+    "threshold": 9000000,
+    "comparison": "exact",
+    "statement": "Annual tax exclusion ceiling for 13th-month pay and other benefits is PHP {}."
+  }
+]

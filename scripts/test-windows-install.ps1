@@ -419,6 +419,8 @@ $text = (($silRead.report.units | ForEach-Object { $_.text }) -join ' ') -replac
 foreach ($needle in @('PH-LAB-095-01','Article 95','five days with pay','At least one qualifying year confirmed','regularly employs 10 workers','Potential issue')) {
     if (!$text.Contains($needle)) { throw "Missing SIL PDF content: $needle" }
 }
+python (Join-Path $root 'scripts/test-workplace-checks.py') $application
+if ($LASTEXITCODE) { throw 'Installed workplace controls failed.' }
 # Exercise the initial seven-domain pack through the installed executable.
 $initial = Get-Content -LiteralPath (Join-Path $installDirectory 'Samples/expected-initial.json') -Raw | ConvertFrom-Json -AsHashtable
 $initialResults = @()
@@ -758,7 +760,7 @@ $result = [ordered]@{
     catalog_status_passed = $true; starter_source_count = $status.source_count; starter_domain_count = $status.domains.Count
     uninstalled = $true; private_fixture_preserved = $true; catalog_preserved = $true; original_preserved = $true
     installed_reader_passed = $true; private_schema_upgrade_passed = $true; current_version_upgrade_passed = $true
-    private_schema = 7; validated_check_count = 20; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
+    private_schema = 7; validated_check_count = 50; workplace_controls_passed = $true; installed_checks_passed = $true; synthetic_check_fixture_count = $checkResults.Count; check_results = $checkResults
     installed_reader_isolation_passed = $true; reader_isolation = $readerIsolation
     installed_reader_profile_coordination_passed = $true; reader_profile_coordination = $readerCoordination
     installed_hostile_document_passed = $true; hostile_document = $hostileCheck

@@ -1377,7 +1377,7 @@ impl ComplyApp {
             widgets::muted(ui,"A private workspace for Philippine compliance document review.");
             ui.label(RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION"), " · Offline review and optional AI")).size(12.5).color(palette(ui).muted));
             ui.add_space(8.0);
-            ui.label(RichText::new("Twenty source-cited checks across seven domains are available. Each requires confirmed applicability and evidence. Approved source URLs can be checked daily while the app is open.").size(12.5).color(palette(ui).amber));
+            ui.label(RichText::new("Fifty source-cited checks across seven domains are available. Each requires confirmed applicability and evidence. Approved source URLs can be checked daily while the app is open.").size(12.5).color(palette(ui).amber));
         });
     }
 

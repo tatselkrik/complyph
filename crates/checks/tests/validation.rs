@@ -107,7 +107,7 @@ fn independent_article_boundaries_exact_decimal_and_favourable_terms() {
                 .collect::<Vec<_>>(),
             expected
         );
-        assert_eq!(result.findings.len(), RULE_COUNT);
+        assert_eq!(result.findings.len(), BASE_RULE_COUNT);
         assert!(
             result.findings[3..5]
                 .iter()

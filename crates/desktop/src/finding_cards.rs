@@ -133,6 +133,22 @@ pub fn outcome_rows(ui: &mut Ui, review: &Review) {
     }
 }
 
+pub fn hr_prompts(ui: &mut Ui, review: &Review) {
+    if review.hr_prompts.is_empty() {
+        return;
+    }
+    ui.collapsing(format!("Questions for HR ({})", review.hr_prompts.len()), |ui| {
+        widgets::muted(ui, "These are topics to verify, not findings. Check the original passage, exceptions and current sources for the document date. Record follow-up in document notes.");
+        for prompt in &review.hr_prompts {
+            ui.separator();
+            ui.strong(&prompt.title);
+            ui.label(&prompt.question);
+            widgets::muted(ui, &format!("{} · “{}”", prompt.location.label(), prompt.passage));
+            widgets::muted(ui, &prompt.authority);
+        }
+    });
+}
+
 pub fn summary(ui: &mut Ui, review: &Review) {
     widgets::card(ui)
         .inner_margin(egui::Margin::symmetric(18, 10))
@@ -324,6 +340,8 @@ enum Unit {
     Days,
     Months,
     Pesos,
+    Payments,
+    Contributions,
 }
 
 impl Unit {
@@ -346,6 +364,8 @@ impl Unit {
             Self::Minutes => format!("{number} min"),
             Self::Days => format!("{number} day{plural}"),
             Self::Months => format!("{number} month{plural}"),
+            Self::Payments => format!("{number} payment{plural}"),
+            Self::Contributions => format!("{number} contribution{plural}"),
             Self::Pesos => format!("PHP {number}"),
         }
     }
@@ -372,7 +392,7 @@ pub(crate) fn reference_figures(finding: &Finding) -> Option<(String, &'static s
     if finding.evidence.iter().any(|e| e.hundredths != Some(value)) {
         return None;
     }
-    // The original six thresholds belong to engine v1. The other fourteen
+    // The original six thresholds belong to engine v1. The remaining comparisons
     // come from the pinned pack. Never infer a unit or direction from prose.
     let id = finding.rule_id.as_str();
     let (limit, unit, caption) = match id {
@@ -397,6 +417,28 @@ pub(crate) fn reference_figures(finding: &Finding) -> Option<(String, &'static s
                 "PH-SSS-TOTAL-01" | "PH-SSS-EMPLOYEE-01" | "PH-SSS-EMPLOYER-01"
                 | "PH-HDMF-EE-LOW-01" | "PH-HDMF-EE-HIGH-01" | "PH-HDMF-ER-01"
                 | "PH-PHIC-RATE-01" => (Percent, "Reference rate"),
+                "PH-LAB-PAY-FREQ" => (Payments, "Reference minimum"),
+                "PH-LAB-PAY-GAP" | "PH-MAT-ADV" => (Days, "Reference maximum"),
+                "PH-MAT-SSS" => (Contributions, "Reference count"),
+                "PH-MAT-NOTICE" | "PH-MAT-ALLOC" => (Days, "Reference days"),
+                "PH-MAT-BIRTH" | "PH-MAT-LOSS" | "PH-MAT-EXT" | "PH-MAT-SOLO" | "PH-MAT-POST" => {
+                    (Days, "Reference minimum")
+                }
+                "PH-LAB-RED-ROUND" => (Months, "Reference maximum"),
+                "PH-LAB-RED-FLOOR"
+                | "PH-LAB-RED-YEAR"
+                | "PH-LAB-RET-YEAR"
+                | "PH-LAB-NOTICE-DOLE"
+                | "PH-LAB-NOTICE-WORKER" => (Months, "Reference minimum"),
+                "PH-BIR-BENEFITS" | "PH-SSS-MSC-MIN" | "PH-SSS-MSC-MAX" => {
+                    (Pesos, "Reference amount")
+                }
+                "PH-LAB-REST-PREM"
+                | "PH-LAB-SPECIAL-PREM"
+                | "PH-LAB-SPECIAL-REST"
+                | "PH-LAB-HOL-IDLE"
+                | "PH-LAB-HOL-WORK" => (Percent, "Reference minimum"),
+                _ if id.starts_with("PH-BIR-MARG-") => (Percent, "Marginal rate"),
                 _ => return None,
             };
             (rule.threshold, unit, caption)

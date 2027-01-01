@@ -82,6 +82,9 @@ pub enum Comparison {
 #[derive(Clone, Debug, Deserialize)]
 pub struct InitialRule {
     pub id: String,
+    /// Add to the review only for a matching topic or a requested scope.
+    #[serde(default)]
+    pub on_match: bool,
     pub domain: String,
     pub title: String,
     pub article: String,
@@ -97,6 +100,17 @@ pub struct InitialRule {
     pub help: String,
 }
 impl InitialRule {
+    fn value(&self, captured: &str) -> Option<u32> {
+        if self.id == "PH-LAB-PAY-FREQ" {
+            return match captured.to_ascii_lowercase().as_str() {
+                "once" => Some(100),
+                "twice" => Some(200),
+                _ => crate::hundredths(captured.split_once(' ')?.0),
+            };
+        }
+        crate::hundredths(&captured.replace(',', ""))
+    }
+
     /// Also used by the live preview, before the reviewer finishes the scope form.
     /// Missing or malformed dates are handled separately by RuleScope.
     pub fn period_warning(&self, date: &str) -> Option<String> {
@@ -131,6 +145,17 @@ static MATCHERS: LazyLock<Vec<(Regex, Regex)>> = LazyLock::new(|| {
         })
         .collect()
 });
+pub(crate) fn rest_premium(text: &str) -> bool {
+    let text = text.trim_end_matches(['?', '？']).trim_end();
+    rules()
+        .iter()
+        .zip(MATCHERS.iter())
+        .any(|(rule, (pattern, _))| {
+            matches!(rule.id.as_str(), "PH-LAB-REST-PREM" | "PH-LAB-SPECIAL-REST")
+                && pattern.is_match(text)
+        })
+}
+
 pub(crate) fn matches_statement(text: &str) -> bool {
     MATCHERS.iter().any(|(pattern, _)| pattern.is_match(text))
 }
@@ -162,17 +187,20 @@ pub(crate) fn evaluate(
                 .get(*id)
                 .is_some_and(|s| s.coverage == Applicability::Covered)
         });
-    rules().iter().zip(MATCHERS.iter()).map(|(rule,(pattern,topic))| {
+    rules().iter().zip(MATCHERS.iter()).filter_map(|(rule,(pattern,topic))| {
         let mut evidence=Vec::new(); let mut ambiguous=false;
         for (index,(location,text)) in clauses.iter().enumerate() {
             if !topic.is_match(text) {continue;}
-            let value=pattern.captures(text).and_then(|c|crate::hundredths(&c[1].replace(',',"")));
+            let value=pattern.captures(text).and_then(|c|rule.value(&c[1]));
             ambiguous|=value.is_none();
             if evidence.len()<32 {evidence.push(Evidence{location:(*location).clone(),text:text.chars().take(1500).collect(),hundredths:value});} else {ambiguous=true;}
             if let Some((next_location,next))=clauses.get(index+1).filter(|(_,next)|crate::FOLLOWING_CONDITION.is_match(next)) {
                 ambiguous=true;
                 if evidence.len()<32 {evidence.push(Evidence{location:(*next_location).clone(),text:next.chars().take(1500).collect(),hundredths:None});}
             }
+        }
+        if rule.on_match && evidence.is_empty() && !context.additional_checks.contains_key(&rule.id) {
+            return None;
         }
         let scope=context.additional_checks.get(&rule.id).cloned().unwrap_or_default();
         let values:Vec<_>=evidence.iter().filter_map(|e|e.hundredths).collect();
@@ -202,7 +230,7 @@ pub(crate) fn evaluate(
             if issue {(Outcome::PotentialIssue,"The stated term differs from the supported requirement under the confirmed scope and review-period profile. Inspect the evidence and full provision; actual implementation is not determined.".into())}
             else {(Outcome::StatedTermMeetsMinimum,"The stated term matches this supported numeric requirement under reviewer-confirmed facts and period. This does not establish full compliance, actual payment, attendance, notification or employer performance.".into())}
         };
-        Finding{rule_id:rule.id.clone(),title:rule.title.clone(),article:rule.article.clone(),legal_quote:rule.quote.clone(),outcome,explanation,evidence,source:Some(rule.source.clone()),provision:Some(rule.provision.clone()),library_review:None}
+        Some(Finding{rule_id:rule.id.clone(),title:rule.title.clone(),article:rule.article.clone(),legal_quote:rule.quote.clone(),outcome,explanation,evidence,source:Some(rule.source.clone()),provision:Some(rule.provision.clone()),library_review:None})
     }).collect()
 }
 

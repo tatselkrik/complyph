@@ -110,7 +110,10 @@ fn executable_cross_domain_documents_keep_sources_scope_history_and_pdf_exports_
         .collect::<Vec<_>>()
         .join(" ");
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    for rule in complyph_checks::initial_rules() {
+    for rule in complyph_checks::initial_rules()
+        .iter()
+        .filter(|rule| !rule.on_match)
+    {
         for needle in [
             &rule.id,
             &rule.source.key,

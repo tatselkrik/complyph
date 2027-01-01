@@ -130,7 +130,7 @@ impl Screen {
                 "Check OCR text against each page before saving. These passages need human review."
             }else{"Incomplete or uncertain reading. Check the original. Numeric flags are unavailable."});
         } else if flags + uncertain == 0 {
-            ui.label("No issues flagged by the supported checks. Other wording or missing terms may still need review.");
+            ui.label("No numeric issues flagged by the supported checks. Other wording or missing terms may still need review.");
         } else {
             let mut summary = Vec::new();
             if flags > 0 {
@@ -159,6 +159,7 @@ impl Screen {
                 "Some checks are on hold. Review source changes in Legal library.",
             );
         }
+        finding_cards::hr_prompts(ui, review);
         ui.add_space(6.);
         let mut show_card = |ui: &mut Ui, signal: Signal, index: usize| {
             let f = &review.findings[index];
@@ -367,14 +368,21 @@ impl CheckView {
             if let Some(screen) = &self.screen {
                 let mut covered=0;
                 let mut excluded=0;
-                for finding in &screen.raw.evidence.findings {
-                    match self.context.applicability(&finding.rule_id) {
+                let active = screen.raw.evidence.findings.iter().map(|f| &f.rule_id)
+                    .chain(self.context.additional_checks.keys().filter(|id| {
+                        complyph_checks::initial_rules().iter().any(|r| r.on_match && r.id == **id)
+                            && !screen.raw.evidence.findings.iter().any(|f| f.rule_id == **id)
+                    }));
+                let mut total = 0;
+                for id in active {
+                    total += 1;
+                    match self.context.applicability(id) {
                         Applicability::Covered=>covered+=1,
                         Applicability::OutsideScope=>excluded+=1,
                         Applicability::Unknown=>{}
                     }
                 }
-                ui.label(format!("{covered} apply  ·  {excluded} outside scope  ·  {} undecided",complyph_checks::RULE_COUNT-covered-excluded));
+                ui.label(format!("{covered} apply  ·  {excluded} outside scope  ·  {} undecided",total-covered-excluded));
                 if covered==0 && excluded==0 {
                     ui.colored_label(palette(ui).amber,"No decisions yet. Use HR review on a card or open Advanced checks before saving if you want numeric results.");
                 }

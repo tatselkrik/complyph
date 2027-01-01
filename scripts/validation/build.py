@@ -65,6 +65,12 @@ def rules(export):
         if line.startswith("| PH-"):
             _, rid, description, _, _ = map(str.strip, line.split("|"))
             checks[rid] = description
+    for case in read(ROOT / "crates/checks/tests/fixtures/workplace.json"):
+        rid, limit, kind = case["id"], case["threshold"], case["comparison"]
+        adverse = limit + (1 if kind == "maximum" else -1)
+        controls[rid] = dict(meets=case["statement"].format(f"{limit / 100:.2f}"),
+                             issue=case["statement"].format(f"{adverse / 100:.2f}"))
+        checks[rid] = f"{kind.capitalize()} · {controls[rid]['meets']}"
     output, references, texts = {}, {}, {}
     for finding in review["findings"]:
         rid = finding["rule_id"]
@@ -99,7 +105,7 @@ def rules(export):
                            provenance=source["verification_scope"], note=source["applicability_note"],
                            quote=finding["legal_quote"], references=excerpts,
                            a=controls[rid]["meets"], b=controls[rid]["issue"])
-    require(output.keys() == controls.keys() == checks.keys() and len(output) == 20, "Rule coverage drift")
+    require(output.keys() == controls.keys() == checks.keys() and len(output) == 50, "Rule coverage drift")
     return output
 
 
@@ -136,7 +142,7 @@ def legal_packet(folder, catalog, metadata):
 <h3>{h(r['article'])}</h3><blockquote>{h(r['quote'])}</blockquote>
 {sources_html(r['references'])}<p>{h(r['note'])}</p><small>{h(r['provenance'])}</small>
 <code>Original SHA-256 &nbsp; {r['pin']['sha256']}<br>Text SHA-256 &nbsp; {r['pin']['text_sha256']}</code>"""
-    page(folder / "Review.html", "Philippine rule review", f"""20 checks · 7 domains · ComplyPH {metadata['version']}.
+    page(folder / "Review.html", "Philippine rule review", f"""50 checks · 7 domains · ComplyPH {metadata['version']}.
 All comparisons, periods and notes below are implementation assumptions for independent challenge.
 Assume confirmed operative wording and applicable coverage for each control.
 Open each section to read the preserved text. External links require internet access.</p>
@@ -191,7 +197,9 @@ def build(out):
             "cargo", "run", "--offline", "--locked", "-q", "-p", "complyph-checks",
             "--example", "review_materials", "--", str(docs.resolve())], cwd=ROOT))
         catalog = rules(export)
-        require({rid for _, rid, _ in inputs} == catalog.keys(), "Check coverage incomplete")
+        base = {r["id"] for r in read(ROOT / "crates/checks/tests/fixtures/accuracy/corpus.json")["rules"]}
+        require({rid for _, rid, _ in inputs} == base and len(base) == 20 and base <= catalog.keys(),
+                "Initial blind case coverage incomplete")
         ai = ROOT / "crates/ai/src/review.rs"
         # Fail closed if the app stops using a single JSON-compatible string literal.
         prompt, = re.findall(r"^pub const DEFAULT_INSTRUCTIONS: &str = (.*);$",

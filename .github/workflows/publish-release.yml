@@ -311,7 +311,8 @@ jobs:
           assert check['synthetic_fixture_count'] == manifest['synthetic_fixture_count'] == len(expected) == 7
           assert {item['name']: item['status'] for item in check['reader_results']} == {name: value['status'] for name, value in expected.items()}
           checks_expected = json.loads(Path('examples/expected-checks.json').read_text())['expected']
-          assert manifest['validated_check_count'] == check['validated_check_count'] == 20
+          assert manifest['validated_check_count'] == check['validated_check_count'] == 50
+          assert check['workplace_controls_passed'] is True
           assert manifest['synthetic_check_fixture_count'] == check['synthetic_check_fixture_count'] == len(checks_expected) == 3
           assert {item['name']: item['outcomes'] for item in check['check_results']} == checks_expected
           sil_expected = json.loads(Path('examples/expected-sil.json').read_text())
