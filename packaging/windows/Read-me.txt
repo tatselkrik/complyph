@@ -1,11 +1,13 @@
-ComplyPH 0.21.1 - Questions and exceptions
+ComplyPH 0.22.0 - Standalone review and clearer workplace findings
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
 API key or subscription.
 
-Check the original punctuation and any restrictions in the next paragraph.
-Questions about a figure and supported exceptions now stay open for HR review.
+Open files directly in ComplyPH. If you used to launch a review from another
+app, save a local document and select it here with Choose document.
+Check the original text for limits on who a schedule, rate or period covers.
+A restriction on overtime can appear beside a separate leave issue.
 Run a new review to apply these changes. Earlier saved findings stay intact.
 
 For 2027 reviews, enter the date the term applies to under HR review or

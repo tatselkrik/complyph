@@ -4,13 +4,11 @@
 
 **ComplyPH** helps HR teams review Philippine workplace documents on a Windows PC. Open a PDF or Word document, compare flagged wording with the relevant provision, and decide what needs follow-up. Reading and checking work offline without an account or subscription.
 
-**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.21.1 changes](docs/releases/v0.21.1.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.22.0 changes](docs/releases/v0.22.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-**ComplyPH 0.21.1** keeps questions and more exceptions open for HR review. For example, “Normal working hours shall be 9 hours per day?” asks about a figure. ComplyPH keeps the question mark with the evidence and asks you to inspect the wording before drawing a conclusion.
+**New in 0.22.0** · Open files directly in ComplyPH. If you previously launched an offer review from another app, save the document locally and choose it here. Your earlier reviews remain available.
 
-**In development.** If a figure is followed by wording such as "This rate applies only to the pilot group," ComplyPH shows both passages for HR review. A separate overtime restriction on a PDF page no longer hides a potential leave issue. Run a new review to apply these changes to an existing document. [See the fictional examples](docs/SYNTHETIC_ACCURACY.md#workplace-documents).
-
-**Standalone review (development build).** Open the file yourself using **Choose document** or drag it into ComplyPH. The direct launch from another app available in v0.21.1 has been removed. Previously saved reviews remain available.
+A schedule, rate or period can apply to just one group. ComplyPH now shows more of these restrictions alongside the figure. A separate overtime restriction on a PDF page no longer hides a potential leave issue. Run a new review to apply these changes to a saved document. [See the workplace examples](docs/SYNTHETIC_ACCURACY.md#workplace-documents).
 
 The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
@@ -33,9 +31,11 @@ On a smaller screen, switch between **Document text** and **Findings**. Use **Ct
 
 ### When the wording changes the answer
 
-In this FAQ, the working hours appear in a question. The sentence after the meal break limits the policy to a pilot group. Both findings show **Needs review**. Check who the policy covers and whether it actually sets these terms. See [more examples and limitations](docs/SYNTHETIC_ACCURACY.md).
+The [working-hours FAQ](docs/screenshots/workspace-questions.png) asks whether a nine-hour day is allowed. ComplyPH keeps the question open for HR review.
 
-![Saved FAQ with working hours and a meal break marked for HR review](docs/screenshots/workspace-questions.png)
+In the shift memo below, a nine-hour schedule applies only to the weekend relief team. Check who the schedule covers. The separate 45-minute meal break still appears as a potential issue.
+
+![Saved shift memo showing the weekend restriction alongside a flagged meal break](docs/screenshots/workspace-shift.png)
 
 ## Return to saved work
 
@@ -85,7 +85,7 @@ Choose the installer or extract the complete portable ZIP and open `ComplyPH.exe
 
 The [Windows dependency review](docs/NATIVE_SECURITY.md#openjpip-server-coverage) covers both the source and version checks for the optional OpenJPIP server, which is excluded from the OCR and PDF builds. The review expires January 28, 2027 for new builds. Installed copies continue to work offline.
 
-**Accessibility.** Linux builds use zbus 6.10.0 for screen reader communication to address [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) and [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html). Windows continues to use UI Automation.
+**Accessibility.** Windows uses UI Automation. Linux builds use zbus 6.12.0 for screen reader communication. [Dependency notes](docs/DEPENDENCY_MAINTENANCE.md)
 
 ## Build from source on Windows
 

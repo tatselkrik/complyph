@@ -1,8 +1,15 @@
 # Dependency maintenance
 
+## Linux accessibility — 1 January 2027
+
+Version 0.22.0 selects zbus and zbus_macros 6.12.0 and zbus_utils 6.3.0.
+The update addresses a D-Bus deadlock in [RUSTSEC-2026-0752](https://github.com/RustSec/advisory-db/blob/main/crates/zbus/RUSTSEC-2026-0752.md).
+The Linux accessibility adapter uses this dependency. Windows keeps its
+existing UI Automation adapter. The unused zocket 0.2.2 package was removed.
+
 ## Linux accessibility — 31 December 2026
 
-The lockfile now selects zbus and zbus_macros 6.10.0 for Linux accessibility.
+The earlier lockfile selected zbus and zbus_macros 6.10.0 for Linux accessibility.
 [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html)
 reports a denial of service affecting the previously selected zbus 6.9.0.
 The Windows desktop dependency tree excludes zbus.

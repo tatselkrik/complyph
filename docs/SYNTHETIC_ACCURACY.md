@@ -62,7 +62,7 @@ packages.
 
 ## Workplace documents
 
-The development build adds six files. The same shift memo, payroll notice and
+Version 0.22.0 adds six files. The same shift memo, payroll notice and
 onboarding guide are each read as Word and PDF. The text is in the corpus under
 `workplace`. The independent expectations in
 [`synthetic_accuracy.rs`](../crates/checks/tests/synthetic_accuracy.rs) specify

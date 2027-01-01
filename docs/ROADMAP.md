@@ -1,10 +1,12 @@
 # Roadmap
 
-[0.21.1 changes](releases/v0.21.1.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
+[0.22.0 changes](releases/v0.22.0.md) · [Latest Windows download](https://github.com/tatselkrik/complyph/releases/latest)
 
-## In development
+## Included in 0.22.0
 
 - Review local files directly in ComplyPH. The app-specific launch option introduced in 0.20.0 has been removed. Existing reviews remain available.
+- Keep explicit restrictions with the affected schedule, rate or period. Preserve separate leave flags on the same PDF page.
+- Compare Word and PDF results on a fictional shift memo, payroll notice and onboarding guide.
 
 ## Included in 0.21.1
 

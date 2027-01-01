@@ -132,10 +132,10 @@ proofs. A fast Windows CI gate is configured before native build/install checks.
 Remote CI, native integration and installed acceptance have not been run for
 these local changes; prior release evidence remains separate.
 
-## Synthetic accuracy in 0.21.1
+## Synthetic accuracy in 0.22.0
 
 The [synthetic accuracy profile](SYNTHETIC_ACCURACY.md) adds a hand-authored
-twenty-rule corpus and 23 test-only Word/PDF fixtures in development. Three
+twenty-rule corpus and 23 test-only Word/PDF fixtures. Three
 paired workplace documents check all 120 findings in both preliminary screening
 and review with confirmed context. The cases cover
 questions mistaken for declarations, detached exceptions, missed soft-wrapped

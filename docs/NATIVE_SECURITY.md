@@ -211,6 +211,12 @@ match only. File output or a new PDFium build still requires reassessment.
 
 ## OpenJPIP server coverage
 
+On 1 January 2027 the OSV record for [CVE-2026-147812](https://osv.dev/vulnerability/CVE-2026-147812)
+differed from the 31 December assessment only in its modification timestamp.
+Both exact source matches were rechecked against the pinned build definitions
+below. Neither build includes the server or its socket module. The inventory,
+review expiry and full native audit requirements are unchanged.
+
 On 23 December 2026, OSV matched [CVE-2026-157917](https://osv.dev/vulnerability/CVE-2026-157917)
 and [CVE-2026-157918](https://osv.dev/vulnerability/CVE-2026-157918) to both
 OpenJPEG source revisions. Both advisories concern the optional OpenJPIP

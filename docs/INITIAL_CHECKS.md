@@ -31,7 +31,7 @@ All twenty checks are implemented with applicability gates, source pins, matched
 
 ## Applicability and period
 
-Each new comparison requires a reviewer to establish coverage, review applicable amendments and exceptions, enter an actual date within the period being assessed, and record a factual basis. A date is not inferred from document metadata. The original profiles ran through **31 December 2026**. See the [2027 assessment](#2027-review-dates) for ComplyPH 0.21.1. These are conservative initial technical coverage bounds, not statutory commencement or expiry dates. New labour/privacy profiles start in 2025; OSH profiles start with the assessed DO 252-25 period on 16 May 2025. Earlier periods need separate profiles. The six earlier rules retain their existing scope gates; SIL retains its separate three-fact eligibility form.
+Each new comparison requires a reviewer to establish coverage, review applicable amendments and exceptions, enter an actual date within the period being assessed, and record a factual basis. A date is not inferred from document metadata. The original profiles ran through **31 December 2026**. See the [2027 assessment](#2027-review-dates) for ComplyPH 0.22.0. These are conservative initial technical coverage bounds, not statutory commencement or expiry dates. New labour/privacy profiles start in 2025; OSH profiles start with the assessed DO 252-25 period on 16 May 2025. Earlier periods need separate profiles. The six earlier rules retain their existing scope gates; SIL retains its separate three-fact eligibility form.
 
 Ordinary probation is not inferred from a title or converted from days. Apprenticeship, learnership, academic/special regimes and exceptional extensions need separate assessment. The cited article also includes regularization standards and continuing-work provisions; the app does not decide actual regularization or termination.
 
@@ -45,7 +45,7 @@ SSS uses the confirmed monthly salary credit, with the SS/MPF schedule and emplo
 
 ## 2027 review dates
 
-ComplyPH 0.21.1 uses the assessment of **28 December 2026**. Eleven dated checks use the same numeric comparisons through **31 December 2027**. The three PhilHealth checks still end on **31 December 2026**. These are screening limits. They do not establish that a rule will remain unchanged throughout 2027.
+ComplyPH 0.22.0 uses the assessment of **28 December 2026**. Eleven dated checks use the same numeric comparisons through **31 December 2027**. The three PhilHealth checks still end on **31 December 2026**. These are screening limits. They do not establish that a rule will remain unchanged throughout 2027.
 
 In **HR review** or **Advanced checks**, enter the date the term applies to, even when you open the document in another year. Check the applicable issuance, amendments and exceptions for that date and record what you relied on. If uncertain, leave the check unresolved. A date outside the supported period moves a matching passage to **Needs review** once marked covered. Saving with confirmed facts preserves the date, evidence and reason for manual review. With missing facts or an invalid date, the check still needs context.
 
