@@ -4,22 +4,20 @@
 
 **ComplyPH** helps HR teams review Philippine workplace documents on a Windows PC. Open a PDF or Word document, compare flagged wording with the relevant provision, and decide what needs follow-up. Reading and checking work offline without an account or subscription.
 
-**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.22.0 changes](docs/releases/v0.22.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+**[Download the latest Windows release](https://github.com/tatselkrik/complyph/releases/latest)** · [0.23.0 changes](docs/releases/v0.23.0.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-**In development** · [50 Philippine workplace checks](docs/WORKPLACE_CHECKS.md) include 30 new comparisons for wages, holiday pay, maternity benefits, separation terms, SSS and tax. New comparisons appear when relevant wording is found or you open a term in **Advanced checks**. **Questions for HR** points to passages about regional wages, privacy, workplace protection and other matters that need human judgment. These questions appear separately in saved reviews and PDF reports.
+**New in 0.23.0** · ComplyPH now screens for [50 Philippine workplace terms](docs/WORKPLACE_CHECKS.md). The 30 new checks cover wage schedules, holiday pay, maternity benefits, separation pay, SSS and tax. They appear when the document mentions a relevant term or you select it in **Advanced checks**.
 
-**New in 0.22.0** · Open files directly in ComplyPH. If you previously launched an offer review from another app, save the document locally and choose it here. Your earlier reviews remain available.
-
-A schedule, rate or period can apply to just one group. ComplyPH now shows more of these restrictions alongside the figure. A separate overtime restriction on a PDF page no longer hides a potential leave issue. Run a new review to apply these changes to a saved document. [See the workplace examples](docs/SYNTHETIC_ACCURACY.md#workplace-documents).
+**Questions for HR** highlights passages about 16 topics that need a person’s judgment, including regional wages, privacy and workplace safety. These questions stay separate from possible issues in the review and PDF report. Choose **Review current file** to apply the new checks while keeping earlier results.
 
 The screenshots use fictional documents. Read [Windows backup and recovery](#windows-backup-and-recovery) before opening an existing workspace.
 
-![Automatic flags beside a highlighted working-hours clause in a fictional agreement](docs/screenshots/workspace-flags.png)
+![Automatic flags beside a highlighted wage schedule in a fictional agreement](docs/screenshots/workspace-flags.png)
 
 ## Review a document
 
 1. Choose **Review → Choose document** or drop a local PDF or DOCX into the window. The first review runs in memory. Try a sample on the overview to explore without using a personnel file.
-2. Select **View passage** on a flag. In the example above, the agreement says nine hours. Check the surrounding wording and open **Legal basis** to read the cited provision offline.
+2. Select **View passage** on a flag. In the example above, the agreement says wages are paid every 18 days. Check the surrounding wording and open **Legal basis** to read the cited provision offline.
 3. Expand **HR review** to confirm who is covered, record an exception, or leave a question open. **Advanced checks** lists every available check. Verify conflicting figures, missing text and OCR against the original before saving.
 4. Decide what to keep. Switching pages leaves the current session open.
 
@@ -51,7 +49,7 @@ In the shift memo below, a nine-hour schedule applies only to the weekend relief
 
 ## What the checks cover
 
-The [original 20 focused checks](docs/INITIAL_CHECKS.md) use a [library of 19 references](library/README.md) across labor, occupational safety, data privacy, tax, SSS, PhilHealth and Pag-IBIG. Examples include working hours, leave and stated contribution rates. Coverage depends on the period, facts and exceptions. The library has gaps and can miss later amendments.
+The [20 original checks](docs/INITIAL_CHECKS.md) and [30 additional comparisons](docs/WORKPLACE_CHECKS.md) draw on a [library of 19 references](library/README.md) across labor, occupational safety, data privacy, tax, SSS, PhilHealth and Pag-IBIG. Examples include working hours, leave and stated contribution rates. Coverage depends on the period, facts and exceptions. The library has gaps and can miss later amendments.
 
 ### Reviewing a 2027 document
 

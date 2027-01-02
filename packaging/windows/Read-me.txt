@@ -1,19 +1,19 @@
-ComplyPH 0.22.0 - Standalone review and clearer workplace findings
+ComplyPH 0.23.0 - 50 Philippine workplace checks
 
 Close ComplyPH and any earlier review-app windows before installing. Open ComplyPH from
 its shortcut. Normal use needs no command prompt, browser, Rust, Python, AI model,
 API key or subscription.
 
-Open files directly in ComplyPH. If you used to launch a review from another
-app, save a local document and select it here with Choose document.
-Check the original text for limits on who a schedule, rate or period covers.
-A restriction on overtime can appear beside a separate leave issue.
-Run a new review to apply these changes. Earlier saved findings stay intact.
+Open a local PDF or DOCX to screen for 50 workplace terms. The 20 original
+checks stay in every review. The 30 additions appear when the wording matches
+or you select them in Advanced checks. Questions for HR separates 16 topics
+that require judgment from the numeric findings. Choose Review current file
+to reassess a saved document. Earlier saved findings stay intact.
 
 For 2027 reviews, enter the date the term applies to under HR review or
 Advanced checks. Confirm any amendments and exceptions. The additional 30 checks
-cover 2025 through 2027. See Questions for HR for non-numeric topics. Verify the PhilHealth premium rate, income floor and ceiling
-manually for 2027. Those three checks cover dates through December 2026.
+cover 2025 through 2027. See Questions for HR for non-numeric topics.
+Verify the PhilHealth premium rate, income floor and ceiling manually for 2027. Those three checks cover dates through December 2026.
 
 One-time review is the default. Choose or drop a PDF or DOCX to read it without
 adding it to Documents. Switching pages leaves the session open. End session
@@ -172,13 +172,12 @@ Update review needed under Updates to filter the list, save a copy and record no
 Earlier references and report citations are retained. A byte change may be a
 webpage layout change and does not automatically change checking rules.
 
-Initial rule pack: 20 checks across seven domains. The fourteen added checks cover
-standard probationary duration, worker OSH seminar hours and required PPE charges,
-reportable-breach notification time limits, an annual taxable-compensation band,
-and stated SSS/PhilHealth/Pag-IBIG rates and base limits. Open HR review on a match
-or expand its domain under Advanced checks. Confirm coverage, review amendments/exceptions, enter a date
-within the period under review and record the factual basis. The initial new
-profiles support periods through CY2026; this is not a legal expiry date.
+The 50 checks include the 20 original checks across seven domains. These
+cover working hours, leave, probation, safety, privacy, tax and contributions.
+For a match, open HR review or expand its domain under Advanced checks.
+Confirm coverage, review amendments and exceptions, enter the date under
+review and record the factual basis. The supported dates describe what the
+app can check. They do not establish when a law expires.
 
 SSS salary credit, PhilHealth basic salary and Pag-IBIG fund salary are distinct.
 Their bases are not inferred from gross/net pay. The app does not calculate actual
